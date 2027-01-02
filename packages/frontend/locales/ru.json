@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "Предложения кештегов",
     "hashtagSuggestions": "Подсказки хештегов",
     "hashtagPosts_one": "{{count}} пост",
     "hashtagPosts_few": "{{count}} поста",
@@ -4244,6 +4245,7 @@
       "accounts": "Официальные аккаунты источников",
       "sources": "Источники",
       "relatedPosts": "Похожие публикации",
+      "noMatches": "Публикаций об этом показателе пока нет.",
       "noPosts": "Публикации аккаунтов источника пока недоступны.",
       "reports": "Последние отчёты",
       "reportsEmpty": "Сейчас нет отчётов для показа.",

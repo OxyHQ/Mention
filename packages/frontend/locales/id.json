@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "Saran cashtag",
     "hashtagSuggestions": "Saran tagar",
     "hashtagPosts_one": "{{count}} postingan",
     "hashtagPosts_other": "{{count}} postingan",
@@ -4164,6 +4165,7 @@
       "accounts": "Akun resmi sumber",
       "sources": "Sumber",
       "relatedPosts": "Postingan terkait",
+      "noMatches": "Belum ada postingan tentang angka ini.",
       "noPosts": "Kiriman dari akun sumber belum tersedia di sini.",
       "reports": "Laporan terbaru",
       "reportsEmpty": "Tidak ada laporan untuk ditampilkan saat ini.",

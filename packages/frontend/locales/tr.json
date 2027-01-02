@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "Finans etiketi önerileri",
     "hashtagSuggestions": "Etiket önerileri",
     "hashtagPosts_one": "{{count}} gönderi",
     "hashtagPosts_other": "{{count}} gönderi",
@@ -4164,6 +4165,7 @@
       "accounts": "Kaynakların resmî hesapları",
       "sources": "Kaynaklar",
       "relatedPosts": "İlgili gönderiler",
+      "noMatches": "Bu veriye dair henüz gönderi yok.",
       "noPosts": "Kaynak hesapların gönderileri henüz burada mevcut değil.",
       "reports": "Son raporlar",
       "reportsEmpty": "Şu anda gösterilecek rapor yok.",

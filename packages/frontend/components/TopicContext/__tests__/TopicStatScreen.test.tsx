@@ -106,18 +106,34 @@ async function openSources(renderer: TestRenderer.ReactTestRenderer) {
 }
 
 describe('TopicStatScreen', () => {
-  it('resolves a trend alias on refresh and labels related posts when sources are unreadable', async () => {
-    mockMatch.mockResolvedValue([exampleNotice]);
-    mockStatDetail.mockResolvedValue(exampleDetail);
-    const renderer = await render(undefined, undefined, 'Example Trend');
+  it('scopes related coverage to the statistic, including when entered via a trend alias', async () => {
+    const detail = { ...exampleDetail, topicId: 'palestine', id: 'children' };
+    mockMatch.mockResolvedValue([{ ...exampleNotice, id: detail.topicId, stats: [detail] }]);
+    mockStatDetail.mockResolvedValue(detail);
+    const renderer = await render(undefined, detail.id, 'Example Trend');
     await shows(renderer, catalogText('topicContext.stat.relatedPosts'));
     expect(mockMatch.mock.calls[0]?.[0]).toMatchObject({
       surface: 'trend',
       query: 'example trend',
     });
-    expect(mockStatDetail.mock.calls[0]?.slice(0, 2)).toEqual([exampleNotice.id, 'example-stat']);
-    expect(mockFeed).toHaveBeenCalledWith(expect.objectContaining({ type: 'trend|example trend' }));
+    expect(mockStatDetail.mock.calls[0]?.slice(0, 2)).toEqual([detail.topicId, detail.id]);
+    expect(mockFeed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'trend|gaza',
+        postFilter: expect.any(Function),
+        emptyMessage: catalogText('topicContext.stat.noMatches'),
+      }),
+    );
+    expect(texts(renderer)).toContain('@example-source');
     expect(mockReports).not.toHaveBeenCalled();
+  });
+
+  it('never fills an unsupported stat with the entire trend', async () => {
+    mockMatch.mockResolvedValue([exampleNotice]);
+    mockStatDetail.mockResolvedValue(exampleDetail);
+    const renderer = await render(undefined, undefined, 'Example Trend');
+    await shows(renderer, catalogText('topicContext.stat.noPosts'));
+    expect(mockFeed).not.toHaveBeenCalled();
   });
 
   it('prefers official posts on a trend and keeps the source drawer closed until requested', async () => {

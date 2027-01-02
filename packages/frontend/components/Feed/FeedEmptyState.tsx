@@ -9,6 +9,8 @@ import { EmptyState } from '@/components/common/EmptyState';
 import type { EmptyStateStickerName } from '@/lib/stickers';
 
 interface FeedEmptyStateProps {
+  emptyMessage?: string;
+  onLoadMore?: () => void;
   isLoading: boolean;
   error: string | null;
   /**
@@ -34,7 +36,18 @@ interface FeedEmptyStateProps {
  * Handles loading, error, and empty states
  */
 export const FeedEmptyState = memo<FeedEmptyStateProps>(
-  ({ isLoading, error, errorKind, hasItems, type, onRetry, pending, isThread }) => {
+  ({
+    isLoading,
+    error,
+    errorKind,
+    hasItems,
+    type,
+    onRetry,
+    pending,
+    isThread,
+    emptyMessage,
+    onLoadMore,
+  }) => {
     const { t } = useTranslation();
     if (isLoading || pending)
       return (
@@ -74,6 +87,15 @@ export const FeedEmptyState = memo<FeedEmptyStateProps>(
             onRetry,
           }}
           sticker={isOffline ? 'offline' : undefined}
+        />
+      );
+    }
+
+    if (emptyMessage) {
+      return (
+        <EmptyState
+          title={emptyMessage}
+          action={onLoadMore ? { label: t('common.loadMore'), onPress: onLoadMore } : undefined}
         />
       );
     }

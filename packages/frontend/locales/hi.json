@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "कैशटैग के सुझाव",
     "hashtagSuggestions": "हैशटैग सुझाव",
     "hashtagPosts_one": "{{count}} पोस्ट",
     "hashtagPosts_other": "{{count}} पोस्ट",
@@ -4164,6 +4165,7 @@
       "accounts": "स्रोतों के आधिकारिक खाते",
       "sources": "स्रोत",
       "relatedPosts": "संबंधित पोस्ट",
+      "noMatches": "इस आँकड़े के बारे में अभी कोई पोस्ट नहीं है।",
       "noPosts": "स्रोत खातों की पोस्ट अभी यहाँ उपलब्ध नहीं हैं।",
       "reports": "नवीनतम रिपोर्ट",
       "reportsEmpty": "अभी दिखाने के लिए कोई रिपोर्ट नहीं है।",

@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "Cashtag-Vorschläge",
     "hashtagSuggestions": "Hashtag-Vorschläge",
     "hashtagPosts_one": "{{count}} Beitrag",
     "hashtagPosts_other": "{{count}} Beiträge",
@@ -4164,6 +4165,7 @@
       "accounts": "Offizielle Konten der Quellen",
       "sources": "Quellen",
       "relatedPosts": "Ähnliche Beiträge",
+      "noMatches": "Noch keine Beiträge zu dieser Zahl.",
       "noPosts": "Von den Quellenkonten sind hier noch keine Beiträge verfügbar.",
       "reports": "Neueste Berichte",
       "reportsEmpty": "Derzeit keine Berichte anzuzeigen.",

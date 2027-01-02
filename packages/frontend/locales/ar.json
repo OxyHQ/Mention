@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "اقتراحات الرموز المالية",
     "hashtagSuggestions": "اقتراحات الوسوم",
     "hashtagPosts_zero": "لا منشورات",
     "hashtagPosts_one": "منشور واحد",
@@ -4323,6 +4324,7 @@
       "accounts": "الحسابات الرسمية للمصادر",
       "sources": "المصادر",
       "relatedPosts": "منشورات ذات صلة",
+      "noMatches": "لا توجد منشورات عن هذا الرقم بعد.",
       "noPosts": "منشورات حسابات المصدر غير متاحة هنا بعد.",
       "reports": "أحدث التقارير",
       "reportsEmpty": "لا توجد تقارير لعرضها الآن.",

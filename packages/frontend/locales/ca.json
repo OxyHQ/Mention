@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "Suggeriments de símbols",
     "hashtagSuggestions": "Suggeriments d'etiquetes",
     "hashtagPosts_one": "{{count}} publicació",
     "hashtagPosts_many": "{{count}} de publicacions",
@@ -4204,6 +4205,7 @@
       "accounts": "Comptes oficials de les fonts",
       "sources": "Fonts",
       "relatedPosts": "Publicacions relacionades",
+      "noMatches": "Encara no hi ha publicacions sobre aquesta xifra.",
       "noPosts": "Encara no hi ha publicacions dels comptes de la font disponibles aquí.",
       "reports": "Últims informes",
       "reportsEmpty": "No hi ha informes per mostrar ara.",

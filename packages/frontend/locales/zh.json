@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "股票代码标签建议",
     "hashtagSuggestions": "话题标签建议",
     "hashtagPosts_one": "{{count}} 条帖子",
     "hashtagPosts_other": "{{count}} 条帖子",
@@ -4164,6 +4165,7 @@
       "accounts": "来源的官方账号",
       "sources": "来源",
       "relatedPosts": "相关帖子",
+      "noMatches": "暂无关于此数据的帖子。",
       "noPosts": "此处暂时无法显示来源账号的帖子。",
       "reports": "最新报告",
       "reportsEmpty": "目前没有可显示的报告。",

@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "Cashtag suggestions",
     "hashtagSuggestions": "Hashtag suggestions",
     "hashtagPosts_one": "{{count}} post",
     "hashtagPosts_other": "{{count}} posts",
@@ -4164,6 +4165,7 @@
       "accounts": "Official source accounts",
       "sources": "Sources",
       "relatedPosts": "Related posts",
+      "noMatches": "No posts about this figure yet.",
       "noPosts": "No posts from the source accounts are available here yet.",
       "reports": "Latest reports",
       "reportsEmpty": "No reports to show right now.",

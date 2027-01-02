@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "キャッシュタグの候補",
     "hashtagSuggestions": "ハッシュタグの候補",
     "hashtagPosts_one": "{{count}}件の投稿",
     "hashtagPosts_other": "{{count}}件の投稿",
@@ -4164,6 +4165,7 @@
       "accounts": "情報源の公式アカウント",
       "sources": "情報源",
       "relatedPosts": "関連する投稿",
+      "noMatches": "この数値に関する投稿はまだありません。",
       "noPosts": "情報源アカウントの投稿はまだここでは利用できません。",
       "reports": "最新のレポート",
       "reportsEmpty": "現在表示できるレポートはありません。",

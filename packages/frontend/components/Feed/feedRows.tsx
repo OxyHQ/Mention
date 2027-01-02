@@ -121,6 +121,8 @@ export interface BuildFeedRowsParams {
   currentUserId?: string;
   blockedSet: ReadonlySet<string>;
   hiddenRecommendations?: ReadonlySet<string>;
+  /** Narrow a shared timeline on the reader, before calculating thread geometry. */
+  postFilter?: (post: FeedItem) => boolean;
   threaded?: boolean;
   threadPostId?: string;
   /** Server-decided recommendation-card placements for the accumulated feed. */
@@ -237,9 +239,12 @@ export function buildFeedRows({
   hiddenRecommendations,
   threaded,
   threadPostId,
-  interstitials,
+  interstitials: placements,
   leadingPostId,
+  postFilter,
 }: BuildFeedRowsParams): FeedRow[] {
+  // Recommendations in the parent timeline do not belong to a scoped result set.
+  const interstitials = postFilter ? undefined : placements;
   // If we have slices, transform them into FeedRows with thread state
   if (slices && slices.length > 0) {
     const rows: PostFeedRow[] = [];
@@ -251,7 +256,7 @@ export function buildFeedRows({
       // child cannot leave impossible thread positions behind.
       const uniqueSliceItems = slice.items.filter((sliceItem) => {
         const post = sliceItem.post as FeedItem;
-        if (!post?.id) return false;
+        if (!post?.id || (postFilter && !postFilter(post))) return false;
         if (hiddenRecommendations?.size && hiddenRecommendations.has(displayedPostId(post)))
           return false;
         if (leadingPostId && displayedPostId(post) === leadingPostId) return false;
@@ -272,9 +277,10 @@ export function buildFeedRows({
 
       // Real threads (multi-post slices) open as one unit, at their subject
       // (see `threadOpenId`). Standalone slices (one item) leave it undefined.
-      const subject = slice.reason?.type === 'replyContext' ? slice.items.at(-1) : slice.items[0];
+      const context = postFilter ? uniqueSliceItems : slice.items;
+      const subject = slice.reason?.type === 'replyContext' ? context.at(-1) : context[0];
       const threadOpenId =
-        slice.items.length > 1 && subject ? displayedPostId(subject.post as FeedItem) : undefined;
+        context.length > 1 && subject ? displayedPostId(subject.post as FeedItem) : undefined;
       const lastIndex = uniqueSliceItems.length - 1;
       const sliceReposter =
         lastIndex > 0 ? repostActorOf(uniqueSliceItems[lastIndex]?.post as FeedItem) : undefined;
@@ -312,8 +318,9 @@ export function buildFeedRows({
 
   const deduped = deduplicateItems(src, getItemKey);
   const visible =
-    blockedSet.size > 0 || hiddenRecommendations?.size
+    postFilter || blockedSet.size > 0 || hiddenRecommendations?.size
       ? deduped.filter((item) => {
+          if (postFilter && !postFilter(item)) return false;
           if (hiddenRecommendations?.has(displayedPostId(item))) return false;
           const authorId = item.user?.id;
           return authorId ? !blockedSet.has(authorId) : true;

@@ -25,7 +25,7 @@ import { FeedHeader } from './FeedHeader';
 import { FeedFooter } from './FeedFooter';
 import { FeedEmptyState } from './FeedEmptyState';
 import { useHoldForLeading } from './holdForLeading';
-import { type FeedRow, buildFeedRows } from './feedRows';
+import { type BuildFeedRowsParams, type FeedRow, buildFeedRows } from './feedRows';
 import { boundFeedRows, canAutoLoadFeed, showsCaughtUp } from './feedPaging';
 import { useAgeProtections } from '@/hooks/useAgeProtections';
 
@@ -50,6 +50,8 @@ import { useAgeProtections } from '@/hooks/useAgeProtections';
 const logger = createLogger('Feed');
 
 export interface FeedProps {
+  postFilter?: BuildFeedRowsParams['postFilter'];
+  emptyMessage?: string;
   type: FeedType;
   userId?: string;
   showComposeButton?: boolean;
@@ -169,6 +171,7 @@ export function useFeedCore(props: FeedProps) {
         hiddenRecommendations,
         threaded,
         threadPostId,
+        postFilter: merged.postFilter,
         leadingPostId: merged.leadingPostId,
       }),
     [
@@ -183,6 +186,7 @@ export function useFeedCore(props: FeedProps) {
       threaded,
       threadPostId,
       merged.leadingPostId,
+      merged.postFilter,
     ],
   );
   // Memoized explicitly, not left to the compiler: these rows are FlashList's
@@ -319,6 +323,12 @@ export function useFeedCore(props: FeedProps) {
   const emptyState = useMemo(
     () => (
       <FeedEmptyState
+        emptyMessage={merged.emptyMessage}
+        onLoadMore={
+          merged.postFilter && feedState.hasMore && previewLimit === undefined
+            ? feedLoadMore
+            : undefined
+        }
         isLoading={feedState.isLoading || holdForLeading}
         error={feedState.error}
         errorKind={feedState.errorKind}
@@ -330,6 +340,11 @@ export function useFeedCore(props: FeedProps) {
       />
     ),
     [
+      merged.emptyMessage,
+      merged.postFilter,
+      feedState.hasMore,
+      previewLimit,
+      feedLoadMore,
       feedState.isLoading,
       holdForLeading,
       merged.listLeadingComponent,
@@ -397,7 +412,13 @@ export function useFeedCore(props: FeedProps) {
 
 const EMPTY_ROWS: FeedRow[] = [];
 
-export function FeedErrorBoundary({ children, resetKey }: { children: React.ReactNode; resetKey: string }) {
+export function FeedErrorBoundary({
+  children,
+  resetKey,
+}: {
+  children: React.ReactNode;
+  resetKey: string;
+}) {
   return (
     <ErrorBoundary resetKey={resetKey} onError={reportBoundaryError}>
       {children}
@@ -411,6 +432,8 @@ export function FeedErrorBoundary({ children, resetKey }: { children: React.Reac
  */
 export function areFeedPropsEqual(prevProps: FeedProps, nextProps: FeedProps): boolean {
   if (
+    prevProps.postFilter !== nextProps.postFilter ||
+    prevProps.emptyMessage !== nextProps.emptyMessage ||
     prevProps.reloadKey !== nextProps.reloadKey ||
     prevProps.onRefresh !== nextProps.onRefresh ||
     prevProps.refreshIndicator !== nextProps.refreshIndicator ||

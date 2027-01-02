@@ -15,41 +15,52 @@ import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 import { useTopicContextQuery } from '@/hooks/useTopicContext';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { topicContextService } from '@/services/topicContextService';
+import { coverageForStat } from './statCoverage';
 import { TopicStatHeader } from './TopicStatHeader';
 import { isTopicId, statTrend, topicForStat } from './topicStatHref';
 import { TopicStatReports } from './TopicStatReports';
 
-/** The Mention profiles of the source accounts. */
-function SourceAccountLinks({ detail }: { detail: TopicContextStatDetail }) {
-  const { t } = useTranslation();
+function SourceAccountLinks({
+  detail,
+  compact = false,
+}: {
+  detail: TopicContextStatDetail;
+  compact?: boolean;
+}) {
   if (detail.sourceAccounts.length === 0) return null;
   return (
-    <View className="gap-1 pb-3" testID="topic-stat-accounts">
-      <Text role="heading" aria-level={2} className="text-foreground text-base font-semibold">
-        {t('topicContext.stat.accounts')}
-      </Text>
-      <View className="flex-row flex-wrap gap-x-3">
-        {detail.sourceAccounts.map(({ platform, handle }) => (
-          <Text key={`${platform}:${handle}`} className="max-w-full text-sm">
-            <MentionTextLink destination={handle} label={`@${handle}`} />
-          </Text>
-        ))}
-      </View>
+    <View
+      className="flex-row flex-wrap gap-x-3 gap-y-1"
+      testID={compact ? 'topic-stat-attribution' : 'topic-stat-accounts'}
+    >
+      {detail.sourceAccounts.map(({ platform, handle }) => (
+        <Text key={`${platform}:${handle}`} className="max-w-full text-sm">
+          <MentionTextLink
+            destination={handle}
+            label={`@${compact && platform === 'x' ? handle.replace(/@x\.com$/i, '') : handle}`}
+          />
+        </Text>
+      ))}
     </View>
   );
 }
 
-function StatBody({ detail, trend }: { detail: TopicContextStatDetail; trend?: string }) {
+function StatBody({ detail }: { detail: TopicContextStatDetail }) {
   const { t } = useTranslation();
-  // Never forward a descriptor from a public response into a viewer-specific
-  // timeline. Only fall back to the active trend when the descriptor is absent.
+  // Only the exact account timeline for this stat can be considered official.
+  // Never forward an arbitrary descriptor or broaden a statistic to its parent trend.
   const official = `topicstat|${detail.topicId}|${detail.id}`;
-  const related = trend && detail.feedDescriptor == null;
-  const descriptor =
-    detail.feedDescriptor === official ? official : related ? `trend|${trend}` : null;
+  const coverage = coverageForStat(detail.topicId, detail.id);
+  const related = detail.feedDescriptor == null ? coverage : undefined;
+  const descriptor = detail.feedDescriptor === official ? official : related?.type;
   const header = (
     <View>
       <TopicStatHeader detail={detail} />
+      {detail.sourceAccounts.length > 0 ? (
+        <View className="px-4 pb-3">
+          <SourceAccountLinks detail={detail} compact />
+        </View>
+      ) : null}
       {related ? (
         <Text
           role="heading"
@@ -63,7 +74,15 @@ function StatBody({ detail, trend }: { detail: TopicContextStatDetail; trend?: s
   );
 
   if (descriptor) {
-    return <Feed type={descriptor as FeedType} hideHeader listHeaderComponent={header} />;
+    return (
+      <Feed
+        type={descriptor as FeedType}
+        postFilter={coverage?.postFilter}
+        emptyMessage={t(related ? 'topicContext.stat.noMatches' : 'topicContext.stat.noPosts')}
+        hideHeader
+        listHeaderComponent={header}
+      />
+    );
   }
   return (
     <ScreenScrollView>
@@ -115,6 +134,8 @@ export function TopicStatScreen(route: StatRoute) {
             hasSources ? (
               <Button
                 iconOnly
+                appearance="outline"
+                tone="neutral"
                 testID="topic-stat-sources"
                 leadingIcon={OxyInformation}
                 accessibilityLabel={sourcesTitle}
@@ -128,7 +149,7 @@ export function TopicStatScreen(route: StatRoute) {
       {pending ? (
         <FeedSkeleton />
       ) : detail ? (
-        <StatBody detail={detail} trend={trend} />
+        <StatBody key={sourceKey} detail={detail} />
       ) : (
         <EmptyState
           variant="compact"
@@ -147,11 +168,22 @@ export function TopicStatScreen(route: StatRoute) {
       {hasSources && sourcesFor === sourceKey ? (
         <Dialog
           open
-          title={sourcesTitle}
+          header={{ title: sourcesTitle, largeTitle: false, showClose: true }}
           label={sourcesTitle}
           onClose={() => setSourcesFor(undefined)}
         >
-          <SourceAccountLinks detail={detail} />
+          {detail.sourceAccounts.length > 0 ? (
+            <View className="gap-1 pb-3">
+              <Text
+                role="heading"
+                aria-level={2}
+                className="text-foreground text-base font-semibold"
+              >
+                {t('topicContext.stat.accounts')}
+              </Text>
+              <SourceAccountLinks detail={detail} />
+            </View>
+          ) : null}
           {detail.hasReports ? <TopicStatReports topicId={topicId} statId={statId} /> : null}
         </Dialog>
       ) : null}

@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "Suggestions de symboles",
     "hashtagSuggestions": "Suggestions de hashtags",
     "hashtagPosts_one": "{{count}} post",
     "hashtagPosts_many": "{{count}} de posts",
@@ -4204,6 +4205,7 @@
       "accounts": "Comptes officiels des sources",
       "sources": "Sources",
       "relatedPosts": "Publications associées",
+      "noMatches": "Aucune publication sur ce chiffre pour le moment.",
       "noPosts": "Aucune publication des comptes sources n'est encore disponible ici.",
       "reports": "Derniers rapports",
       "reportsEmpty": "Aucun rapport à afficher pour le moment.",
