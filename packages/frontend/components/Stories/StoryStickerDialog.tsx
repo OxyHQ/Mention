@@ -16,9 +16,9 @@ import {
 } from '@mention/shared-types/story';
 import { StoryThumbnail } from './StoryThumbnail';
 import type { StoryLayerProps, StoryStickerDraft } from './StoryMedia';
-import { storyLinkAction } from './storyAudience';
-import { storyProfile } from './StorySharedCard';
-import { acceptsStoryAnswer, type StickerSession } from './storyStickerService';
+import { storyLinkAction, storyProfile } from './storyAudience';
+import { acceptsStoryAnswer } from './storyAnswer';
+import type { StickerSession } from './storyStickerService';
 
 type Entry = StoryStickerResponseEntry | StoryAddYoursEntry;
 interface Props {

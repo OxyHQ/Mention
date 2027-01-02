@@ -1,15 +1,15 @@
-import {
-  MAX_STORY_ANSWER_LENGTH,
-  type StoryStickerEvent,
-  type HydratedStory,
-  type StoryAddYoursResponse,
-  type StoryLayer,
-  type StoryLayerState,
-  type StoryStickerResponsesResponse,
-  type StoryStickerStateResponse,
+import type {
+  StoryStickerEvent,
+  HydratedStory,
+  StoryAddYoursResponse,
+  StoryLayer,
+  StoryLayerState,
+  StoryStickerResponsesResponse,
+  StoryStickerStateResponse,
 } from '@mention/shared-types/story';
 import { currentAccountId } from '@/lib/accountScope';
 import { authenticatedClient } from '@/utils/api';
+import { acceptsStoryAnswer } from './storyAnswer';
 import { storySession } from './storySession';
 import { storyContent } from './tray';
 
@@ -18,11 +18,6 @@ export type StickerAction =
   | { kind: 'slider'; value: number }
   | { kind: 'question'; text: string }
   | { kind: 'countdown'; on: boolean };
-
-export function acceptsStoryAnswer(text: string) {
-  const trimmed = text.trim();
-  return trimmed.length > 0 && trimmed.length <= MAX_STORY_ANSWER_LENGTH;
-}
 
 export function canAnswerSticker(layer: StoryLayer, state: StoryLayerState | undefined) {
   switch (layer.kind) {

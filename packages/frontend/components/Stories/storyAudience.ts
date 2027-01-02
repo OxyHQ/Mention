@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { type KeyDownEvent, Platform } from 'react-native';
+import type { PostUser } from '@mention/shared-types/post';
+import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import type { StoryLink } from './storyLink';
@@ -25,6 +27,14 @@ export function useStoryAudience({ viewer, disabled, open }: StoryAudienceProps)
           }
         : undefined,
   };
+}
+
+export function storyProfile(user: PostUser) {
+  const handle = getNormalizedUserHandle(user);
+  const name = handle ? `@${handle}` : user.name?.displayName || user.id;
+  const link: StoryLink | undefined =
+    handle && !/[\s/\\?#%]/.test(handle) ? { href: `/@${handle}` } : undefined;
+  return { name, link };
 }
 
 /** RN Web leaves Enter to the browser for a link. These links go through

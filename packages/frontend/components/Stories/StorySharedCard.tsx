@@ -5,8 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Card } from '@oxy.so/bloom/card';
-import { getNormalizedUserHandle } from '@oxy.so/core';
-import { MEDIA_VARIANT_AVATAR, type PostUser } from '@mention/shared-types/post';
+import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import {
   STORY_CARD_MIN_SCALE,
   STORY_CARD_MAX_SCALE,
@@ -15,7 +14,7 @@ import {
 } from '@mention/shared-types/story';
 import { clipAddress } from '@/lib/clipsDestination';
 import { formatDuration } from '@/utils/formatDuration';
-import { storyLinkAction } from './storyAudience';
+import { storyLinkAction, storyProfile } from './storyAudience';
 import type { StoryLink } from './storyLink';
 
 const frameAspect = 9 / 16;
@@ -38,14 +37,6 @@ function placement(post: StorySharedPost, card?: StoryCardPlacement) {
     aspectRatio,
     transform: [{ rotate: `${card?.rotation ?? 0}deg` }],
   } as const;
-}
-
-export function storyProfile(user: PostUser) {
-  const handle = getNormalizedUserHandle(user);
-  const name = handle ? `@${handle}` : user.name?.displayName || user.id;
-  const link: StoryLink | undefined =
-    handle && !/[\s/\\?#%]/.test(handle) ? { href: `/@${handle}` } : undefined;
-  return { name, link };
 }
 
 /** The hydrated post is already scoped to this reader. Never look it up again by id. */

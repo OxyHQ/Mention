@@ -58,7 +58,7 @@ const post = {
   available: true,
   user: { id: 'author', username: 'creator', name: { displayName: 'Creator' } },
   text: 'A short post',
-} as StorySharedPost;
+} satisfies StorySharedPost;
 const story: HydratedStory = {
   id: 'original',
   kind: 'post',
@@ -121,6 +121,27 @@ it('centres a shared post and gives the post and author distinct destinations', 
   byId('story-shared-open').onPress();
   expect(props.open.mock.calls).toEqual([[{ href: '/@creator' }], [{ href: '/p/shared' }]]);
 });
+
+it.each([
+  ['creator%2Fprivate', 'Creator', '@creator%2Fprivate'],
+  ['creator/private', 'Creator', 'Creator'],
+  ['', '', 'author'],
+])(
+  'displays a shared author without linking an unsafe handle (%s)',
+  (username, displayName, label) => {
+    const user = { ...post.user, username, name: { displayName } };
+    render({ ...story, sharedPost: { ...post, user } });
+    const author = byId('story-shared-author');
+    expect(author).toMatchObject({
+      accessibilityLabel: label,
+      accessibilityRole: 'text',
+      disabled: true,
+    });
+    expect(author.onPress).toBeUndefined();
+    byId('story-shared-open').onPress();
+    expect(props.open.mock.calls).toEqual([[{ href: '/p/shared' }]]);
+  },
+);
 
 it('places the clip at the supplied coordinates, retains its clock and opens Clips', () => {
   render({
@@ -414,6 +435,13 @@ it('pauses for a private answer and resumes once the server confirms it', async 
   renderSticker(question);
   await press('story-question');
   expect(viewer.onHold).toHaveBeenLastCalledWith(true);
+  expect(button('story-sticker-send').disabled).toBe(true);
+  const input = byId('story-sticker-answer');
+  act(() => input.onValueChange('   '));
+  expect(button('story-sticker-send').disabled).toBe(true);
+  act(() => input.onValueChange('a'.repeat(input.maxLength)));
+  expect(button('story-sticker-send').disabled).toBe(false);
+  act(() => input.onValueChange('a'.repeat(input.maxLength + 1)));
   expect(button('story-sticker-send').disabled).toBe(true);
   act(() => byId('story-sticker-answer').onValueChange(' Which?  '));
   api.post.mockResolvedValueOnce({ data: { state: { answered: true } } } as never);
