@@ -24,6 +24,8 @@
     "The video replies panel loads when a video is open (LazyVideoReplies)": "/packages/frontend/components/videos/VideoReplies\\.tsx$",
     "Account, weekly and post insights share an on-demand chunk": "/packages/frontend/components/(?:insights/(?:InsightsView|WeeklyRecapContent)|Post/PostInsightsSheet)\\.tsx$",
     "Dashboard charts stay out of the initial page": "/node_modules/@oxy\\.so/bloom/lib/module/chart-cards/(?:RadarChartCard|ContributionsCard|LineChartCard|BarListCard|primitives/(?:CartesianPlot|ChartRangePill|ChartCardSurface|PeriodChartHeader))\\.js$",
+    "Feed details load with their card": "/packages/frontend/components/discovery/FeedCardContent\\.tsx$",
+    "Starter pack details load with their card": "/packages/frontend/components/discovery/StarterPackCardContent\\.tsx$",
     "Feed recommendation cards load on reaching a slot": "/packages/frontend/components/Feed/interstitials/FeedInterstitial\\.tsx$",
     "The zoom viewer loads when an image is opened": "/node_modules/@oxy\\.so/bloom/lib/module/zoomable-media-gallery/ZoomableMediaGalleryBase\\.js$",
     "The podcast card loads on first display": "/packages/frontend/components/Podcast/PodcastCard\\.tsx$",

@@ -5,6 +5,7 @@ import { Card } from '@oxy.so/bloom/card';
 import { ResponsiveGrid } from '@oxy.so/bloom/grid';
 import { Muted, Text } from '@oxy.so/bloom/typography';
 import { useAuth, useFollow } from '@oxy.so/services/ui/client';
+import { memberAvatarItems } from '@/components/ui/memberAvatarItems';
 import { AccountAvatarGroup } from '@/components/ui/AccountAvatarGroup';
 import { ProfileCard, ProfileCardSkeletonList } from '@/components/ProfileCard';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
@@ -81,17 +82,11 @@ function WelcomeStarterPacks({ people, disabled }: Props) {
           {packs.data.map((pack) => {
             const count = pack.memberCount || pack.ids.length;
             const members = t('welcome.people.packMembers', { count });
-            const faces = pack.memberProfiles?.length
-              ? pack.memberProfiles.map((member) => ({
-                  id: member.id,
-                  displayName: member.name?.displayName,
-                  username: member.username,
-                  uri: member.avatar,
-                  color: member.color,
-                  kind: member.kind,
-                  character: member.character,
-                }))
-              : (pack.memberAvatars ?? []).map((uri) => ({ uri }));
+            const faces = memberAvatarItems(
+              pack.id,
+              pack.memberProfiles?.length ? pack.memberProfiles : undefined,
+              pack.memberAvatars,
+            );
             return (
               <Card key={pack.id} clipContent contentStyle={{ gap: 12, padding: 16 }}>
                 <View
