@@ -79,6 +79,7 @@ export default function AppLayout() {
   const pathname = usePathname();
   const deckAvailable = useDeckAvailable();
   const webWelcome = IS_WEB && isWelcomePath(pathname);
+  const webChat = IS_WEB && (pathname === '/chat' || pathname.startsWith('/chat/'));
   const contextAvailable = useContextColumnAvailable();
   const splitWelcome = webWelcome && contextAvailable;
   const engagementViewer = user?.id ? `user:${user.id}` : 'anonymous';
@@ -164,7 +165,8 @@ export default function AppLayout() {
       : undefined;
   const videoEngagementOpen =
     onVideosRoute && mainEngagement?.destination.route === '/clips' && mainEngagement.isOpen;
-  const deckOpen = !webWelcome && (pathname === '/deck' || deckEnabled) && deckAvailable;
+  const deckOpen =
+    !webWelcome && !webChat && (pathname === '/deck' || deckEnabled) && deckAvailable;
   // Catalogues and films take every track. A posted video fills the same
   // window but keeps the suggestions column when there is room for it.
   const watchLayout = watchShell(watch, watchHasRail, deckOpen);
@@ -205,9 +207,7 @@ export default function AppLayout() {
               now structural instead of a stack-attachment detail. */}
           <ExperimentalStack.Screen name="(tabs)" />
           <ExperimentalStack.Screen name="compose" />
-          <ExperimentalStack.Screen name="chat/index" />
-          <ExperimentalStack.Screen name="chat/[id]" />
-          <ExperimentalStack.Screen name="chat/ch/[handle]" />
+          <ExperimentalStack.Screen name="chat" />
           <ExperimentalStack.Screen name="watch/index" />
           <ExperimentalStack.Screen name="watch/films" />
           <ExperimentalStack.Screen name="watch/documentaries" />
@@ -232,7 +232,9 @@ export default function AppLayout() {
   // Bloom footer. Which of them shows follows the route and the session; Bloom hides
   // both under the keyboard.
   const promoFits = useBottomPromoFits();
-  const bottomContent = bottomBarContent({ pathname, isAuthenticated, isAuthResolved, promoFits });
+  const bottomContent = webChat
+    ? null
+    : bottomBarContent({ pathname, isAuthenticated, isAuthResolved, promoFits });
   const showDownload =
     IS_WEB && bottomContent === 'sign-in' && !wideWatch && !deckOpen && !onInsightsRoute;
   const ownsMainReplyNavigation =
@@ -251,7 +253,7 @@ export default function AppLayout() {
     keepMounted: true,
     bottomBar: bottomContent === 'sign-in' ? <SignInBanner /> : undefined,
     bottomBarPlacement: 'overlay',
-    width: wideWatch ? undefined : deckOpen ? 390 : videoEngagementOpen ? 978 : 620,
+    width: wideWatch || webChat ? undefined : deckOpen ? 390 : videoEngagementOpen ? 978 : 620,
     minWidth: deckOpen ? 390 : 0,
     maxWidth: deckOpen ? 390 : undefined,
     resizable: false,
@@ -286,9 +288,11 @@ export default function AppLayout() {
     ),
   };
 
-  const pagePanels = webWelcome
-    ? welcomePanels(page, splitWelcome, withEngagement)
-    : [withEngagement(page, IS_WEB && !deckOpen, onVideosRoute), rail];
+  const pagePanels = webChat
+    ? [page]
+    : webWelcome
+      ? welcomePanels(page, splitWelcome, withEngagement)
+      : [withEngagement(page, IS_WEB && !deckOpen, onVideosRoute), rail];
 
   // The app-shell contexts this subtree reads (video playback,
   // navigation) are mounted by <AppShellProviders>
@@ -310,6 +314,9 @@ export default function AppLayout() {
           testID="mention-shell"
           layout={deckOpen ? 'deck' : 'feed'}
           {...watchLayout}
+          {...(webChat
+            ? { contentMaxWidth: 'none' as const, navigationAlign: 'edge' as const }
+            : undefined)}
           presentation="framed"
           drawer="reveal"
           drawerPreload
@@ -333,10 +340,10 @@ export default function AppLayout() {
           // their end clear of it); the web document reserves it, except under
           // the full-bleed camera.
           reserveBottomBarSpace={
-            IS_WEB && !webWelcome && pathname !== '/camera' && !ownsMainReplyNavigation
+            IS_WEB && !webWelcome && !webChat && pathname !== '/camera' && !ownsMainReplyNavigation
           }
           panelLayout={{
-            flow: webWelcome ? 'bounded' : undefined,
+            flow: webWelcome || webChat ? 'bounded' : undefined,
             onPanelOrderChange: deckOpen
               ? (order) => {
                   const current = useDeckSettings.getState();
@@ -361,7 +368,8 @@ export default function AppLayout() {
                   !(hasDefaultLeadingPanel && activeDeckPanel === firstDeckId)
                 ? activeDeckPanel
                 : 'main',
-            expandedPanel: !deckOpen && (onInsightsRoute || expandedWatch) ? 'main' : undefined,
+            expandedPanel:
+              !deckOpen && (onInsightsRoute || expandedWatch || webChat) ? 'main' : undefined,
             panels: [
               ...pagePanels,
               ...deckOrder

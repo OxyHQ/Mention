@@ -1,8 +1,7 @@
 import { ChatDestination } from '@/components/chat/ChatDestination';
-import { alloChannelLinks } from '@/lib/alloLinks';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 
 export default function Channel() {
-  const { handle } = useLocalSearchParams<{ handle: string }>();
-  return <ChatDestination links={alloChannelLinks(handle)} />;
+  const { handle, postId } = useLocalSearchParams<{ handle: string; postId?: string }>();
+  return <ChatDestination screen="channel" handle={handle} postId={postId} />;
 }

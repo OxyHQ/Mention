@@ -12,17 +12,13 @@ for (const width of [390, 1440]) {
     await installReplySession(context);
     await arrangeVideoPost(page, 'mp4');
     await page.setViewportSize({ width, height: 844 });
+    // No page or worker may send the synthetic tester's draft to a real service.
+    await context.route('https://api.allo.you/**', (route) => route.abort());
     const drafts: string[] = [];
-    await page.exposeFunction('captureDraft', (href: string) => {
-      drafts.push(href);
-    });
-    await page.addInitScript(() => {
-      window.open = (href) => {
-        void (window as Window & { captureDraft?: (url: string) => void }).captureDraft?.(
-          String(href),
-        );
-        return null;
-      };
+    page.on('framenavigated', (frame) => {
+      if (frame !== page.mainFrame()) return;
+      const url = new URL(frame.url());
+      if (url.searchParams.has('text')) drafts.push(url.href);
     });
     let reads = 0;
     const data = ['Avery', 'Bea', 'Carlo', 'Daria', 'Erin'].map((username) => ({
@@ -75,7 +71,13 @@ for (const width of [390, 1440]) {
     await friend.click();
     await expect(picker).toHaveCount(0);
     const message = encodeURIComponent(`https://mention.org/p/${POST_ID}`);
-    await expect.poll(() => drafts).toEqual([`https://allo.you/c/carlo?text=${message}`]);
+    const direct = [
+      `${APP_ORIGIN}/chat/carlo?text=${message}`,
+      `${APP_ORIGIN}/chat/bea?text=${message}`,
+    ];
+    await expect.poll(() => drafts).toEqual(direct.slice(0, 1));
+    await page.goBack();
+    await expect(send).toBeVisible();
     await send.hover();
     await page.mouse.down();
     const next = picker.getByRole('button', { name: 'Bea' });
@@ -84,13 +86,14 @@ for (const width of [390, 1440]) {
     await next.hover();
     await page.mouse.up();
     await expect(picker).toHaveCount(0);
-    const direct = [
-      `https://allo.you/c/carlo?text=${message}`,
-      `https://allo.you/c/bea?text=${message}`,
-    ];
     await expect.poll(() => drafts).toEqual(direct);
+    await page.goBack();
+    await expect(send).toBeVisible();
     await send.click();
-    await expect.poll(() => drafts).toEqual([...direct, `https://allo.you/share?text=${message}`]);
+    await expect
+      .poll(() => drafts)
+      .toEqual([...direct, `${APP_ORIGIN}/chat?compose=1&text=${message}`]);
+    expect(context.pages()).toHaveLength(1);
     expect(candidate.scriptErrors).toEqual([]);
   });
 }

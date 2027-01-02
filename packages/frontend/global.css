@@ -25,6 +25,7 @@
    `@tailwindcss/postcss`: without this line `rounded-[4px]` and `border-surface`
    — the two classes only Syra ships — are ABSENT from the output. */
 @source "../../node_modules/@syra.fm/sdk/lib/**/*.{js,jsx}";
+@source "../../node_modules/@oxy.so/allo-sdk/dist/react/components/*.mjs";
 
 /* Colour utilities (`bg-card`, `bg-primary`, `text-muted-foreground`, …) come
    from Bloom's imported theme.css — the single source of truth — so they are

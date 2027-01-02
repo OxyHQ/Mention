@@ -8,11 +8,12 @@ import { OxySendPlaneFill } from '@oxy.so/bloom/icons/OxySendPlaneFill';
 import { SEO } from '@/components/SEO';
 import { useOpenInAllo } from '@/hooks/useOpenInAllo';
 import { Redirect, useIsFocused, useRouter } from '@/lib/navigation/router';
-import type { AlloLinks } from '@/lib/alloLinks';
+import { chatLinks, type ChatTarget } from '@/lib/alloLinks';
 
 /** Open an incoming Mention link once. Native Back from Allo can expose
  * this screen again, so leaving and retrying must remain explicit actions. */
-export function ChatDestination({ links }: { links: AlloLinks | null }) {
+export function ChatDestination(target: ChatTarget) {
+  const links = chatLinks(target);
   const router = useRouter();
   const { t } = useTranslation();
   const open = useOpenInAllo();

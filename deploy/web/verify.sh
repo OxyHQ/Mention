@@ -11,10 +11,19 @@ if [[ -n "${RESOLVE_IP:-}" ]]; then resolve+=(--resolve "$host:443:$RESOLVE_IP")
 ua='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
 fail() { echo "::error::$*" >&2; exit 1; }
 get() {
-  local path="$1" expected="$2" status
-  status="$(curl "${resolve[@]}" --silent --show-error --compressed --max-time 30 --retry 2 \
-    --user-agent "$ua" --header "Accept: ${3:-*/*}" --output "$work/body" --dump-header "$work/headers" \
-    --write-out '%{http_code}' "https://$host$path")" || fail "Could not read https://$host$path"
+  local path="$1" expected="$2" status delay
+  # An edge can return a new shell before its static assets have propagated.
+  # Retry only that split rollout, never an expected 404 or a bad response.
+  for delay in 0 2 4 8 16; do
+    if (( delay )); then
+      echo "$path has not propagated yet, checking again in ${delay}s"
+      sleep "$delay"
+    fi
+    status="$(curl "${resolve[@]}" --silent --show-error --compressed --max-time 30 --retry 2 \
+      --user-agent "$ua" --header "Accept: ${3:-*/*}" --output "$work/body" --dump-header "$work/headers" \
+      --write-out '%{http_code}' "https://$host$path")" || fail "Could not read https://$host$path"
+    [[ "$expected" == 200 && "$status" == 404 && ( "$path" == /_expo/static/* || "$path" == /allo-engine.js ) ]] || break
+  done
   if [[ "$status" == 403 ]] && grep -qi '^cf-mitigated: challenge' "$work/headers"; then
     echo "::notice::Cloudflare challenged $path before reaching the Worker. Verify it in a browser."
     return 1
@@ -70,6 +79,18 @@ while read -r path; do
     *.css) grep -qi '^content-type: text/css' "$work/headers" || fail "$path is not CSS" ;;
   esac
 done <"$work/scripts"
+# The dedicated SDK worker is loaded only after sign-in. Check its actual bytes
+# separately so a successful public shell cannot hide a broken private route.
+if [[ -n "$dist" && -f "$dist/allo-engine.js" ]]; then
+  for delay in 0 2 4 8 16; do
+    if (( delay )); then sleep "$delay"; fi
+    if ! get /allo-engine.js 200; then fail "Could not verify the Allo worker"; fi
+    if cmp -s "$work/body" "$dist/allo-engine.js"; then break; fi
+  done
+  cmp -s "$work/body" "$dist/allo-engine.js" || fail 'Allo worker does not match the SDK'
+  grep -qi '^content-type: .*javascript' "$work/headers" || fail 'Allo worker is not JavaScript'
+  grep -qi '^cache-control: .*no-store' "$work/headers" || fail 'Allo worker must not be cached'
+fi
 for path in /_expo/static/js/web/missing-00000000000000000000000000000000.js /chunk-notthere.js; do
   if ! get "$path" 404; then continue; fi
   grep -qi '^cache-control: .*no-store' "$work/headers" || fail "$path can cache a missing file"

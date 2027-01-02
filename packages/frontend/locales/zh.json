@@ -1996,7 +1996,11 @@
     "radio": {
       "label": "{{station}}官方广播，播放自其官方网站",
       "officialSite": "官方网站",
-      "licence": "许可协议：{{licence}}"
+      "licence": "许可协议：{{licence}}",
+      "live": "直播",
+      "play": "播放{{station}}",
+      "stop": "停止{{station}}",
+      "playError": "暂时无法播放此电台，请试试其官方网站。"
     }
   },
   "screens": {

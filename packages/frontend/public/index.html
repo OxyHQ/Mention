@@ -19,13 +19,14 @@
     </style>
     <script>
       // Expo loads split routes by setting script.src. Under Trusted Types,
-      // permit only this origin's Metro chunks and the app's service worker.
+      // allow the chat engine only as this origin's dedicated worker.
       if (window.trustedTypes) {
         window.trustedTypes.createPolicy('default', {
           createScriptURL(value, _type, sink) {
             const url = new URL(value, location.href);
             if (url.origin !== location.origin) throw new TypeError('External script URL');
             if (url.protocol === 'blob:' && sink === 'Worker constructor') return url.href;
+            if (sink === 'Worker constructor' && url.href === `${location.origin}/allo-engine.js`) return url.href;
             if (url.protocol === location.protocol && !url.search && !url.hash &&
                 (url.pathname === '/sw.js' ||
                  /^\/_expo\/static\/js\/web\/[^/]+-[a-f0-9]{32}\.js$/.test(url.pathname))) {

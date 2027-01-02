@@ -13,6 +13,8 @@
 // sets `hermes-stable` for every Hermes-enabled native build, so none of this
 // reaches the Android/iOS bundle. Verified by exporting Android twice, with
 // `drop_console` on and off: byte-identical bundles.
+const { join } = require('node:path');
+const { parseArgs } = require('node:util');
 const { createOxyMetroConfig } = require('@oxy.so/app-preset/metro');
 
 const config = createOxyMetroConfig(__dirname, {
@@ -48,4 +50,21 @@ if (process.env.OXY_LOCAL_CHECKOUT_SOURCES === '1') {
   withLocalSources(config, __dirname, process.env);
 }
 
-module.exports = config;
+// Expo awaits Metro's config before it serves or copies public/. This also
+// covers direct expo start/export commands. Never import the engine into React.
+async function prepareWebAssets() {
+  const { copyAlloWorker } = await import('@oxy.so/allo-sdk/copy-worker');
+  await copyAlloWorker(join(__dirname, 'public'));
+  return config;
+}
+
+const [command = 'start', ...args] = process.argv.slice(2);
+const serve = command === 'start' || command.startsWith('-');
+const { platform } = parseArgs({
+  args,
+  options: { platform: { type: 'string', multiple: true, short: 'p' } },
+  strict: false,
+}).values;
+const webExport =
+  command === 'export' && (!platform || platform.includes('web') || platform.includes('all'));
+module.exports = serve || webExport ? prepareWebAssets() : config;

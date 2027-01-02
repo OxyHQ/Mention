@@ -2092,7 +2092,11 @@
     "radio": {
       "label": "بث رسمي من {{station}}، يُشغَّل من موقعه الإلكتروني",
       "officialSite": "الموقع الرسمي",
-      "licence": "الترخيص: {{licence}}"
+      "licence": "الترخيص: {{licence}}",
+      "live": "مباشر",
+      "play": "تشغيل {{station}}",
+      "stop": "إيقاف {{station}}",
+      "playError": "تعذّر تشغيل هذه المحطة الآن. جرّب موقعها الرسمي."
     }
   },
   "screens": {

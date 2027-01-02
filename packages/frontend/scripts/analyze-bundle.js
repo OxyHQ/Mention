@@ -94,6 +94,17 @@ const targetStatus = Object.entries(targets).map(([metric, target]) => {
 });
 
 const deferredSourceViolations = checkDeferredSources(javascript);
+// The three shell layouts must be part of the preloaded script. Check the
+// real graph here instead of parsing minified Metro dependency expressions.
+if (enforceBudgets) {
+  const startup = initialJavascript
+    .filter((file) => /\/entry-[0-9a-f]{32}\.js$/.test(file.path))
+    .flatMap((file) => readSourceMap(file)?.sources ?? []);
+  for (const layout of ['_layout', '(app)/_layout', '(app)/(tabs)/_layout']) {
+    if (!startup.some((src) => src.endsWith(`/packages/frontend/app/${layout}.tsx`)))
+      fail(`The initial entry does not include app/${layout}.tsx`);
+  }
+}
 const initialSources = buildSourceReport(initialJavascript);
 const sources = buildSourceReport(javascript);
 const comparison = baselineInput ? buildComparison(readBaselineReport(baselineInput)) : null;

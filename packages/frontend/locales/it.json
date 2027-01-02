@@ -2020,7 +2020,11 @@
     "radio": {
       "label": "Trasmissione ufficiale di {{station}}, riprodotta dal suo sito web",
       "officialSite": "Sito ufficiale",
-      "licence": "Licenza: {{licence}}"
+      "licence": "Licenza: {{licence}}",
+      "live": "In diretta",
+      "play": "Riproduci {{station}}",
+      "stop": "Ferma {{station}}",
+      "playError": "Impossibile riprodurre questa stazione ora. Prova il suo sito ufficiale."
     }
   },
   "screens": {

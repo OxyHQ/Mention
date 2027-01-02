@@ -135,6 +135,7 @@ export function createWorker({ shell, routes, assets, hashes }) {
     const expo = /^\/(?:_expo|assets|icons)(?:\/|$)/.test(path);
     if (
       expo ||
+      path === '/allo-engine.js' ||
       files.has(path) ||
       ALIASES.has(path) ||
       /^\/(?:chunk-[a-z0-9]+\.js|entry\.js|bloom\.css|route-chunks\.[a-z0-9]+\.json)$/i.test(path)
@@ -174,6 +175,10 @@ export function createWorker({ shell, routes, assets, hashes }) {
       const response = await respond(request, env, ctx, url);
       const headers = new Headers(response.headers);
       headers.set('x-content-type-options', 'nosniff');
+      if (url.pathname === '/allo-engine.js') {
+        headers.set('cache-control', 'no-store');
+        headers.set('cross-origin-resource-policy', 'same-origin');
+      }
       headers.set('referrer-policy', 'strict-origin-when-cross-origin');
       headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains; preload');
       // /embed is an existing standalone video player with its own stricter,

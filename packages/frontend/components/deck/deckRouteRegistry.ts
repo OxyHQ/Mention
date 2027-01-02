@@ -11,6 +11,8 @@ interface AsyncRouteContext {
 export function createDeckRouteRegistry(modules: AsyncRouteContext) {
   const files = new Map<string, string>();
   for (const key of modules.keys()) {
+    // One chat host per tab. A column cannot own a second Allo session.
+    if (key.startsWith('./chat/')) continue;
     if (/\.(native|ios|android)\.tsx$/.test(key)) continue;
     const route = key.replace(/^\.\//, '').replace(/(?:\.web)?\.tsx$/, '');
     if (!files.has(route) || key.endsWith('.web.tsx')) files.set(route, key);

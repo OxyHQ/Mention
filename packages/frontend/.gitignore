@@ -7,6 +7,7 @@ node_modules/
 .expo/
 dist/
 web-build/
+/public/allo-engine.js
 expo-env.d.ts
 
 # Native

@@ -31,7 +31,6 @@ import { presentSheet } from '@/utils/sheet';
 import { useTranslation } from 'react-i18next';
 import { LIVE_INDICATOR_COLOR, LIVE_INDICATOR_FOREGROUND_COLOR } from '@/styles/colors';
 import { CreateRoomSheet } from '@/components/rooms/CreateRoomSheet';
-import { SignInRequired } from '@/components/common/SignInRequired';
 
 const useTextStyles = createTokenStyles(() => ({
   sectionTitle: { fontSize: 20, lineHeight: 28, fontWeight: '700' },
@@ -110,7 +109,7 @@ function RoomFilters({
 
 const LiveRoomsScreen = () => {
   const router = useRouter();
-  const { canUsePrivateApi } = useAuth();
+  const { canUsePrivateApi, isAuthResolved, isPrivateApiPending } = useAuth();
   const theme = useTheme();
   const { t, i18n } = useTranslation();
   const { joinLiveRoom } = useLiveRoom();
@@ -124,18 +123,25 @@ const LiveRoomsScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
 
   const loadRooms = useCallback(async () => {
-    if (!canUsePrivateApi) return;
+    // Signed out, the list is still the public broadcasts (radio among them): nobody
+    // needs an account to listen. Wait for the session to resolve so a signed-in
+    // reader does not first see, then lose, the signed-out list.
+    if (!isAuthResolved || isPrivateApiPending) return;
     try {
       setLoading(true);
       setLoadFailed(false);
       // Both lists honour the picked filters; the live one is also ranked with the
       // viewer's language first (`preferLanguage`), the others stay in the list.
-      const filters = liveRoomListFilters({ category, language }, i18n.language);
+      const filters = {
+        ...liveRoomListFilters({ category, language }, i18n.language),
+        ...(canUsePrivateApi ? {} : { type: 'broadcast' as const }),
+      };
       const [live, scheduled] = await Promise.all([
         roomsService.getRooms('live', filters),
         roomsService.getRooms('scheduled', {
           category: filters.category,
           language: filters.language,
+          type: filters.type,
         }),
       ]);
       setLiveRooms(live);
@@ -148,7 +154,7 @@ const LiveRoomsScreen = () => {
       setHasFetched(true);
       setRefreshing(false);
     }
-  }, [canUsePrivateApi, category, language, i18n.language]);
+  }, [canUsePrivateApi, isAuthResolved, isPrivateApiPending, category, language, i18n.language]);
 
   useEffect(() => {
     loadRooms();
@@ -212,10 +218,14 @@ const LiveRoomsScreen = () => {
       title="No rooms available"
       subtitle="Create a room to start a live audio conversation or schedule one for later"
       sticker="liveRooms"
-      action={{
-        label: t('agora.createRoom'),
-        onPress: openCreateSheet,
-      }}
+      action={
+        canUsePrivateApi
+          ? {
+              label: t('agora.createRoom'),
+              onPress: openCreateSheet,
+            }
+          : undefined
+      }
       containerStyle={{ paddingVertical: 48, paddingHorizontal: 20 }}
     />
   ) : (
@@ -235,7 +245,17 @@ const LiveRoomsScreen = () => {
             subtitle="Join the conversation"
           />
           {liveRooms.map((room) => (
-            <RoomCard key={room._id} room={room} onPress={() => joinLiveRoom(room._id)} />
+            <RoomCard
+              key={room._id}
+              room={room}
+              // A station that plays straight from its own stream has its player on the
+              // room's screen; every other live room is joined on LiveKit.
+              onPress={() =>
+                room.radio?.playback === 'direct'
+                  ? router.push(`/live-rooms/${room._id}`)
+                  : joinLiveRoom(room._id)
+              }
+            />
           ))}
         </View>
       )}
@@ -290,33 +310,25 @@ const LiveRoomsScreen = () => {
           />
         }
       >
-        <SignInRequired
-          label={t('agora.signInRequired', { defaultValue: 'Sign in to join live rooms' })}
-          description={t('agora.signInRequiredDesc', {
-            defaultValue:
-              'Live audio conversations, and the rooms you host, appear here once you sign in.',
-          })}
-        >
-          <ScreenScrollView
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={theme.colors.primary}
-              />
-            }
-            contentView
-            contentContainerStyle={{ paddingBottom: 24 }}
-          >
-            <RoomFilters
-              category={category}
-              language={language}
-              onCategory={setCategory}
-              onLanguage={setLanguage}
+        <ScreenScrollView
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.colors.primary}
             />
-            {body}
-          </ScreenScrollView>
-        </SignInRequired>
+          }
+          contentView
+          contentContainerStyle={{ paddingBottom: 24 }}
+        >
+          <RoomFilters
+            category={category}
+            language={language}
+            onCategory={setCategory}
+            onLanguage={setLanguage}
+          />
+          {body}
+        </ScreenScrollView>
       </Screen>
     </>
   );

@@ -1996,7 +1996,11 @@
     "radio": {
       "label": "Siaran resmi dari {{station}}, diputar dari situs webnya",
       "officialSite": "Situs resmi",
-      "licence": "Lisensi: {{licence}}"
+      "licence": "Lisensi: {{licence}}",
+      "live": "Langsung",
+      "play": "Putar {{station}}",
+      "stop": "Hentikan {{station}}",
+      "playError": "Stasiun ini tidak dapat diputar sekarang. Coba situs resminya."
     }
   },
   "screens": {
