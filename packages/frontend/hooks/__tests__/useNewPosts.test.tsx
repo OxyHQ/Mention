@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import {
   NEW_POSTS_JITTER_MS,
@@ -88,6 +89,55 @@ describe('useNewPosts', () => {
     expect(result.overflow).toBe(false);
   });
 
+  it('shows the first three distinct authors still missing, in timeline order', async () => {
+    const actor = (id: string, user: string) => ({
+      ...post(id, 4),
+      user: { id: user, name: { displayName: user }, avatar: `image-${user}` },
+    });
+    mockGetMtnFeed.mockResolvedValue({
+      items: [
+        actor('one', 'Sam'),
+        actor('two', 'Jo'),
+        actor('three', 'Sam'),
+        actor('three', 'Sam'),
+        actor('four', 'Val'),
+        actor('five', 'Kim'),
+      ],
+    });
+    render();
+    publish();
+    await wait();
+    expect(result.count).toBe(5);
+    expect(result.faces.map((a) => a.id)).toEqual(['Sam', 'Jo', 'Val']);
+    expect(result.faces[0]).toMatchObject({ uri: 'image-Sam', displayName: 'Sam' });
+    render({ ...base, items: [post('one', 4), post('three', 4), ...loaded] });
+    expect(result.count).toBe(3);
+    expect(result.faces.map((a) => a.id)).toEqual(['Jo', 'Val', 'Kim']);
+    render({ ...base, feedKey: 'other:following' });
+    expect(result.count).toBe(0);
+    expect(result.faces).toEqual([]);
+  });
+
+  it('never revives a previous reader’s faces when the request finishes after a switch', async () => {
+    let resolve!: (page: unknown) => void;
+    mockGetMtnFeed.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    render();
+    publish();
+    await wait();
+    render({ ...base, feedKey: 'other:following' });
+    expect(mockGetMtnFeed.mock.calls[0][1].signal.aborted).toBe(true);
+    await act(async () => {
+      resolve({ items: [{ ...post('private', 11), user: { id: 'previous' } }] });
+    });
+    expect(result.count).toBe(0);
+    expect(result.faces).toEqual([]);
+  });
+
   it('clears once the feed holds those posts, and on dismiss', async () => {
     render();
     publish();
@@ -106,6 +156,9 @@ describe('useNewPosts', () => {
     publish();
     await wait();
     expect(result.overflow).toBe(true);
+    render({ ...base, items: [post('n0', 10), ...loaded] });
+    expect(result.count).toBe(NEW_POSTS_PROBE_LIMIT - 1);
+    expect(result.overflow).toBe(true);
   });
 
   it('stays quiet while the screen is hidden and checks on return', async () => {
@@ -119,6 +172,42 @@ describe('useNewPosts', () => {
     render();
     await wait(NEW_POSTS_JITTER_MS);
     expect(mockGetMtnFeed).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips a scheduled read in the background and coalesces checks on foreground', async () => {
+    const listener = jest.mocked(AppState.addEventListener);
+    const initial = AppState.currentState;
+    try {
+      render();
+      const change = listener.mock.calls.find(([event]) => event === 'change')?.[1];
+      if (typeof change !== 'function') throw Error('Missing AppState listener');
+      change('inactive');
+      change('active');
+      publish();
+      AppState.currentState = 'background';
+      await wait();
+      expect(mockGetMtnFeed).not.toHaveBeenCalled();
+      AppState.currentState = 'active';
+      change('active');
+      change('active');
+      await wait();
+      expect(mockGetMtnFeed).toHaveBeenCalledTimes(1);
+      expect(result.count).toBe(2);
+      mockGetMtnFeed.mockResolvedValueOnce({});
+      change('active');
+      await wait();
+      expect(mockGetMtnFeed).toHaveBeenCalledTimes(2);
+      expect(result.count).toBe(0);
+    } finally {
+      AppState.currentState = initial;
+    }
+  });
+
+  it('ignores an undated row when comparing the head of the timeline', async () => {
+    render({ ...base, items: [{ id: 'no-date' }, ...loaded] });
+    publish();
+    await wait();
+    expect(result.count).toBe(2);
   });
 
   it('does nothing when disabled or before the feed has loaded', async () => {

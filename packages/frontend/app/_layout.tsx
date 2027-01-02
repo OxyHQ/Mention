@@ -8,7 +8,7 @@ import { preventNativeSplashAutoHide } from '@oxy.so/expo-splash';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { BloomProvider } from '@oxy.so/bloom/provider';
-import { BloomNativeWindTheme } from '@/components/providers/BloomNativeWindTheme';
+import { NativeThemeBridge } from '@/components/providers/NativeThemeBridge';
 import { expoRouterScrollAdapter } from '@oxy.so/bloom/scroll/expo-router';
 import { useBackWithFallback } from '@oxy.so/bloom/panel-routing/expo-router';
 import { APP_DEFAULT_COLOR_PRESET } from '@/lib/colorEntitlement';
@@ -186,7 +186,7 @@ export default function RootLayout() {
         {/* Bloom styles without NativeWind; Mention's own classes still read its
             tokens. On native this publishes them (and each colour scope's) to
             NativeWind. The web reads the CSS variables Bloom writes. */}
-        <BloomNativeWindTheme>
+        <NativeThemeBridge>
           <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
             {appIsReady ? (
               <>
@@ -239,7 +239,7 @@ export default function RootLayout() {
               <AppSplashScreen />
             ) : null}
           </AppProviders>
-        </BloomNativeWindTheme>
+        </NativeThemeBridge>
       </BloomProvider>
     </>
   );

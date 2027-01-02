@@ -21,6 +21,7 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { Switch } from '@oxy.so/bloom/switch';
 import { logger } from '@oxy.so/core/logger';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -128,6 +129,7 @@ function PrivacySettingsScreen() {
     return (
       <View className="gap-4">
         <OxyAuthPrompt
+          style={settingsStyles.authPrompt}
           label={t('settings.privacy.signInRequired', {
             defaultValue: 'Sign in to manage your privacy settings',
           })}
@@ -354,6 +356,22 @@ function PrivacySettingsScreen() {
                     {t('common.open', { defaultValue: 'Open' })}
                   </Button>
                 </>
+              }
+            />
+            <GroupedSectionItem
+              wrapControl
+              title={t('settings.privacy.watchHistory')}
+              description={t('settings.privacy.watchHistoryDesc')}
+              rightElement={
+                <Button
+                  size="sm"
+                  appearance="subtle"
+                  tone="neutral"
+                  onPress={() => router.push('/settings/privacy/watch-history')}
+                  accessibilityLabel={t('settings.privacy.watchHistory')}
+                >
+                  {t('common.open', { defaultValue: 'Open' })}
+                </Button>
               }
             />
             <GroupedSectionItem

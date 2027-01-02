@@ -53,7 +53,7 @@ export function WatchPlaybackVideo({
   allowAdvance?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
-  const stage = useWatchStage();
+  const stage = useWatchStage(allowAdvance);
   const progress = useWatchProgress(video.media?.history);
   const router = useRouter();
   // An offscreen detail can stay mounted on native, or dock on the web.
@@ -85,9 +85,11 @@ export function WatchPlaybackVideo({
       onPlaybackStart={onPlaybackStart}
       autoPlay={!occupied}
       present={stage.present}
-      renderControls={(state) => (
+      onAspectRatio={stage.onAspectRatio}
+      renderControls={(state, renderSurface) => (
         <WatchControls
           state={state}
+          renderSurface={renderSurface}
           stage={stage}
           media={video.media}
           report={progress.report}

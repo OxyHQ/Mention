@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAskGemie } from '@gemies/sdk/ask/lean';
@@ -6,6 +6,7 @@ import { GemieAvatarIcon } from '@gemies/sdk/avatar';
 import { EngagementAction } from '@oxy.so/bloom/engagement-bar';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
+import { RiFileTextLine } from '@oxy.so/bloom/icons/RiFileTextLine';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useCanPost } from '@/hooks/useCanPost';
@@ -22,6 +23,7 @@ import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { Link, useRouter } from '@/lib/navigation/router';
 import { usePostSelector } from '@/stores/postsStore';
+import { useWatchSave } from '@/components/watch/useWatchSave';
 import {
   videoPublicationDate,
   watchVideoText,
@@ -36,8 +38,11 @@ import {
 } from './videoWarning';
 import { postAcceptsReplies } from '@/utils/postReplies';
 import { postPermalink } from '@/utils/postPermalink';
+import { WatchDownload } from './WatchDownload';
 import { WatchShareMenu } from './WatchShareMenu';
-import type { WatchClock } from './watchMedia';
+import { postCaptions, type WatchClock } from './watchMedia';
+
+const WatchTranscript = lazy(() => import('./WatchTranscript'));
 
 export function WatchVideoDetails({
   post,
@@ -50,12 +55,13 @@ export function WatchVideoDetails({
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
-  const { user } = useAuth();
+  const { user, canUsePrivateApi } = useAuth();
   const { ask } = useAskGemie();
   const canPost = useCanPost();
   const router = useRouter();
   const interactions = usePostInteractions();
   const current = usePostSelector(post.id) ?? post;
+  const save = useWatchSave(current, interactions);
   const { engagement, viewerState } = current;
   const [showReplies, setShowReplies] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -63,6 +69,10 @@ export function WatchVideoDetails({
   const revealed = useRevealedVideos((state) => state.ids.has(consent));
   // Until the reader opens it, the warning stands in for the author's words.
   const concealed = !revealed && isVideoWarned(post);
+  const [transcript, setTranscript] = useState<WatchClock | null>(null);
+  const captions =
+    !actionsOnly && !concealed && clock ? postCaptions(post, clock.mediaIndex) : undefined;
+  const reading = !!clock && transcript === clock;
   const { heading, description } = concealed
     ? { heading: videoContentWarning(post), description: '' }
     : watchVideoText(post.content.title, post.content.text);
@@ -133,7 +143,7 @@ export function WatchVideoDetails({
         testID="watch-video-actions"
         showsHorizontalScrollIndicator={false}
         style={{ marginHorizontal: -8, flexGrow: 0 }}
-        contentContainerStyle={{ paddingHorizontal: 8 }}
+        contentContainerStyle={{ paddingHorizontal: 8, alignItems: 'center' }}
       >
         <PostActions
           presentation="watch"
@@ -142,11 +152,10 @@ export function WatchVideoDetails({
             likes: engagement.likes,
             replies: engagement.replies,
             boosts: engagement.reposts,
-            saves: engagement.saves,
           }}
           isLiked={viewerState.isLiked}
           isBoosted={viewerState.isReposted}
-          isSaved={viewerState.isSaved}
+          isSaved={save.saved}
           onLike={() => {
             if (!interactions.requireSession()) return false;
             void interactions.toggleLike(current, 'videos');
@@ -168,7 +177,7 @@ export function WatchVideoDetails({
                 router.push({ pathname: '/compose', params: { quotePostId: post.id } }),
             });
           }}
-          onSave={() => void interactions.toggleSave(current, 'videos')}
+          onSave={save.open}
           onShare={() => interactions.share(current)}
           shareAction={
             clock && (
@@ -191,6 +200,27 @@ export function WatchVideoDetails({
             ) : undefined
           }
         />
+        {!actionsOnly && !concealed && clock && canUsePrivateApi && user?.id ? (
+          <WatchDownload
+            key={`${user.id}:${post.id}:${clock.mediaIndex}`}
+            viewerId={user.id}
+            postId={post.id}
+            mediaIndex={clock.mediaIndex}
+          />
+        ) : null}
+        {clock && captions?.length ? (
+          <Button
+            testID="watch-transcript"
+            leadingIcon={RiFileTextLine}
+            appearance="subtle"
+            tone="neutral"
+            size="sm"
+            pressed={reading}
+            onPress={() => setTranscript(reading ? null : clock)}
+          >
+            {t('watch.transcript.title')}
+          </Button>
+        ) : null}
       </ScrollView>
       {!actionsOnly && (metadata || description) ? (
         <View className="gap-2 rounded-xl bg-muted p-3">
@@ -225,6 +255,11 @@ export function WatchVideoDetails({
             </View>
           ) : null}
         </View>
+      ) : null}
+      {reading && captions?.length ? (
+        <Suspense fallback={<Text accessibilityLiveRegion="polite">{t('common.loading')}</Text>}>
+          <WatchTranscript clock={clock} captions={captions} onClose={() => setTranscript(null)} />
+        </Suspense>
       ) : null}
       {showReplies ? (
         <View className="gap-3 border-t border-border pt-3" testID="watch-video-replies">

@@ -13,6 +13,8 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   }),
 }));
 import type React from 'react';
+import { Activity } from 'react';
+import { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 /**
@@ -58,11 +60,15 @@ jest.mock('react-native-reanimated', () => {
 });
 
 const mockSetFeedScrollOffset = jest.fn();
+const mockScrollToOffset = jest.fn();
+const mockSavedOffsets = new Map<string, number>();
+let mockItems: { key: string }[] = [];
+let mockPostRevision = 0;
 
 jest.mock('@/stores/feedScrollStore', () => ({
-  getFeedScrollOffset: () => 0,
+  getFeedScrollOffset: (key: string) => mockSavedOffsets.get(key) ?? 0,
   setFeedScrollOffset: (...args: unknown[]) => mockSetFeedScrollOffset(...args),
-  getLocalPostRevision: () => 0,
+  getLocalPostRevision: () => mockPostRevision,
   subscribeToLocalPostRevision: () => () => undefined,
 }));
 
@@ -70,7 +76,7 @@ jest.mock('@shopify/flash-list', () => {
   const React_ = require('react') as typeof import('react');
   const { View: RNView } = require('react-native') as typeof import('react-native');
   const FlashList = React_.forwardRef<unknown, { children?: React.ReactNode }>((props, ref) => {
-    React_.useImperativeHandle(ref, () => ({ scrollToOffset: () => undefined }));
+    React_.useImperativeHandle(ref, () => ({ scrollToOffset: mockScrollToOffset }));
     return React_.createElement(RNView, null, props.children);
   });
   FlashList.displayName = 'MockFlashList';
@@ -78,14 +84,14 @@ jest.mock('@shopify/flash-list', () => {
 });
 
 jest.mock('@/hooks/useFeedState', () => ({
-  useFeedState: () => ({
-    items: [],
+  useFeedState: ({ type }: { type: string }) => ({
+    items: mockItems,
     slices: undefined,
     interstitials: undefined,
     hasMore: false,
     isLoading: false,
     error: null,
-    feedScrollKey: 'for_you',
+    feedScrollKey: type,
     refresh: jest.fn(),
     loadMore: jest.fn(),
     clearError: jest.fn(),
@@ -138,7 +144,7 @@ jest.mock('@oxy.so/bloom/video-playback', () => ({
  * ships ESM this transform does not take.
  */
 jest.mock('../feedRows', () => ({
-  buildFeedRows: () => [],
+  buildFeedRows: ({ items }: { items: typeof mockItems }) => items,
   renderFeedRow: () => null,
   feedRowKey: (row: { key?: string }) => row.key ?? 'row',
   feedRowType: () => 'post',
@@ -152,6 +158,7 @@ jest.mock('../FeedEmptyState', () => ({ FeedEmptyState: () => null }));
 
 // Every mock above must be installed first.
 import Feed from '../Feed.native';
+import { resetRevealOwnNewPost } from '@/hooks/useRevealOwnNewPost';
 
 /** One screen of travel, sampled the way a scroll actually arrives. */
 function scrollTo(offset: number) {
@@ -219,5 +226,123 @@ describe('the feed’s scroll, as the chrome and the JS thread each see it', () 
     });
 
     expect(mockSetFeedScrollOffset).toHaveBeenCalledWith('for_you', 341);
+  });
+});
+
+describe('restoring a returning native feed', () => {
+  let tree: TestRenderer.ReactTestRenderer | undefined;
+  function show(type: 'for_you' | 'explore', count: number, scrollEnabled = true) {
+    mockItems = Array.from({ length: count }, (_, index) => ({ key: `${type}-${index}` }));
+    const screen = (
+      <Feed
+        type={type}
+        scrollEnabled={scrollEnabled}
+        reloadKey={count}
+        listStickyHeaderComponent={type === 'for_you' ? <View /> : undefined}
+      />
+    );
+    act(() => {
+      if (tree) tree.update(screen);
+      else tree = TestRenderer.create(screen);
+    });
+  }
+  const frame = () =>
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockScrollToOffset.mockClear();
+    mockSavedOffsets.set('for_you', 540);
+    mockSavedOffsets.set('explore', 260);
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    mockItems = [];
+    mockPostRevision = 0;
+    resetRevealOwnNewPost();
+    mockSavedOffsets.clear();
+    jest.useRealTimers();
+  });
+
+  it('waits for posts even when Home already has a sticky tabs row', () => {
+    show('for_you', 0);
+    frame();
+    expect(mockScrollToOffset).not.toHaveBeenCalled();
+    show('for_you', 4);
+    frame();
+    expect(mockScrollToOffset).toHaveBeenCalledWith({ offset: 540, animated: false });
+    show('for_you', 9);
+    frame();
+    expect(mockScrollToOffset).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the scheduled restore when more rows arrive before the frame', () => {
+    show('explore', 3);
+    show('explore', 6);
+    frame();
+    expect(mockScrollToOffset.mock.calls).toEqual([[{ offset: 260, animated: false }]]);
+  });
+
+  it('still reveals a newly published post after the saved offset once the rows arrive', () => {
+    mockPostRevision = 1;
+    show('for_you', 0);
+    frame();
+    expect(mockScrollToOffset).not.toHaveBeenCalled();
+    show('for_you', 4);
+    frame();
+    expect(mockScrollToOffset.mock.calls).toEqual([
+      [{ offset: 540, animated: false }],
+      [{ offset: 0, animated: true }],
+    ]);
+  });
+
+  it('never applies a previous feed’s frame to its replacement', () => {
+    show('for_you', 3);
+    show('explore', 3);
+    frame();
+    expect(mockScrollToOffset.mock.calls).toEqual([[{ offset: 260, animated: false }]]);
+  });
+
+  it.each(['before', 'after'])(
+    'restores Home exactly once if its Activity hides %s the frame and then returns',
+    (timing) => {
+      mockItems = [{ key: 'post' }];
+      const page = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <Feed type="for_you" />
+        </Activity>
+      );
+      act(() => {
+        tree = TestRenderer.create(page('visible'));
+      });
+      if (timing === 'after') frame();
+      act(() => tree?.update(page('hidden')));
+      frame();
+      expect(mockScrollToOffset).toHaveBeenCalledTimes(timing === 'after' ? 1 : 0);
+      act(() => tree?.update(page('visible')));
+      frame();
+      expect(mockScrollToOffset.mock.calls).toEqual([[{ offset: 540, animated: false }]]);
+    },
+  );
+
+  it('can return before the frame even if the intervening feed is empty', () => {
+    show('for_you', 3);
+    show('explore', 0);
+    show('for_you', 3);
+    frame();
+    expect(mockScrollToOffset.mock.calls).toEqual([[{ offset: 540, animated: false }]]);
+  });
+
+  it('cancels the pending restore when an outer scroller takes over', () => {
+    show('for_you', 3);
+    show('for_you', 3, false);
+    frame();
+    expect(mockScrollToOffset).not.toHaveBeenCalled();
+    show('for_you', 3);
+    frame();
+    expect(mockScrollToOffset.mock.calls).toEqual([[{ offset: 540, animated: false }]]);
   });
 });

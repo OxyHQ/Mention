@@ -1,4 +1,5 @@
 import { webUrl } from '@/utils/webUrl';
+import { useBottomPromoFits } from '@oxy.so/bloom/bottom-promo';
 import { GetTheAppQR, useGetTheAppRoom } from '@oxy.so/bloom/get-the-app';
 import { PostReplyNavigationContext } from '@/components/Post/PostReplyNavigationContext';
 import { DeckHomeEntry } from '@/components/deck/DeckHomeEntry';
@@ -25,6 +26,7 @@ import { DeckColumn, DeckColumnHeaderActions } from '@/components/deck/DeckColum
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { registerPanelSurface } from '@/components/shell/panelSurface';
 import { bottomBarContent } from '@/components/shell/bottomBarRoutes';
+import { CompactTabsContext } from '@/components/shell/CompactTabsContext';
 
 import { stackSceneLayout } from '@oxy.so/bloom/panel-routing/expo-router';
 import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal';
@@ -236,12 +238,14 @@ export default function AppLayout() {
   // (`MentionNavigation`); the anonymous invitation belongs to the main panel's
   // Bloom footer. Which of them shows follows the route and the session; Bloom hides
   // both under the keyboard.
-  const bottomContent = bottomBarContent({ pathname, isAuthenticated, isAuthResolved });
+  const promoFits = useBottomPromoFits();
+  const bottomContent = bottomBarContent({ pathname, isAuthenticated, isAuthResolved, promoFits });
   const appRoom = useGetTheAppRoom(true);
   const showDownload =
     appRoom > 0 && bottomContent === 'sign-in' && !wideWatch && !deckOpen && !onInsightsRoute;
   const ownsMainReplyNavigation =
     isAuthenticated && canPost && !deckOpen && /^\/p\/[^/]+$/.test(pathname);
+  const compactTabs = bottomContent === 'tabs' && !ownsMainReplyNavigation;
 
   const page = withEngagement(
     {
@@ -267,7 +271,9 @@ export default function AppLayout() {
             pointerEvents="box-none"
             ref={registerPanelSurface}
           />
-          {centerContent}
+          <CompactTabsContext.Provider value={compactTabs}>
+            {centerContent}
+          </CompactTabsContext.Provider>
         </>
       ),
     },
@@ -322,6 +328,7 @@ export default function AppLayout() {
           {...watchLayout}
           presentation="framed"
           drawer="reveal"
+          drawerPreload
           sidebar={wideWatch ? { ...sidebar, selected: 'watch' } : sidebar}
           corner={
             showDownload
@@ -350,7 +357,7 @@ export default function AppLayout() {
           }
           header={null}
           gutter={8}
-          bottomBar={bottomContent === 'tabs' && !ownsMainReplyNavigation ? undefined : null}
+          bottomBar={compactTabs ? undefined : null}
           bottomBarVisibility="compact"
           // Native content scrolls under the floating bar (Bloom's scrollers pad
           // their end clear of it); the web document reserves it, except under

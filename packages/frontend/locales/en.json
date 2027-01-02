@@ -1206,6 +1206,8 @@
       "restrictedProfiles": "Restricted profiles",
       "blockedProfiles": "Blocked profiles",
       "hiddenWords": "Hidden Words",
+      "watchHistory": "Watch history",
+      "watchHistoryDesc": "See, pause or clear the videos you watched",
       "hideLikeShareCounts": "Hide engagement counts",
       "publicDescription": "Anyone can see your posts and follow you",
       "followersOnlyDescription": "Only your followers can see your posts",
@@ -2840,6 +2842,8 @@
     "empty": "No communities yet."
   },
   "videos": {
+    "download": "Download",
+    "downloadFailed": "Couldn’t download this video.",
     "browse": "Explore videos",
     "browseAll": "All",
     "clips": "Clips",
@@ -3656,6 +3660,31 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transcript",
+      "language": "Transcript language",
+      "failed": "Couldn’t load the transcript",
+      "noMatches": "No lines match your search",
+      "search": "Search transcript",
+      "seek": "Play from {{time}}"
+    },
+    "library": {
+      "failed": "Couldn’t change your history. Try again.",
+      "pausedNote": "Your watch history is paused. Videos you watch aren’t added and don’t pick up where you left off.",
+      "resume": "Turn on watch history",
+      "pause": "Pause watch history",
+      "clearAll": "Clear all watch history",
+      "historyEmptyTitle": "No watch history yet",
+      "historyEmpty": "Videos you watch will show up here.",
+      "remove": "Remove from watch history",
+      "clearMessage": "Every video you watched is removed, and none picks up where you left off.",
+      "clear": "Clear",
+      "clearTitle": "Clear all watch history?",
+      "pauseMessage": "Videos you watch while it’s paused aren’t added to your history and don’t pick up where you left off.",
+      "pauseConfirm": "Pause",
+      "signedOut": "Keep track of what you watch",
+      "pauseTitle": "Pause watch history?"
+    },
     "replies": {
       "pinnedBy": "Pinned by {{name}}",
       "heartedBy": "Hearted by {{name}}",
@@ -3743,13 +3772,26 @@
       "videoCount_one": "{{count}} video",
       "videoCount_other": "{{count}} videos"
     },
+    "save": {
+      "title": "Save video to…",
+      "added": "Saved to {{name}}",
+      "removed": "Removed from {{name}}",
+      "failed": "Couldn’t save the video. Try again.",
+      "loadFailed": "Couldn’t load your playlists",
+      "newPlaylist": "New playlist",
+      "create": "Create",
+      "createFailed": "Couldn’t create the playlist. Try again.",
+      "createdNotSaved": "Created {{name}}, but the video wasn’t saved. Select the playlist to try again."
+    },
     "playlist": {
       "title": "Playlist",
       "playAll": "Play all",
       "shuffle": "Shuffle",
       "empty": "No videos in this playlist yet",
       "unavailable": "This playlist isn’t available",
-      "unavailableDetail": "It may be private, or it was deleted."
+      "unavailableDetail": "It may be private, or it was deleted.",
+      "titleField": "Title",
+      "visibility": "Visibility"
     },
     "copyLinkAt": "Copy link at {{time}}"
   },

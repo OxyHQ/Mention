@@ -189,7 +189,23 @@ jest.mock('@oxy.so/bloom/fab', () => {
 
 jest.mock('@oxy.so/bloom/page-header', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { PageHeader: ({ title }: { title?: React.ReactNode }) => <Text>{title}</Text> };
+  return {
+    PageHeader: ({
+      title,
+      accessory,
+      tabs,
+    }: {
+      title?: React.ReactNode;
+      accessory?: React.ReactNode;
+      tabs?: React.ReactNode;
+    }) => (
+      <>
+        <Text>{title}</Text>
+        {accessory}
+        {tabs}
+      </>
+    ),
+  };
 });
 
 // The saved list is virtualized against `window` on web. The rows are not the

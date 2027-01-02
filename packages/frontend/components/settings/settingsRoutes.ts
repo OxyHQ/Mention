@@ -35,6 +35,7 @@ export const SETTINGS_PAGE_IDS = [
   'privacy/hide-counts',
   'privacy/muted-accounts',
   'privacy/muted-lanes',
+  'privacy/watch-history',
   'privacy/online-status',
   'privacy/profile-visibility',
   'privacy/restricted',

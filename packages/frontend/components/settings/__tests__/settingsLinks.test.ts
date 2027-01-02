@@ -27,6 +27,16 @@ describe('settings links never enter the native stack', () => {
     expect(opened).toEqual(['appearance', undefined]);
   });
 
+  it('opens Watch history inside Privacy for direct and native links', () => {
+    const pages: (string | undefined)[] = [];
+    unsubscribe = onSettingsRequest((page) => pages.push(page));
+    expect(requestSettings('/settings/privacy/watch-history')).toBe(true);
+    expect(
+      redirectSystemPath({ path: 'mention://settings/privacy/watch-history', initial: false }),
+    ).toBeNull();
+    expect(pages).toEqual(['privacy/watch-history', 'privacy/watch-history']);
+  });
+
   it('leaves every other link to the router', () => {
     const opened: (string | undefined)[] = [];
     unsubscribe = onSettingsRequest((page) => opened.push(page));

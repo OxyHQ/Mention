@@ -13,6 +13,7 @@ import { FeedHeader } from '@/components/Feed/FeedHeader';
 import { useQueryClient } from '@tanstack/react-query';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useFeedPreferences } from '@/hooks/useFeedPreferences';
+import { toggleHomeFeedTabs, useHomeFeedTabsOpen } from '@/stores/homeFeedTabs';
 import { useCanPost } from '@/hooks/useCanPost';
 import { PRESET_FEEDS } from '@mention/shared-types/mtn/presetFeeds';
 import { parseFeedDescriptor } from '@mention/shared-types/mtn/feedDescriptor';
@@ -63,10 +64,10 @@ const FOR_YOU_TAB: HomeTabModel = {
 const HomeScreen: React.FC = () => {
   const router = useRouter();
   const { t } = useTranslation();
-  const { isAuthResolved, isAuthenticated, canUsePrivateApi, user } = useAuth();
+  const { isAuthResolved, canUsePrivateApi, user } = useAuth();
   const canPost = useCanPost();
   const [requestedTab, setActiveTab] = useState<HomeTab>('for_you');
-  const [tabsOpen, setTabsOpen] = useState(true);
+  const tabsOpen = useHomeFeedTabsOpen();
   const [storiesHeight, setStoriesHeight] = useState(0);
   const tabsId = useId();
   // The home tabs ARE the viewer's server-persisted pinned feeds (server order),
@@ -264,12 +265,11 @@ const HomeScreen: React.FC = () => {
           scroll="auto"
           header={
             <MentionHomeHeader
-              activityInTabs={isAuthenticated}
               refreshing={refreshing}
               progress={progress}
               tabsId={tabsId}
               tabsOpen={tabsOpen}
-              onToggleTabs={() => setTabsOpen((open) => !open)}
+              onToggleTabs={toggleHomeFeedTabs}
               onRefresh={reloadCurrentTab}
             />
           }

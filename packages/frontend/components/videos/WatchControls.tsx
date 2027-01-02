@@ -3,6 +3,7 @@ import { useEventListener } from 'expo';
 import { useTranslation } from 'react-i18next';
 import {
   VideoControls,
+  type VideoControlsProps,
   type VideoTrackSelection,
   type VideoSuggestion,
 } from '@oxy.so/bloom/video-controls';
@@ -16,6 +17,7 @@ import type { WatchProgressCallback } from './useWatchProgress';
 
 interface Props {
   state: PlaybackControls;
+  renderSurface: VideoControlsProps['renderSurface'];
   stage: WatchStage;
   media?: WatchMedia;
   claim: (pause: () => void) => void;
@@ -32,6 +34,7 @@ interface Props {
 
 export function WatchControls({
   state,
+  renderSurface,
   stage,
   media,
   claim,
@@ -48,7 +51,7 @@ export function WatchControls({
   const { player, playing, muted, currentTime, duration, failed, onSeek: seek } = state;
   const { t } = useTranslation();
   const labels = useMemo(() => ({ seek: t('videos.playbackPosition') }), [t]);
-  const tracks = useWatchTracks(state);
+  const tracks = useWatchTracks(state, media?.filmAudio);
   const [rate, setRate] = useState(() => player.playbackRate || 1);
   const [volume, setVolume] = useState(() => player.volume ?? 1);
   const [loop, setLoop] = useState(() => player.loop);
@@ -92,6 +95,10 @@ export function WatchControls({
     },
     [duration, seek],
   );
+  useLayoutEffect(() => {
+    if (!clock || failed || !Number.isFinite(duration) || duration <= 0) return;
+    return clock.bindSeek(duration, changePosition);
+  }, [clock, changePosition, duration, failed]);
   const changeVolume = useCallback(
     (next: number) => {
       setVideoPlayerSetting(player, 'volume', next);
@@ -155,7 +162,7 @@ export function WatchControls({
       muted={muted}
       currentTime={currentTime}
       duration={duration}
-      buffered={player.bufferedPosition}
+      buffered={state.buffered}
       waiting={waiting}
       ended={ended}
       failed={failed}
@@ -179,6 +186,7 @@ export function WatchControls({
       caption={
         selected && <WatchCaptions key={selected.url} time={currentTime} url={selected.url} />
       }
+      renderSurface={renderSurface}
       fullscreen={stage.fullscreen}
       onFullscreenChange={changeFullscreen}
       autoplay={autoplay}

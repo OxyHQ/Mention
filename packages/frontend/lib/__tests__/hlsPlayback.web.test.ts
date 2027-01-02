@@ -98,6 +98,16 @@ describe('needsJsHlsDecoder', () => {
     expect(needsJsHlsDecoder(LADDER)).toBe(true);
   });
 
+  it('does not attempt to load a decoder outside a browser', () => {
+    const self = Object.getOwnPropertyDescriptor(globalThis, 'self');
+    Object.defineProperty(globalThis, 'self', { configurable: true, value: undefined });
+    try {
+      expect(needsJsHlsDecoder(LADDER)).toBe(false);
+    } finally {
+      if (self) Object.defineProperty(globalThis, 'self', self);
+    }
+  });
+
   it('never sends a progressive file there', () => {
     withMediaSource(true);
     expect(needsJsHlsDecoder(ORIGINAL)).toBe(false);
@@ -214,6 +224,7 @@ describe('HLS decoder lifetime and demand', () => {
     withMediaSource(true);
     const element = document.createElement('video');
     element.play = jest.fn(() => Promise.resolve());
+    element.onerror = jest.fn();
     const viewRef: { current: VideoViewHandle | null } = { current: null };
     const player = fakePlayer();
     let playback: ReturnType<typeof useHlsPlayback> | undefined;
@@ -329,6 +340,7 @@ describe('HLS decoder lifetime and demand', () => {
     await act(async () => decoder.emitError(true));
     expect(decoder.destroy).toHaveBeenCalledTimes(1);
     expect(probe.element.src).toBe('https://cloud.oxy.so/new-original');
+    expect(probe.element.onerror).not.toHaveBeenCalled();
     expect(hlsForVideo(probe.element)).toBeUndefined();
     expect(probe.element.play).toHaveBeenCalledTimes(1);
     const starts = decoder.startLoad.mock.calls.length;
@@ -341,13 +353,39 @@ describe('HLS decoder lifetime and demand', () => {
     expect(decoder.destroy).toHaveBeenCalledTimes(1);
   });
 
-  it('stops a fatal stream without trying a missing fallback', async () => {
+  it('reports a fatal HLS-only failure once to Expo and lets Retry load a fresh decoder', async () => {
     const probe = await mountDecoder(LADDER, true);
     const decoder = mockHlsInstances[0];
+    await act(async () => decoder.emitError(false));
+    expect(probe.element.onerror).not.toHaveBeenCalled();
+    await act(async () => decoder.emitError(true));
     await act(async () => decoder.emitError(true));
     expect(decoder.destroy).toHaveBeenCalledTimes(1);
+    expect(probe.element.onerror).toHaveBeenCalledTimes(1);
     expect(probe.element.play).not.toHaveBeenCalled();
     expect(probe.element.getAttribute('src')).toBeNull();
+    expect(hlsForVideo(probe.element)).toBeUndefined();
+
+    // Watch retries with the same URL and a new keyed player.
+    await probe.unmount();
+    const retry = await mountDecoder(LADDER, true);
+    expect(mockHlsInstances[1].loadSource).toHaveBeenCalledWith(LADDER);
+    expect(hlsForVideo(retry.element)).toBe(mockHlsInstances[1]);
+    expect(retry.element.onerror).not.toHaveBeenCalled();
+  });
+
+  it('ignores fatal events from replaced and unmounted decoders on a reused element', async () => {
+    const probe = await mountDecoder(LADDER, true);
+    const first = mockHlsInstances[0];
+    await probe.update({ source: 'https://cloud.oxy.so/m2?variant=hls_master' });
+    const second = mockHlsInstances[1];
+    await act(async () => first.emitError(true));
+    expect(hlsForVideo(probe.element)).toBe(second);
+    await probe.unmount();
+    await act(async () => second.emitError(true));
+    expect(probe.element.onerror).not.toHaveBeenCalled();
+    expect(first.destroy).toHaveBeenCalledTimes(1);
+    expect(second.destroy).toHaveBeenCalledTimes(1);
   });
 });
 

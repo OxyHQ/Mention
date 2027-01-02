@@ -231,6 +231,14 @@ export function useHlsPlayback(
       if (decoders.get(element) === current) decoders.delete(element);
       current?.destroy();
     };
+    // HLS delivery failures bypass the media element. If there is no original
+    // file (e.g. a catalog film), notify expo-video through the same non-bubbling
+    // error event as a failed MP4 so Watch can offer Retry.
+    const recover = (resume: boolean) => {
+      const fallback = fallbackRef.current;
+      if (fallback) playProgressiveInstead(element, fallback, resume);
+      else element.dispatchEvent(new Event('error'));
+    };
     void loadHls()
       .then((Hls) => {
         if (cancelled) return;
@@ -245,8 +253,7 @@ export function useHlsPlayback(
           });
           const resume = !element.paused;
           release();
-          const fallback = fallbackRef.current;
-          if (fallback) playProgressiveInstead(element, fallback, resume);
+          recover(resume);
         });
         created.attachMedia(element);
         unsubscribeLoading = subscribeVideoLoadingDemand(player, (loading) => {
@@ -270,10 +277,9 @@ export function useHlsPlayback(
         // on later visibility changes instead of assigning src again.
         let applied = false;
         unsubscribeLoading = subscribeVideoLoadingDemand(player, (loading) => {
-          const fallback = fallbackRef.current;
-          if (!loading || applied || !fallback) return;
+          if (!loading || applied) return;
           applied = true;
-          playProgressiveInstead(element, fallback, !element.paused);
+          recover(!element.paused);
         });
       });
     return () => {

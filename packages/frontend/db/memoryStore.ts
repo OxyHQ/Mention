@@ -22,7 +22,7 @@
  * notifications after each write. This module remains persistence only.
  */
 
-import type { FeedItem } from './schema';
+import { type FeedItem, withoutWatchPosition } from './schema';
 import type { FeedMetaData } from './feedQueries';
 
 // ── Storage ──────────────────────────────────────────────────────
@@ -54,6 +54,17 @@ export function memUpsertPosts(items: FeedItem[]): void {
 export function memGetPostById(id: string): FeedItem | null {
   if (!id) return null;
   return posts.get(id) ?? null;
+}
+
+export function memForgetWatchPositions(postId?: string): string[] {
+  const changed: string[] = [];
+  for (const [id, post] of posts) {
+    const next = withoutWatchPosition(post, postId);
+    if (next === post) continue;
+    posts.set(id, next);
+    changed.push(id);
+  }
+  return changed;
 }
 
 export function memGetPostsByIds(ids: string[]): Record<string, FeedItem> {

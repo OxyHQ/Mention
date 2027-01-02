@@ -1226,6 +1226,8 @@
       "restrictedProfiles": "Perfils restringits",
       "blockedProfiles": "Perfils bloquejats",
       "hiddenWords": "Paraules amagades",
+      "watchHistory": "Historial de reproduccions",
+      "watchHistoryDesc": "Mira, posa en pausa o esborra els vídeos que has vist",
       "hideLikeShareCounts": "Amaga els recomptes d'interacció",
       "publicDescription": "Qualsevol pot veure les teves publicacions i seguir-te",
       "followersOnlyDescription": "Només els teus seguidors poden veure les teves publicacions",
@@ -2864,6 +2866,8 @@
     "empty": "Encara no hi ha comunitats."
   },
   "videos": {
+    "download": "Descarrega",
+    "downloadFailed": "No s’ha pogut descarregar aquest vídeo.",
     "browse": "Explora vídeos",
     "browseAll": "Tot",
     "clips": "Clips",
@@ -3688,6 +3692,31 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transcripció",
+      "language": "Idioma de la transcripció",
+      "failed": "No s’ha pogut carregar la transcripció",
+      "noMatches": "Cap línia coincideix amb la cerca",
+      "search": "Cerca a la transcripció",
+      "seek": "Reprodueix des de {{time}}"
+    },
+    "library": {
+      "failed": "No s’ha pogut canviar l’historial. Torna-ho a provar.",
+      "pausedNote": "L’historial està en pausa. Els vídeos que mires no s’hi afegeixen ni es reprenen on els vas deixar.",
+      "resume": "Activa l’historial",
+      "pause": "Posa en pausa l’historial",
+      "clearAll": "Esborra tot l’historial",
+      "historyEmptyTitle": "Encara no hi ha historial",
+      "historyEmpty": "Els vídeos que miris apareixeran aquí.",
+      "remove": "Treu de l’historial",
+      "clearMessage": "S’eliminen tots els vídeos que has mirat i cap no es reprendrà on el vas deixar.",
+      "clear": "Esborra",
+      "clearTitle": "Vols esborrar tot l’historial?",
+      "pauseMessage": "Els vídeos que miris amb la pausa activada no s’afegeixen a l’historial ni es reprenen on els vas deixar.",
+      "pauseConfirm": "Posa en pausa",
+      "signedOut": "Segueix el que mires",
+      "pauseTitle": "Vols posar en pausa l’historial?"
+    },
     "replies": {
       "pinnedBy": "Fixat per {{name}}",
       "heartedBy": "Amb el cor de {{name}}",
@@ -3776,13 +3805,26 @@
       "videoCount_many": "{{count}} vídeos",
       "videoCount_other": "{{count}} vídeos"
     },
+    "save": {
+      "title": "Desa el vídeo a…",
+      "added": "S’ha desat a {{name}}",
+      "removed": "S’ha tret de {{name}}",
+      "failed": "No s’ha pogut desar el vídeo. Torna-ho a provar.",
+      "loadFailed": "No s’han pogut carregar les teves llistes",
+      "newPlaylist": "Llista nova",
+      "create": "Crea",
+      "createFailed": "No s’ha pogut crear la llista. Torna-ho a provar.",
+      "createdNotSaved": "S’ha creat {{name}}, però no s’hi ha desat el vídeo. Torna a seleccionar la llista per provar-ho de nou."
+    },
     "playlist": {
       "title": "Llista",
       "playAll": "Reprodueix-ho tot",
       "shuffle": "Aleatori",
       "empty": "Encara no hi ha vídeos en aquesta llista",
       "unavailable": "Aquesta llista no està disponible",
-      "unavailableDetail": "Pot ser privada o s’ha suprimit."
+      "unavailableDetail": "Pot ser privada o s’ha suprimit.",
+      "titleField": "Títol",
+      "visibility": "Visibilitat"
     },
     "copyLinkAt": "Copia l’enllaç a {{time}}"
   },

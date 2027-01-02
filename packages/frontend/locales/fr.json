@@ -1226,6 +1226,8 @@
       "restrictedProfiles": "Profils restreints",
       "blockedProfiles": "Profils bloqués",
       "hiddenWords": "Mots masqués",
+      "watchHistory": "Historique des vidéos",
+      "watchHistoryDesc": "Consulte, mets en pause ou efface les vidéos regardées",
       "hideLikeShareCounts": "Masquer les compteurs d'interactions",
       "publicDescription": "Tout le monde peut voir tes posts et s'abonner à toi",
       "followersOnlyDescription": "Seuls tes abonnés peuvent voir tes posts",
@@ -2864,6 +2866,8 @@
     "empty": "Aucune communauté pour le moment."
   },
   "videos": {
+    "download": "Télécharger",
+    "downloadFailed": "Impossible de télécharger cette vidéo.",
     "browse": "Explorer les vidéos",
     "browseAll": "Tout",
     "clips": "Clips",
@@ -3688,6 +3692,31 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transcription",
+      "language": "Langue de la transcription",
+      "failed": "Impossible de charger la transcription",
+      "noMatches": "Aucune ligne ne correspond à votre recherche",
+      "search": "Rechercher dans la transcription",
+      "seek": "Lire à partir de {{time}}"
+    },
+    "library": {
+      "failed": "Impossible de modifier votre historique. Réessayez.",
+      "pausedNote": "Votre historique est suspendu. Les vidéos regardées ne sont pas ajoutées et ne reprennent pas là où vous vous étiez arrêté.",
+      "resume": "Activer l’historique",
+      "pause": "Suspendre l’historique",
+      "clearAll": "Effacer tout l’historique",
+      "historyEmptyTitle": "Aucun historique pour l’instant",
+      "historyEmpty": "Les vidéos que vous regardez apparaîtront ici.",
+      "remove": "Retirer de l’historique",
+      "clearMessage": "Toutes les vidéos regardées sont retirées et aucune ne reprendra là où vous vous étiez arrêté.",
+      "clear": "Effacer",
+      "clearTitle": "Effacer tout l’historique ?",
+      "pauseMessage": "Les vidéos regardées pendant la pause ne sont pas ajoutées à l’historique et ne reprennent pas là où vous vous étiez arrêté.",
+      "pauseConfirm": "Suspendre",
+      "signedOut": "Retrouvez ce que vous regardez",
+      "pauseTitle": "Suspendre l’historique ?"
+    },
     "replies": {
       "pinnedBy": "Épinglé par {{name}}",
       "heartedBy": "Cœur de {{name}}",
@@ -3776,13 +3805,26 @@
       "videoCount_many": "{{count}} vidéos",
       "videoCount_other": "{{count}} vidéos"
     },
+    "save": {
+      "title": "Enregistrer la vidéo dans…",
+      "added": "Enregistrée dans {{name}}",
+      "removed": "Retirée de {{name}}",
+      "failed": "Impossible d’enregistrer la vidéo. Réessayez.",
+      "loadFailed": "Impossible de charger vos playlists",
+      "newPlaylist": "Nouvelle playlist",
+      "create": "Créer",
+      "createFailed": "Impossible de créer la playlist. Réessayez.",
+      "createdNotSaved": "La playlist {{name}} a été créée, mais la vidéo n’a pas été enregistrée. Sélectionnez la playlist pour réessayer."
+    },
     "playlist": {
       "title": "Playlist",
       "playAll": "Tout lire",
       "shuffle": "Aléatoire",
       "empty": "Aucune vidéo dans cette playlist pour l’instant",
       "unavailable": "Cette playlist n’est pas disponible",
-      "unavailableDetail": "Elle est peut-être privée, ou a été supprimée."
+      "unavailableDetail": "Elle est peut-être privée, ou a été supprimée.",
+      "titleField": "Titre",
+      "visibility": "Visibilité"
     },
     "copyLinkAt": "Copier le lien à {{time}}"
   },

@@ -916,7 +916,7 @@ index d00b07b..7e695bc 100644
  }
  
 diff --git a/build/layouts/experimental-stack/ExperimentalStackView.js b/build/layouts/experimental-stack/ExperimentalStackView.js
-index 586f864..fb98c33 100644
+index 586f864..5091caa 100644
 --- a/build/layouts/experimental-stack/ExperimentalStackView.js
 +++ b/build/layouts/experimental-stack/ExperimentalStackView.js
 @@ -194,7 +194,7 @@ function ScreenView({ routeKey, routeName, descriptor, options, backgroundColor,
@@ -928,16 +928,6 @@ index 586f864..fb98c33 100644
                  ...headerConfigProps
              })
          ]
-@@ -234,7 +234,8 @@ const styles = _reactnative().StyleSheet.create({
-         flex: 1
-     },
-     scene: {
--        flex: 1
-+        flex: 1,
-+        backgroundColor: 'transparent'
-     }
- });
- 
 diff --git a/build/layouts/experimental-stack/index.js b/build/layouts/experimental-stack/index.js
 index 90297fa..7b7b593 100644
 --- a/build/layouts/experimental-stack/index.js

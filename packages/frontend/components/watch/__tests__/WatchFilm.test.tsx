@@ -11,6 +11,7 @@ import WatchFilm from '../WatchFilm';
 
 const mockPush = jest.fn();
 const mockQuery = jest.fn();
+const mockCleared = jest.fn();
 const mockShare = jest.fn();
 let mockFocused = true;
 let mockReduced = false;
@@ -24,8 +25,17 @@ jest.mock('react-i18next', () => ({
     i18n: { language: 'ca' },
   }),
 }));
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => mockQuery() }));
-jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ isAuthResolved: true }) }));
+jest.mock('@/stores/trendsStore', () => ({
+  useTrendsStore: (select: (state: { readerLanguages: string[] }) => unknown) =>
+    select({ readerLanguages: ['fr', 'es-ES'] }),
+}));
+jest.mock('@tanstack/react-query', () => ({
+  useQuery: () => mockQuery(),
+  useQueryClient: () => ({ getQueryData: mockCleared }),
+}));
+jest.mock('@oxy.so/services/ui/client', () => ({
+  useAuth: () => ({ isAuthResolved: true, canUsePrivateApi: true, user: { id: 'reader' } }),
+}));
 jest.mock('@oxy.so/bloom/hooks', () => ({
   useContainerWidth: () => ({ width: mockPanelWidth, onLayout: jest.fn() }),
   useIsRtl: () => mockRtl,
@@ -54,6 +64,7 @@ jest.mock('@/utils/webUrl', () => ({ webUrl: (path: string) => `https://mention.
 jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ WatchVideoSkeleton: 'Skeleton' }));
 jest.mock('@/components/SEO', () => ({ SEO: 'SEO' }));
+jest.mock('@oxy.so/bloom/video-controls', () => ({ VideoFullscreen: 'VideoFullscreen' }));
 jest.mock('@/components/videos/WatchPlaybackVideo', () => ({ WatchPlaybackVideo: 'Player' }));
 jest.mock('../FilmArt', () => ({ FilmArt: 'FilmArt', FilmCard: 'FilmCard', FilmLogo: 'FilmLogo' }));
 jest.mock('../watchData', () => ({ useWatchCatalog: () => ({}), readFilm: jest.fn() }));
@@ -90,6 +101,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   mockQuery.mockReturnValue({ data: { kind: 'film', film } });
+  mockCleared.mockReturnValue(undefined);
   mockFocused = true;
   mockReduced = false;
   mockRtl = false;
@@ -209,6 +221,24 @@ it('keeps one localized detail heading and preserves the actions across panel wi
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/watch/[id]', params: { id: film.id } });
 });
 
+it.each([
+  ['from the post', undefined, false, 'resume'],
+  ['removed', null, false, 'play'],
+  ['cleared before opening the film', undefined, true, 'play'],
+  ['watched again', { position: 20, mediaIndex: 0 }, true, 'resume'],
+] as const)(
+  'labels a film %s without resurrecting a deleted position',
+  (_mode, spot, cleared, label) => {
+    mockCleared.mockReturnValue(cleared);
+    mockQuery
+      .mockReturnValueOnce({ data: { kind: 'film', film } })
+      .mockReturnValueOnce({ data: spot });
+    render(<WatchFilm id={film.id} supervised={false} details resumePosition={15} />);
+    press(`watch.films.${label}`);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/watch/[id]', params: { id: film.id } });
+  },
+);
+
 it('keeps dark logos off the shaded heading and protected images free of overlays', () => {
   const preview = () => <WatchFilm id={film.id} supervised={false} details />;
   mockQuery.mockReturnValue({ data: { kind: 'film', film: { ...film, logoInk: 'dark' } } });
@@ -248,6 +278,19 @@ it('offers the film’s own subtitle tracks and intro range to the active decode
   expect(all('Player')[0].props.video.media).toMatchObject({
     captions: subtitles,
     skipRanges: [{ start: 15, end: 43, label: 'watch.films.skipIntro' }],
+  });
+});
+
+it('passes the reader language order and the film audio metadata to playback', () => {
+  const audioTracks = [
+    { label: 'English', language: 'en', kind: 'original' },
+    { label: 'Español', language: 'es-419', kind: 'dub' },
+  ];
+  mockQuery.mockReturnValue({ data: { kind: 'film', film: { ...film, audioTracks } } });
+  render(<WatchFilm id={film.id} supervised={false} details={false} />);
+  expect(all('Player')[0].props.video.media.filmAudio).toEqual({
+    languages: ['fr', 'es-ES'],
+    tracks: audioTracks,
   });
 });
 
@@ -317,7 +360,7 @@ it.each([true, false])(
 it('credits the displayed fallback logo and drops the credit on a film without one', () => {
   const titles = ['en', 'ca'].map((language) => ({
     language,
-    image: { url: language + '.png' },
+    image: { url: `${language}.png` },
     title: language,
     source: 'official',
     alt: language,

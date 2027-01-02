@@ -14,7 +14,9 @@ export async function arrangeVideoPost(
     otherRankedPost?: boolean;
     missingTarget?: boolean;
     thirdMedia?: boolean;
+    captioned?: boolean;
     replyCount?: number;
+    text?: string;
   } = {},
 ) {
   const requests: string[] = [];
@@ -26,6 +28,23 @@ export async function arrangeVideoPost(
     const filename = new URL(route.request().url()).pathname.split('/').pop();
     if (!filename) throw new Error('Fixture filename is missing');
     requests.push(filename);
+    if (options.captioned && filename === 'captions.vtt') {
+      await route.fulfill({
+        contentType: 'text/vtt',
+        body: [
+          'WEBVTT',
+          '',
+          '00:00:00.000 --> 00:00:09.000',
+          'Morning in the harbour',
+          '',
+          '00:00:09.000 --> 00:00:16.000',
+          'The fishing boats return',
+          '',
+        ].join('\n'),
+        headers: { 'access-control-allow-origin': '*' },
+      });
+      return;
+    }
     if (filename === 'poster.svg' || filename === 'avatar.svg') {
       await route.fulfill({
         contentType: 'image/svg+xml',
@@ -45,6 +64,33 @@ export async function arrangeVideoPost(
             : filename,
       ),
     );
+    // Chromium seeks only within a seekable range. Match the CDN's partial
+    // responses for progressive MP4, including its initial bytes=0- request.
+    const range = filename.endsWith('.mp4')
+      ? /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? '')
+      : null;
+    if (range) {
+      const start = Number(range[1]);
+      const end = Math.min(range[2] ? Number(range[2]) : body.length - 1, body.length - 1);
+      if (start > end) {
+        await route.fulfill({
+          status: 416,
+          headers: { 'content-range': `bytes */${body.length}` },
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 206,
+        contentType: 'video/mp4',
+        body: body.subarray(start, end + 1),
+        headers: {
+          'accept-ranges': 'bytes',
+          'access-control-allow-origin': '*',
+          'content-range': `bytes ${start}-${end}/${body.length}`,
+        },
+      });
+      return;
+    }
     await route.fulfill({
       contentType: filename.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4',
       body,
@@ -56,6 +102,9 @@ export async function arrangeVideoPost(
       id: 'playback-first',
       type: 'video',
       url: `${MEDIA_ORIGIN}/clip.mp4`,
+      ...(options.captioned
+        ? { captions: [{ lang: 'en', label: 'English', url: `${MEDIA_ORIGIN}/captions.vtt` }] }
+        : {}),
       ...(format === 'hls' ? { hlsUrl: `${MEDIA_ORIGIN}/clip.m3u8` } : {}),
     },
     {
@@ -85,7 +134,7 @@ export async function arrangeVideoPost(
       isSaved: false,
       isFollowingAuthor: false,
     },
-    content: { text: 'Video playback regression', media },
+    content: { text: options.text ?? 'Video playback regression', media },
     metadata: { visibility: 'public', status: 'published', createdAt: '2026-01-01T00:00:00Z' },
     engagement: { likes: 0, replies: 0, boosts: 0, views: 0 },
   };

@@ -33,6 +33,10 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('@/lib/oxyServices', () => ({ oxyServices: { assetUpload: jest.fn() } }));
+jest.mock('@oxy.so/services/ui/client', () => ({
+  useAuth: () => ({ isAuthResolved: true, isPrivateApiPending: false, canUsePrivateApi: false }),
+  useOxy: () => ({}),
+}));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
 jest.mock('@/hooks/usePublicationContinuation', () => ({
   usePublicationContinuation: () => ({ capture: () => () => true, isMounted: () => true }),

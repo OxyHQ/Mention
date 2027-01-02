@@ -83,14 +83,15 @@ export async function readFilm(
   }
 }
 
-export async function readHistory(signal: AbortSignal) {
+export async function readHistory(signal: AbortSignal, language: string, cursor?: string) {
   const response = await authenticatedClient.get<WatchHistoryPage>('/watch/history', {
     signal,
     retry: false,
+    params: { lang: language, ...(cursor ? { cursor } : {}) },
   });
   const { items } = response.data;
   if (!signal.aborted) rememberWatchFilms(items.flatMap(({ film }) => (film ? [film.id] : [])));
-  return items;
+  return response.data;
 }
 
 /** A catalog film doesn't carry the post's hydrated viewerState. */

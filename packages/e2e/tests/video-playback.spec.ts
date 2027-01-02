@@ -20,6 +20,113 @@ async function observeFrames(page: Page, index = 0) {
   return page.locator('video[data-playback-subject="true"]');
 }
 
+test('Guest Watch keeps the transport reachable when the window gets shorter', async ({
+  page,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 1480, height: 900 });
+  await arrangeVideoPost(page, 'mp4');
+  await page.goto(`/watch/${POST_ID}/0`);
+  const video = await observeFrames(page);
+  const invitation = page.getByTestId('sign-in-banner');
+  const player = page.getByTestId('watch-player-controls');
+  await expect(invitation).toBeVisible();
+  for (const [width, height] of [
+    [1480, 245],
+    [1480, 195],
+    [320, 245],
+    [390, 320],
+    [1480, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    if (height < 320) await expect(invitation).toHaveCount(0);
+    else await expect(invitation).toBeVisible();
+    await expect(video).toBeVisible();
+    await player.focus();
+    for (const name of [/^(?:Pause|Play)$/, 'Settings', 'Full screen']) {
+      // Check actual pointer targeting, not just a nonzero bounding box.
+      await player.getByRole('button', { name, exact: true }).click({ trial: true });
+    }
+  }
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+for (const width of [1440, 390]) {
+  test(`Watch caption and transcript share the active player at ${width}px`, async ({
+    page,
+    candidate,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await arrangeVideoPost(page, 'mp4', { captioned: true });
+    await page.goto(`/watch/${POST_ID}/0`);
+    const video = await observeFrames(page);
+    const player = page.getByTestId('watch-player-controls');
+    await player.focus();
+    await player.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect(video).toHaveJSProperty('paused', true);
+    const firstLine = player.getByText('Morning in the harbour', { exact: true });
+    if (width === 1440) await player.locator('[aria-keyshortcuts="C"]').click();
+    else await player.press('c');
+    await expect(firstLine).toBeVisible();
+    await player.press('c');
+    await expect(firstLine).toHaveCount(0);
+
+    await page.getByTestId('watch-transcript').click();
+    const search = page.getByLabel('Search transcript', { exact: true });
+    await expect(page.getByText('Morning in the harbour', { exact: true })).toBeVisible();
+    await search.fill('boats');
+    await expect(page.getByText('Morning in the harbour', { exact: true })).toHaveCount(0);
+    await page.getByText('The fishing boats return', { exact: true }).click();
+    await expect
+      .poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime))
+      .toBeCloseTo(9, 1);
+    await expect(video).toHaveJSProperty('paused', true);
+    expect(candidate.scriptErrors).toEqual([]);
+  });
+}
+
+test('Watch preserves play and pause across abrupt scroll jumps into the dock', async ({
+  page,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await arrangeVideoPost(page, 'hls', {
+    text: `Watch playback\n${'A line in the video description.\n'.repeat(80)}`,
+  });
+  await page.goto(`/watch/${POST_ID}/0`);
+  const video = await observeFrames(page);
+  await page.getByTestId('watch-video-description').getByRole('button').click();
+  const time = () => video.evaluate((element: HTMLVideoElement) => element.currentTime);
+  await expect.poll(time).toBeGreaterThan(0.2);
+  await video.evaluate((element) => {
+    // Polling the playing state alone misses a one-frame pause and the audio dropout.
+    element.dataset.pauses = '0';
+    element.addEventListener('pause', () => {
+      element.dataset.pauses = String(Number(element.dataset.pauses) + 1);
+    });
+  });
+  const jump = async (dock: boolean) => {
+    await page.evaluate((down) => window.scrollTo(0, down ? window.innerHeight : 0), dock);
+    const slot = page.getByTestId(dock ? 'watch-player-dock' : 'watch-player-inline');
+    await expect(slot.locator('video[data-playback-subject]')).toBeVisible();
+  };
+  for (const dock of [true, false]) {
+    const before = await time();
+    await jump(dock);
+    await expect.poll(time).toBeGreaterThan(before + 0.2);
+  }
+  await expect(video).toHaveAttribute('data-pauses', '0');
+
+  await page.getByTestId('watch-player-controls').press('k');
+  await expect(video).toHaveAttribute('data-pauses', '1');
+  const pausedAt = await time();
+  await jump(true);
+  await jump(false);
+  await expect(video).toHaveJSProperty('paused', true);
+  expect(await time()).toBeCloseTo(pausedAt, 1);
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
 test('Watch keeps its decoder in the right column while browsing the app', async ({
   page,
   candidate,

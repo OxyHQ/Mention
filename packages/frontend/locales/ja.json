@@ -1206,6 +1206,8 @@
       "restrictedProfiles": "制限中のプロフィール",
       "blockedProfiles": "ブロック中のプロフィール",
       "hiddenWords": "非表示ワード",
+      "watchHistory": "再生履歴",
+      "watchHistoryDesc": "視聴した動画の確認、履歴の一時停止や削除",
       "hideLikeShareCounts": "反応の数を非表示にする",
       "publicDescription": "誰でもあなたの投稿を見たり、フォローしたりできます",
       "followersOnlyDescription": "フォロワーだけがあなたの投稿を見られます",
@@ -2840,6 +2842,8 @@
     "empty": "まだコミュニティはありません。"
   },
   "videos": {
+    "download": "ダウンロード",
+    "downloadFailed": "この動画をダウンロードできませんでした。",
     "browse": "動画を探す",
     "browseAll": "すべて",
     "clips": "クリップ",
@@ -3656,6 +3660,31 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "文字起こし",
+      "language": "文字起こしの言語",
+      "failed": "文字起こしを読み込めませんでした",
+      "noMatches": "検索に一致する行はありません",
+      "search": "文字起こしを検索",
+      "seek": "{{time}} から再生"
+    },
+    "library": {
+      "failed": "履歴を変更できませんでした。もう一度お試しください。",
+      "pausedNote": "視聴履歴は一時停止中です。視聴した動画は追加されず、続きから再生されません。",
+      "resume": "視聴履歴をオンにする",
+      "pause": "視聴履歴を一時停止",
+      "clearAll": "すべての視聴履歴を削除",
+      "historyEmptyTitle": "視聴履歴はまだありません",
+      "historyEmpty": "視聴した動画がここに表示されます。",
+      "remove": "視聴履歴から削除",
+      "clearMessage": "視聴したすべての動画が削除され、続きから再生されなくなります。",
+      "clear": "削除",
+      "clearTitle": "すべての視聴履歴を削除しますか？",
+      "pauseMessage": "一時停止中に視聴した動画は履歴に追加されず、続きから再生されません。",
+      "pauseConfirm": "一時停止",
+      "signedOut": "視聴した動画をまとめて管理",
+      "pauseTitle": "視聴履歴を一時停止しますか？"
+    },
     "replies": {
       "pinnedBy": "{{name}} が固定",
       "heartedBy": "{{name}} がハートを付けました",
@@ -3743,13 +3772,26 @@
       "videoCount_one": "{{count}} 本の動画",
       "videoCount_other": "{{count}} 本の動画"
     },
+    "save": {
+      "title": "動画の保存先…",
+      "added": "{{name}} に保存しました",
+      "removed": "{{name}} から削除しました",
+      "failed": "動画を保存できませんでした。もう一度お試しください。",
+      "loadFailed": "再生リストを読み込めませんでした",
+      "newPlaylist": "新しい再生リスト",
+      "create": "作成",
+      "createFailed": "再生リストを作成できませんでした。もう一度お試しください。",
+      "createdNotSaved": "{{name}} を作成しましたが、動画は保存されませんでした。再生リストを選択してもう一度お試しください。"
+    },
     "playlist": {
       "title": "再生リスト",
       "playAll": "すべて再生",
       "shuffle": "シャッフル",
       "empty": "この再生リストにはまだ動画がありません",
       "unavailable": "この再生リストは利用できません",
-      "unavailableDetail": "非公開か、削除された可能性があります。"
+      "unavailableDetail": "非公開か、削除された可能性があります。",
+      "titleField": "タイトル",
+      "visibility": "公開設定"
     },
     "copyLinkAt": "{{time}} からのリンクをコピー"
   },

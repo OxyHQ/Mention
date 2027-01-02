@@ -5,14 +5,15 @@ import type {
   UpdateWatchPositionResponse,
   WatchHistorySettings,
 } from '@mention/shared-types/watch';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { createLogger } from '@oxy.so/core/logger';
 import { authenticatedClient } from '@/utils/api';
-import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
+import { currentAccountId } from '@/lib/accountScope';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import type { WatchMedia } from './watchMedia';
 import { resumePoint } from './resumePoint';
+import { savedWatchSpot, watchHistorySettings, withWatchAccount } from './watchHistory';
 
 const logger = createLogger('WatchHistory');
 const REPORT_MS = 10_000;
@@ -31,23 +32,20 @@ export async function saveWatchPosition(
   postId: string,
   body: UpdateWatchPositionRequest,
 ) {
-  if (currentAccountId() !== viewerId) return false;
-  const controller = new AbortController();
-  const stop = subscribeAccount(() => {
-    if (currentAccountId() !== viewerId) controller.abort();
-  });
   try {
-    const response = await authenticatedClient.put<UpdateWatchPositionResponse>(
-      `/watch/history/${encodeURIComponent(postId)}`,
-      body,
-      { signal: controller.signal, retry: false },
+    return (
+      (await withWatchAccount(viewerId, async (signal) => {
+        const response = await authenticatedClient.put<UpdateWatchPositionResponse>(
+          `/watch/history/${encodeURIComponent(postId)}`,
+          body,
+          { signal, retry: false },
+        );
+        return response.data.recorded;
+      })) ?? false
     );
-    return !controller.signal.aborted && response.data.recorded;
   } catch (error) {
-    if (!controller.signal.aborted) logger.warn('Unable to save playback position', { error });
+    logger.warn('Unable to save playback position', { error });
     return false;
-  } finally {
-    stop();
   }
 }
 
@@ -79,7 +77,12 @@ export function watchReporter(
     lastReport ??= now;
     if (ended || now - lastReport >= REPORT_MS) flush();
   };
-  return { update, flush };
+  const discard = () => {
+    latest = undefined;
+    sentPosition = undefined;
+    lastReport = undefined;
+  };
+  return { update, flush, discard };
 }
 
 /** One reporter follows the player through fullscreen and the dock. Trailers have no target. */
@@ -91,9 +94,8 @@ export function useWatchProgress(target: Target | undefined) {
   // Read the most recent local spot once. Reporting it back must never seek a live decoder.
   const [resume] = useState(() => {
     if (!target || !enabled) return;
-    const spot = client.getQueryData<UpdateWatchPositionRequest>(
-      viewerQueryKeys.watchPosition(target.viewerId, target.postId),
-    );
+    const spot = savedWatchSpot(client, target.viewerId, target.postId);
+    if (spot === null) return;
     if (spot)
       return spot.mediaIndex === target.mediaIndex
         ? resumePoint(spot.position, spot.duration ?? target.duration)
@@ -101,33 +103,39 @@ export function useWatchProgress(target: Target | undefined) {
     return resumePoint(target.resume, target.duration);
   });
   const settings = useQuery({
-    queryKey: viewerQueryKeys.watchHistorySettings(viewerId),
-    queryFn: async ({ signal }) => {
-      const { data } = await authenticatedClient.get<WatchHistorySettings>(
-        '/watch/history/settings',
-        {
-          signal,
-          retry: false,
-        },
-      );
-      return data;
-    },
+    ...watchHistorySettings(viewerId),
     enabled,
-    staleTime: 60_000,
-    retry: false,
   });
   const allowed = enabled && settings.isSuccess && settings.data.paused === false;
   const active = useRef<ReturnType<typeof watchReporter> | null>(null);
   useEffect(() => {
     if (!allowed || !viewerId || !postId || mediaIndex === undefined) return;
+    const positionKey = viewerQueryKeys.watchPosition(viewerId, postId);
+    const settingsKey = viewerQueryKeys.watchHistorySettings(viewerId);
     const reporter = watchReporter(mediaIndex, (body) => {
-      if (currentAccountId() !== viewerId) return;
+      if (
+        currentAccountId() !== viewerId ||
+        client.getQueryData<WatchHistorySettings>(settingsKey)?.paused !== false
+      )
+        return;
       // A last report may arrive inside the server's five-second throttle. A return
       // to this video in the same session should still start at the point we left.
-      client.setQueryData(viewerQueryKeys.watchPosition(viewerId, postId), body);
+      client.setQueryData(positionKey, body);
       void saveWatchPosition(viewerId, postId, body);
     });
     active.current = reporter;
+    // Deleting the active video must also forget an unsent sample. A later
+    // unmount or background event would otherwise recreate it immediately.
+    const positionHash = hashKey(positionKey);
+    const clearHash = hashKey(viewerQueryKeys.watchHistoryCleared(viewerId));
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated') return;
+      if (
+        event.query.queryHash === clearHash ||
+        (event.query.queryHash === positionHash && event.query.state.data === null)
+      )
+        reporter.discard();
+    });
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') reporter.flush();
     });
@@ -135,17 +143,16 @@ export function useWatchProgress(target: Target | undefined) {
     page?.addEventListener?.('pagehide', reporter.flush);
     return () => {
       active.current = null;
+      unsubscribe();
       page?.removeEventListener?.('pagehide', reporter.flush);
       sub.remove();
-      if (
-        client.getQueryData<WatchHistorySettings>(viewerQueryKeys.watchHistorySettings(viewerId))
-          ?.paused === false
-      )
-        reporter.flush();
+      reporter.flush();
     };
   }, [allowed, viewerId, postId, mediaIndex, client]);
   const report = useCallback<WatchProgressCallback>((position, duration, playing, ended) => {
     active.current?.update(position, duration, playing, ended);
   }, []);
-  return { report, resume };
+  // The preference controls new recordings. Already saved positions stay
+  // available at decoder setup, even if the settings request is still pending.
+  return { report, resume: enabled ? resume : undefined };
 }

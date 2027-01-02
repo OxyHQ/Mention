@@ -25,7 +25,6 @@ type TabsProps = {
   onValueChange: (value: string) => void;
   pressOpenTab?: 'report' | 'reselect';
 };
-let mockTabsProps: TabsProps | undefined;
 
 jest.mock('expo-router', () => ({
   useRouter: () => jest.requireMock('expo-router').router,
@@ -36,32 +35,40 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/bloom/tabs', () => ({
-  Tabs: (props: TabsProps) => {
-    mockTabsProps = props;
-    return null;
-  },
+  Tabs: () => null,
   TabsTrigger: () => null,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ isDark: false }) }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  PageHeader: ({ tabs }: { tabs?: React.ReactNode }) => <>{tabs}</>,
+}));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 
 // The mocks above must be installed first.
+import { PageHeader } from '@oxy.so/bloom/page-header';
+import { Tabs } from '@oxy.so/bloom/tabs';
 import ExploreLayout from '../explore/_layout';
 
-function renderAt(pathname: string) {
+function renderAt(pathname: string): TabsProps {
   mockPathname = pathname;
+  let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    TestRenderer.create(<ExploreLayout />);
+    renderer = TestRenderer.create(<ExploreLayout />);
   });
-  if (!mockTabsProps) throw new Error('Explore rendered no tab strip');
-  return mockTabsProps;
+  // A native Feed may own the whole top inset. Siblings of Slot have no
+  // clearance of their own, so the strip belongs in the measured header.
+  const header = renderer.root.findByType(PageHeader);
+  expect(renderer.root.findAllByType(Tabs)).toHaveLength(1);
+  expect(header.props.presentation).toBe('bar');
+  expect(header.props.tabs.type).toBe(Tabs);
+  expect(header.props.accessory).toBeUndefined();
+  const { value, onValueChange, pressOpenTab } = header.findByType(Tabs).props;
+  return { value, onValueChange, pressOpenTab };
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockTabsProps = undefined;
 });
 
 describe('Explore tabs', () => {

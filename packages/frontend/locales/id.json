@@ -1206,6 +1206,8 @@
       "restrictedProfiles": "Profil yang dibatasi",
       "blockedProfiles": "Profil yang diblokir",
       "hiddenWords": "Kata Tersembunyi",
+      "watchHistory": "Riwayat tontonan",
+      "watchHistoryDesc": "Lihat, jeda, atau hapus video yang kamu tonton",
       "hideLikeShareCounts": "Sembunyikan jumlah interaksi",
       "publicDescription": "Siapa pun bisa melihat postinganmu dan mengikutimu",
       "followersOnlyDescription": "Hanya pengikutmu yang bisa melihat postinganmu",
@@ -2840,6 +2842,8 @@
     "empty": "Belum ada komunitas."
   },
   "videos": {
+    "download": "Unduh",
+    "downloadFailed": "Video ini tidak dapat diunduh.",
     "browse": "Jelajahi video",
     "browseAll": "Semua",
     "clips": "Klip",
@@ -3656,6 +3660,31 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transkrip",
+      "language": "Bahasa transkrip",
+      "failed": "Tidak dapat memuat transkrip",
+      "noMatches": "Tidak ada baris yang cocok dengan penelusuran Anda",
+      "search": "Telusuri transkrip",
+      "seek": "Putar dari {{time}}"
+    },
+    "library": {
+      "failed": "Tidak dapat mengubah histori. Coba lagi.",
+      "pausedNote": "Histori tontonan dijeda. Video yang ditonton tidak ditambahkan dan tidak dilanjutkan dari posisi terakhir.",
+      "resume": "Aktifkan histori tontonan",
+      "pause": "Jeda histori tontonan",
+      "clearAll": "Hapus semua histori tontonan",
+      "historyEmptyTitle": "Belum ada histori tontonan",
+      "historyEmpty": "Video yang kamu tonton akan muncul di sini.",
+      "remove": "Hapus dari histori tontonan",
+      "clearMessage": "Semua video yang kamu tonton dihapus, dan tidak ada yang dilanjutkan dari posisi terakhir.",
+      "clear": "Hapus",
+      "clearTitle": "Hapus semua histori tontonan?",
+      "pauseMessage": "Video yang ditonton saat dijeda tidak ditambahkan ke histori dan tidak dilanjutkan dari posisi terakhir.",
+      "pauseConfirm": "Jeda",
+      "signedOut": "Pantau apa yang kamu tonton",
+      "pauseTitle": "Jeda histori tontonan?"
+    },
     "replies": {
       "pinnedBy": "Disematkan oleh {{name}}",
       "heartedBy": "Diberi hati oleh {{name}}",
@@ -3743,13 +3772,26 @@
       "videoCount_one": "{{count}} video",
       "videoCount_other": "{{count}} video"
     },
+    "save": {
+      "title": "Simpan video ke…",
+      "added": "Disimpan ke {{name}}",
+      "removed": "Dihapus dari {{name}}",
+      "failed": "Tidak dapat menyimpan video. Coba lagi.",
+      "loadFailed": "Tidak dapat memuat playlist Anda",
+      "newPlaylist": "Playlist baru",
+      "create": "Buat",
+      "createFailed": "Tidak dapat membuat playlist. Coba lagi.",
+      "createdNotSaved": "{{name}} dibuat, tetapi video belum tersimpan. Pilih playlist untuk mencoba lagi."
+    },
     "playlist": {
       "title": "Playlist",
       "playAll": "Putar semua",
       "shuffle": "Acak",
       "empty": "Belum ada video di playlist ini",
       "unavailable": "Playlist ini tidak tersedia",
-      "unavailableDetail": "Mungkin bersifat pribadi, atau sudah dihapus."
+      "unavailableDetail": "Mungkin bersifat pribadi, atau sudah dihapus.",
+      "titleField": "Judul",
+      "visibility": "Visibilitas"
     },
     "copyLinkAt": "Salin tautan di {{time}}"
   },

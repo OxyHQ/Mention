@@ -20,13 +20,12 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useDismissKeyboardOnBlur } from '@/hooks/useDismissKeyboardOnBlur';
 import { PageHeader } from '@oxy.so/bloom/page-header';
-import { HeaderDockProvider, StickySection } from '@oxy.so/bloom/layout';
 import { Screen } from '@oxy.so/bloom/screen';
 import { OxyArrowRightS } from '@oxy.so/bloom/icons/OxyArrowRightS';
 import { OxyClose } from '@oxy.so/bloom/icons/OxyClose';
 import { OxyTime } from '@oxy.so/bloom/icons/OxyTime';
 import { RiUserLine } from '@oxy.so/bloom/icons/RiUserLine';
-import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
+import { useTheme } from '@oxy.so/bloom/theme';
 import {
   searchService,
   captureSearchHistoryEpoch,
@@ -74,7 +73,7 @@ import { ExternalActorFollowButton } from '@/components/search/ExternalActorFoll
 import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
 import { EmptyState } from '@/components/common/EmptyState';
-import { Error } from '@/components/Error';
+import { Error as ErrorState } from '@/components/Error';
 import { TrendItemRow } from '@/components/trending/TrendItemRow';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
@@ -132,7 +131,7 @@ const SEARCH_STALE_TIME = 5 * 60 * 1000;
 const SEARCH_GC_TIME = 30 * 60 * 1000;
 
 /** Placeholder rows painted while a tab that has a skeleton fetches its first page. */
-const SKELETON_ROW_COUNT = 8;
+const SKELETON_ROW_KEYS = Array.from({ length: 8 }, (_, index) => `skeleton-${index}`);
 
 /** Trending rows offered on the idle (no query) screen. */
 const MAX_IDLE_TRENDS = 5;
@@ -453,15 +452,10 @@ function toStarterPackCardData(pack: SearchStarterPackResult): StarterPackCardDa
   return starterPackId(pack) ? starterPackCardData(pack) : null;
 }
 
-const useStickyStyles = createTokenStyles((t) => ({
-  tabs: { borderBottomWidth: 1, borderColor: t.border },
-}));
-
 function SearchIndex() {
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useTheme();
-  const stickyStyles = useStickyStyles();
   // The box is autofocused; leaving by a result or a tab must not carry the
   // keyboard onto the next screen.
   useDismissKeyboardOnBlur();
@@ -1308,13 +1302,13 @@ function SearchIndex() {
             // Match the first results to this tab's row anatomy. Existing
             // placeholderData retains populated results during refinement.
             if (activeTab === 'users') {
-              return <ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />;
+              return <ProfileCardSkeletonList count={SKELETON_ROW_KEYS.length} showFollowButton />;
             }
             if (activeTab === 'feeds') {
               return (
                 <View>
-                  {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
-                    <FeedCardSkeleton key={`feed-skeleton-${index}`} />
+                  {SKELETON_ROW_KEYS.map((key) => (
+                    <FeedCardSkeleton key={key} />
                   ))}
                 </View>
               );
@@ -1322,8 +1316,8 @@ function SearchIndex() {
             if (activeTab === 'starterPacks') {
               return (
                 <View>
-                  {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
-                    <View key={`pack-skeleton-${index}`} className="w-full px-3 py-2">
+                  {SKELETON_ROW_KEYS.map((key) => (
+                    <View key={key} className="w-full px-3 py-2">
                       <StarterPackCardSkeleton />
                     </View>
                   ))}
@@ -1342,7 +1336,7 @@ function SearchIndex() {
           }
           if (item.state === 'error') {
             return (
-              <Error
+              <ErrorState
                 title={t('search.error.title', 'Search failed')}
                 message={t(
                   'search.error.message',
@@ -1454,7 +1448,6 @@ function SearchIndex() {
       handleOpenList,
       handleOpenStarterPack,
       commitCurrentQuery,
-      tokens,
     ],
   );
 
@@ -1478,19 +1471,16 @@ function SearchIndex() {
   return (
     <>
       <SEO title={t('seo.search.title')} description={t('seo.search.description')} />
-      <HeaderDockProvider>
-        <Screen
-          header={
-            <PageHeader
-              title={t('search.title', 'Search')}
-              backLabel={t('common.back', { defaultValue: 'Back' })}
-              titleReveal="always"
-              testID="search-page-header"
-            />
-          }
-        >
-          <StickySection testID="search-sticky-tabs" style={stickyStyles.tabs}>
-            <View className="mx-4 my-2">
+      <Screen
+        header={
+          <PageHeader
+            title={t('search.title', 'Search')}
+            backLabel={t('common.back', { defaultValue: 'Back' })}
+            titleReveal="always"
+            presentation="bar"
+            border="none"
+            testID="search-page-header"
+            accessory={
               <Search
                 ref={searchInputRef}
                 label={t('search.placeholder', 'Search...')}
@@ -1501,58 +1491,54 @@ function SearchIndex() {
                 onClearText={clearSearch}
                 autoFocus
               />
-            </View>
+            }
+            tabs={
+              <View testID="search-sticky-tabs">
+                <Tabs value={activeTab} onValueChange={handleTabPress} variant="underline">
+                  {tabs.map((tab: { id: string; label: string; count?: number }) => (
+                    <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />
+                  ))}
+                </Tabs>
 
-            <Tabs value={activeTab} onValueChange={handleTabPress} variant="underline">
-              {tabs.map((tab: { id: string; label: string; count?: number }) => (
-                <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />
-              ))}
-            </Tabs>
+                {activeTab === 'posts' ? (
+                  <PostSearchFilterChips filters={postFilters} onChange={setPostFilters} />
+                ) : null}
 
-            {activeTab === 'posts' ? (
-              <PostSearchFilterChips filters={postFilters} onChange={setPostFilters} />
-            ) : null}
-
-            {/* Refining a query keeps the previous rows on screen, so the
-                    only signal that newer ones are coming is this hairline.
-                    It sits in the layout (a fixed-height track that is empty
-                    when idle) rather than overlaying the list, so results
-                    never shift by a pixel when it appears. */}
-            <View className="h-0.5 w-full overflow-hidden" accessibilityElementsHidden>
-              {refreshing ? (
-                <View testID="search-refreshing" className="h-full w-full bg-primary/60" />
-              ) : null}
-            </View>
-          </StickySection>
-          {/* ONE scroll container for every state — suggestions, results,
-                    loading, error and empty all render through this list as ROWS,
-                    so the container never swaps (no scroll or keyboard reset on
-                    the first keystroke) and the suggestions have no focus-bound
-                    lifecycle to get wrong. */}
-          <View className="flex-1 min-h-0">
-            <VirtualList
-              screen={{}}
-              data={rows}
-              keyExtractor={keyExtractor}
-              getItemType={getItemType}
-              renderItem={renderRow}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              scrollbar="never"
-              onEndReached={handleEndReached}
-              onEndReachedThreshold={0.5}
-              ListHeaderComponent={renderListHeader()}
-              ListFooterComponent={
-                isFetchingNextPage ? (
-                  <View className="items-center justify-center py-4">
-                    <ListSkeleton count={2} />
-                  </View>
-                ) : null
-              }
-            />
-          </View>
-        </Screen>
-      </HeaderDockProvider>
+                {/* Reserve progress space so refreshing never moves the first result. */}
+                <View className="h-0.5 w-full overflow-hidden" accessibilityElementsHidden>
+                  {refreshing ? (
+                    <View testID="search-refreshing" className="h-full w-full bg-primary/60" />
+                  ) : null}
+                </View>
+              </View>
+            }
+          />
+        }
+      >
+        {/* Keep one list for suggestions and results so typing retains focus. */}
+        <View className="flex-1 min-h-0">
+          <VirtualList
+            screen={{}}
+            data={rows}
+            keyExtractor={keyExtractor}
+            getItemType={getItemType}
+            renderItem={renderRow}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            scrollbar="never"
+            onEndReached={handleEndReached}
+            onEndReachedThreshold={0.5}
+            ListHeaderComponent={renderListHeader()}
+            ListFooterComponent={
+              isFetchingNextPage ? (
+                <View className="items-center justify-center py-4">
+                  <ListSkeleton count={2} />
+                </View>
+              ) : null
+            }
+          />
+        </View>
+      </Screen>
     </>
   );
 }

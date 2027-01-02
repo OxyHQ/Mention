@@ -22,6 +22,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -136,6 +137,7 @@ export default function HiddenWordsScreen() {
     return (
       <View className="gap-4">
         <OxyAuthPrompt
+          style={settingsStyles.authPrompt}
           label={t('settings.privacy.hiddenWordsSignInRequired', {
             defaultValue: 'Sign in to manage muted words',
           })}

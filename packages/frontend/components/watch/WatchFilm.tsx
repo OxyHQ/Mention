@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Button } from '@oxy.so/bloom/button';
 import { Dialog } from '@oxy.so/bloom/dialog';
@@ -12,6 +12,7 @@ import type { CatalogFilmDetail, FilmAudioTrack, FilmSubtitle } from '@mention/s
 import { SEO } from '@/components/SEO';
 import { WatchVideoSkeleton } from '@/components/loading/ContentSkeleton';
 import { WatchPlayerSurface } from '@/components/videos/WatchPlayerSurface';
+import { useTrendsStore } from '@/stores/trendsStore';
 import { filmMedia } from '@/components/videos/watchMedia';
 import { Redirect, useIsFocused, useRouter } from '@/lib/navigation/router';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -226,6 +227,7 @@ export default function WatchFilm({
   const router = useRouter();
   const focused = useIsFocused();
   const language = i18n.resolvedLanguage || i18n.language;
+  const languages = useTrendsStore((state) => state.readerLanguages);
   const [about, setAbout] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const query = useQuery({
@@ -239,6 +241,7 @@ export default function WatchFilm({
   });
   const film = query.data?.kind === 'film' ? query.data.film : undefined;
   const reader = canUsePrivateApi ? user?.id : undefined;
+  const client = useQueryClient();
   const readPosition =
     !!reader && film?.id === id && startAt === undefined && resumePosition === undefined;
   const position = useQuery({
@@ -249,21 +252,35 @@ export default function WatchFilm({
     retry: false,
   });
   const duration = film && (film.video.durationSec || film.runtimeMinutes * 60);
+  // Only fall back to a hydrated post when the reader has not removed
+  // this title or cleared the history since that post was loaded.
+  const mayResumePost =
+    reader &&
+    position.data === undefined &&
+    !client.getQueryData(viewerQueryKeys.watchHistoryCleared(reader));
   const resume = resumePoint(
-    position.data?.mediaIndex === 0 ? position.data.position : resumePosition,
+    position.data?.mediaIndex === 0
+      ? position.data.position
+      : mayResumePost
+        ? resumePosition
+        : undefined,
     duration,
   );
   const media = useMemo(
     () =>
       film
         ? {
-            ...filmMedia(film, t('watch.films.skipIntro')),
+            ...filmMedia(
+              film,
+              t('watch.films.skipIntro'),
+              languages.length ? languages : [language],
+            ),
             history: reader
               ? { postId: film.id, mediaIndex: 0, viewerId: reader, resume, duration }
               : undefined,
           }
         : undefined,
-    [film, t, reader, resume, duration],
+    [film, t, reader, resume, duration, languages, language],
   );
   const preview = details && startAt === undefined && !film?.sensitiveContent;
   const concealed = !!film?.sensitiveContent && !revealed;

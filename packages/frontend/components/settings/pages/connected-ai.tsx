@@ -15,6 +15,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
 import type { ConnectedMcpClient } from '@oxy.so/core';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -118,6 +119,7 @@ export default function ConnectedAiScreen() {
     return (
       <View className="gap-4">
         <OxyAuthPrompt
+          style={settingsStyles.authPrompt}
           label={t('mcp.connections.signInRequired', {
             defaultValue: 'Sign in to manage connected apps',
           })}

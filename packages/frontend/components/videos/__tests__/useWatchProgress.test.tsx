@@ -143,6 +143,7 @@ it.each(['preview', 'guest', 'other viewer', 'paused', 'unknown privacy'])(
     if (mode === 'paused') mockGet.mockResolvedValue({ data: { paused: true } });
     if (mode === 'unknown privacy') mockGet.mockRejectedValue(Error('offline'));
     await mount(mode === 'preview');
+    expect(position.resume).toBe(mode === 'paused' || mode === 'unknown privacy' ? 14 : undefined);
     position.report(30, 88, true, false);
     await unmount();
     if (mode !== 'paused' && mode !== 'unknown privacy') expect(mockGet).not.toHaveBeenCalled();
@@ -150,6 +151,46 @@ it.each(['preview', 'guest', 'other viewer', 'paused', 'unknown privacy'])(
     expect(client.getQueryData(viewerQueryKeys.watchPosition('me', 'post'))).toBeUndefined();
   },
 );
+
+it.each(['all', 'post'])('drops an unreported sample when the reader deletes %s', async (scope) => {
+  await mount();
+  position.report(17, 90, true, false);
+  if (scope === 'post') client.setQueryData(viewerQueryKeys.watchPosition('me', 'post'), null);
+  else client.setQueryData(viewerQueryKeys.watchHistoryCleared('me'), true);
+  await unmount();
+  expect(mockPut).not.toHaveBeenCalled();
+  await mount();
+  expect(position.resume).toBeUndefined();
+  position.report(21, 90, true, false);
+  await unmount();
+  expect(mockPut).toHaveBeenCalledTimes(1);
+  expect(mockPut).toHaveBeenCalledWith(
+    '/watch/history/post',
+    expect.objectContaining({ position: 21 }),
+    expect.anything(),
+  );
+});
+
+it('stops recording immediately on pause and starts with a new sample after resuming', async () => {
+  await mount();
+  const key = viewerQueryKeys.watchHistorySettings('me');
+  position.report(19, 90, true, false);
+  await act(async () => {
+    client.setQueryData(key, { paused: true });
+    position.report(19, 90, false, false);
+    await jest.advanceTimersByTimeAsync(5);
+  });
+  expect(mockPut).not.toHaveBeenCalled();
+  position.report(26, 90, true, false);
+  await act(async () => {
+    client.setQueryData(key, { paused: false });
+    await jest.advanceTimersByTimeAsync(5);
+  });
+  position.report(32, 90, true, false);
+  await unmount();
+  expect(mockPut).toHaveBeenCalledTimes(1);
+  expect(mockPut.mock.calls[0][1].position).toBe(32);
+});
 
 it('resumes on return without moving the active decoder and reports a final point at exit', async () => {
   const sub = jest.spyOn(AppState, 'addEventListener');

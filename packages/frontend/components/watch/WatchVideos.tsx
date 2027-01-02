@@ -19,7 +19,7 @@ import { feedService } from '@/services/feedService';
 import { topicService } from '@/services/topicService';
 import { FilmCard } from './FilmArt';
 import { WatchShelf } from './WatchShelf';
-import { readHistory } from './watchData';
+import { useWatchHistory } from './useWatchHistory';
 import type { BrowseTab } from './watchRoutes';
 
 type ShelfProps = { inset: number; wide: boolean };
@@ -29,16 +29,11 @@ export function ResumeShelf({ inset, wide }: ShelfProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
   const focused = useIsFocused();
-  const history = useQuery({
-    queryKey: viewerQueryKeys.watchHistory(user?.id, locale),
-    queryFn: ({ signal }) => readHistory(signal),
-    enabled: focused && isAuthResolved && canUsePrivateApi && !!user?.id,
-    staleTime: 0,
-  });
+  const history = useWatchHistory(user?.id, locale, focused && isAuthResolved && canUsePrivateApi);
   if (!user?.id || !isAuthResolved || !canUsePrivateApi) return null;
   return (
     <WatchShelf title={t('watch.home.continue')} inset={inset} width={wide ? 280 : 240}>
-      {(history.data || []).flatMap((item) => {
+      {(history.data?.pages[0]?.items ?? []).flatMap((item) => {
         const key = `${item.postId}:${item.mediaIndex}`;
         if (item.film)
           return [

@@ -6,7 +6,7 @@ import { WatchVideoDetails } from '@/components/videos/WatchVideoDetails';
 import { VideoRecommendations } from '@/components/videos/VideoSuggestions';
 import WatchRoute from '../[id]';
 import WatchCatalog from '@/components/watch/WatchCatalog';
-import { useWatchVideos } from '@/components/watch/WatchVideos';
+import { useWatchVideos, WatchVideoGrid } from '@/components/watch/WatchVideos';
 import type { VideoPreview } from '@/components/videos/watchVideo';
 
 let mockPending = true;
@@ -115,6 +115,7 @@ jest.mock('@/hooks/usePostReadAccess', () => ({
   usePostReadAccess: () => ({ allowed: !mockAccessFailed, failed: mockAccessFailed }),
 }));
 jest.mock('@/stores/postsStore', () => ({ usePostsStore: () => jest.fn() }));
+jest.mock('@oxy.so/bloom/video-controls', () => ({ VideoFullscreen: 'VideoFullscreen' }));
 jest.mock('@/components/videos/WatchPlaybackVideo', () => ({ WatchPlaybackVideo: () => null }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 jest.mock('@/services/feedService', () => ({
@@ -261,6 +262,35 @@ it('keeps details under the player and moves only suggestions to the wide Watch 
     mockWidth = 390;
     mockVideo = undefined;
     mockHasDeck = false;
+    mockFocused = true;
+  }
+});
+
+it('keeps the covered catalog at its previous width until it becomes visible again', () => {
+  let tree!: TestRenderer.ReactTestRenderer;
+  const layout = (width: number) =>
+    act(() => tree.root.findByType(Screen).props.onLayout({ nativeEvent: { layout: { width } } }));
+  const inset = () => tree.root.findByType(WatchVideoGrid).props.inset;
+  const focus = (active: boolean) => {
+    mockFocused = active;
+    act(() => tree.update(<WatchCatalog tab="videos" />));
+  };
+  try {
+    act(() => {
+      tree = TestRenderer.create(<WatchCatalog tab="videos" />);
+    });
+    layout(355);
+    expect(inset()).toBe(16);
+    focus(false);
+    layout(790);
+    expect(inset()).toBe(16);
+    layout(0);
+    focus(true);
+    expect(inset()).toBe(32);
+    layout(355);
+    expect(inset()).toBe(16);
+  } finally {
+    act(() => tree?.unmount());
     mockFocused = true;
   }
 });

@@ -1226,6 +1226,8 @@
       "restrictedProfiles": "Perfiles restringidos",
       "blockedProfiles": "Perfiles bloqueados",
       "hiddenWords": "Palabras ocultas",
+      "watchHistory": "Historial de reproducciones",
+      "watchHistoryDesc": "Ve, pausa o borra los vídeos que has visto",
       "hideLikeShareCounts": "Ocultar recuentos de interacción",
       "publicDescription": "Cualquiera puede ver tus publicaciones y seguirte",
       "followersOnlyDescription": "Solo tus seguidores pueden ver tus publicaciones",
@@ -2864,6 +2866,8 @@
     "empty": "Aún no hay comunidades."
   },
   "videos": {
+    "download": "Descargar",
+    "downloadFailed": "No se ha podido descargar este vídeo.",
     "browse": "Explorar vídeos",
     "browseAll": "Todo",
     "clips": "Clips",
@@ -3688,6 +3692,31 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transcripción",
+      "language": "Idioma de la transcripción",
+      "failed": "No se pudo cargar la transcripción",
+      "noMatches": "Ninguna línea coincide con tu búsqueda",
+      "search": "Buscar en la transcripción",
+      "seek": "Reproducir desde {{time}}"
+    },
+    "library": {
+      "failed": "No se pudo cambiar tu historial. Inténtalo de nuevo.",
+      "pausedNote": "Tu historial está en pausa. Los vídeos que ves no se añaden ni se reanudan donde los dejaste.",
+      "resume": "Activar historial",
+      "pause": "Pausar historial",
+      "clearAll": "Borrar todo el historial",
+      "historyEmptyTitle": "Aún no hay historial",
+      "historyEmpty": "Los vídeos que veas aparecerán aquí.",
+      "remove": "Quitar del historial",
+      "clearMessage": "Se quitan todos los vídeos que viste y ninguno se reanudará donde lo dejaste.",
+      "clear": "Borrar",
+      "clearTitle": "¿Borrar todo el historial?",
+      "pauseMessage": "Los vídeos que veas mientras esté en pausa no se añaden al historial ni se reanudan donde los dejaste.",
+      "pauseConfirm": "Pausar",
+      "signedOut": "Sigue lo que ves",
+      "pauseTitle": "¿Pausar el historial?"
+    },
     "replies": {
       "pinnedBy": "Fijado por {{name}}",
       "heartedBy": "Con el corazón de {{name}}",
@@ -3776,13 +3805,26 @@
       "videoCount_many": "{{count}} vídeos",
       "videoCount_other": "{{count}} vídeos"
     },
+    "save": {
+      "title": "Guardar vídeo en…",
+      "added": "Guardado en {{name}}",
+      "removed": "Quitado de {{name}}",
+      "failed": "No se pudo guardar el vídeo. Inténtalo de nuevo.",
+      "loadFailed": "No se pudieron cargar tus listas",
+      "newPlaylist": "Nueva lista",
+      "create": "Crear",
+      "createFailed": "No se pudo crear la lista. Inténtalo de nuevo.",
+      "createdNotSaved": "Se creó {{name}}, pero no se guardó el vídeo. Selecciona la lista para volver a intentarlo."
+    },
     "playlist": {
       "title": "Lista",
       "playAll": "Reproducir todo",
       "shuffle": "Aleatorio",
       "empty": "Aún no hay vídeos en esta lista",
       "unavailable": "Esta lista no está disponible",
-      "unavailableDetail": "Puede ser privada o se eliminó."
+      "unavailableDetail": "Puede ser privada o se eliminó.",
+      "titleField": "Título",
+      "visibility": "Visibilidad"
     },
     "copyLinkAt": "Copiar enlace en {{time}}"
   },

@@ -11,17 +11,32 @@ describe('hidesBottomBar', () => {
   it('hides the invitation over the shareable signup page', () => {
     expect(hidesBottomBar('/signup')).toBe(true);
     expect(
-      bottomBarContent({ pathname: '/signup', isAuthenticated: false, isAuthResolved: true }),
+      bottomBarContent({
+        promoFits: true,
+        pathname: '/signup',
+        isAuthenticated: false,
+        isAuthResolved: true,
+      }),
     ).toBeNull();
   });
 
   it('hides the bar over the first-run welcome flow', () => {
     expect(hidesBottomBar('/welcome')).toBe(true);
     expect(
-      bottomBarContent({ pathname: '/welcome', isAuthenticated: true, isAuthResolved: true }),
+      bottomBarContent({
+        promoFits: true,
+        pathname: '/welcome',
+        isAuthenticated: true,
+        isAuthResolved: true,
+      }),
     ).toBeNull();
     expect(
-      bottomBarContent({ pathname: '/welcome', isAuthenticated: false, isAuthResolved: true }),
+      bottomBarContent({
+        promoFits: true,
+        pathname: '/welcome',
+        isAuthenticated: false,
+        isAuthResolved: true,
+      }),
     ).toBeNull();
   });
 
@@ -49,6 +64,7 @@ describe('hidesBottomBar', () => {
 describe('bottomBarContent', () => {
   const base = {
     pathname: '/@nate',
+    promoFits: true,
     isAuthenticated: false,
     isAuthResolved: true,
   };
@@ -60,6 +76,28 @@ describe('bottomBarContent', () => {
   it('pins the sign-in invitation for a resolved anonymous reader', () => {
     expect(bottomBarContent(base)).toBe('sign-in');
   });
+
+  it.each(['/camera', '/you'])(
+    'keeps the pager in charge of %s across session changes',
+    (pathname) => {
+      for (const promoFits of [true, false]) {
+        const route = { ...base, pathname, promoFits };
+        expect(bottomBarContent({ ...route, isAuthResolved: false })).toBe('tabs');
+        expect(bottomBarContent(route)).toBe('tabs');
+        expect(bottomBarContent({ ...route, isAuthenticated: true })).toBe('tabs');
+      }
+    },
+  );
+
+  it.each(['/watch/post/0', '/watch', '/', '/search'])(
+    'keeps navigation usable in a short %s window',
+    (pathname) => {
+      const short = { ...base, pathname, promoFits: false };
+      expect(bottomBarContent(short)).toBe('tabs');
+      expect(bottomBarContent({ ...short, isAuthResolved: false })).toBeNull();
+      expect(bottomBarContent({ ...short, promoFits: true })).toBe('sign-in');
+    },
+  );
 
   it('shows no invitation while the session is still resolving', () => {
     expect(bottomBarContent({ ...base, isAuthResolved: false })).toBeNull();
@@ -74,14 +112,21 @@ describe('bottomBarContent', () => {
 it.each([true, false])(
   'keeps immersive Videos navigation while anonymous auth is resolved=%s',
   (isAuthResolved) => {
-    expect(bottomBarContent({ pathname: '/clips', isAuthenticated: false, isAuthResolved })).toBe(
-      'tabs',
-    );
+    expect(
+      bottomBarContent({
+        promoFits: true,
+        pathname: '/clips',
+        isAuthenticated: false,
+        isAuthResolved,
+      }),
+    ).toBe('tabs');
   },
 );
 
 it.each(['/write', '/clips/abc', '/clips/abc/0'])('lets the immersive pager own %s', (pathname) => {
-  expect(bottomBarContent({ pathname, isAuthenticated: false, isAuthResolved: true })).toBe('tabs');
+  expect(
+    bottomBarContent({ pathname, isAuthenticated: false, isAuthResolved: true, promoFits: true }),
+  ).toBe('tabs');
 });
 it('keeps the upload screen free of additional navigation and sign-in controls', () => {
   expect(hidesBottomBar('/video-upload')).toBe(true);

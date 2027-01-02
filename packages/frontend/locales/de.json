@@ -1206,6 +1206,8 @@
       "restrictedProfiles": "Eingeschränkte Profile",
       "blockedProfiles": "Blockierte Profile",
       "hiddenWords": "Verborgene Wörter",
+      "watchHistory": "Wiedergabeverlauf",
+      "watchHistoryDesc": "Angesehene Videos ansehen, pausieren oder löschen",
       "hideLikeShareCounts": "Interaktionszahlen ausblenden",
       "publicDescription": "Alle können deine Beiträge sehen und dir folgen",
       "followersOnlyDescription": "Nur deine Follower können deine Beiträge sehen",
@@ -2840,6 +2842,8 @@
     "empty": "Noch keine Communitys."
   },
   "videos": {
+    "download": "Herunterladen",
+    "downloadFailed": "Dieses Video konnte nicht heruntergeladen werden.",
     "browse": "Videos entdecken",
     "browseAll": "Alle",
     "clips": "Clips",
@@ -3656,6 +3660,31 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transkript",
+      "language": "Sprache des Transkripts",
+      "failed": "Das Transkript konnte nicht geladen werden",
+      "noMatches": "Keine Zeile passt zu deiner Suche",
+      "search": "Transkript durchsuchen",
+      "seek": "Ab {{time}} abspielen"
+    },
+    "library": {
+      "failed": "Dein Verlauf konnte nicht geändert werden. Versuche es erneut.",
+      "pausedNote": "Dein Wiedergabeverlauf ist pausiert. Angesehene Videos werden nicht gespeichert und nicht fortgesetzt.",
+      "resume": "Wiedergabeverlauf aktivieren",
+      "pause": "Wiedergabeverlauf pausieren",
+      "clearAll": "Gesamten Verlauf löschen",
+      "historyEmptyTitle": "Noch kein Wiedergabeverlauf",
+      "historyEmpty": "Videos, die du ansiehst, erscheinen hier.",
+      "remove": "Aus dem Verlauf entfernen",
+      "clearMessage": "Alle angesehenen Videos werden entfernt und keines wird dort fortgesetzt, wo du aufgehört hast.",
+      "clear": "Löschen",
+      "clearTitle": "Gesamten Verlauf löschen?",
+      "pauseMessage": "Videos, die du während der Pause ansiehst, werden nicht gespeichert und nicht dort fortgesetzt, wo du aufgehört hast.",
+      "pauseConfirm": "Pausieren",
+      "signedOut": "Behalte im Blick, was du schaust",
+      "pauseTitle": "Wiedergabeverlauf pausieren?"
+    },
     "replies": {
       "pinnedBy": "Angeheftet von {{name}}",
       "heartedBy": "Mit Herz von {{name}}",
@@ -3743,13 +3772,26 @@
       "videoCount_one": "{{count}} Video",
       "videoCount_other": "{{count}} Videos"
     },
+    "save": {
+      "title": "Video speichern unter…",
+      "added": "In {{name}} gespeichert",
+      "removed": "Aus {{name}} entfernt",
+      "failed": "Das Video konnte nicht gespeichert werden. Versuche es erneut.",
+      "loadFailed": "Deine Playlists konnten nicht geladen werden",
+      "newPlaylist": "Neue Playlist",
+      "create": "Erstellen",
+      "createFailed": "Die Playlist konnte nicht erstellt werden. Versuche es erneut.",
+      "createdNotSaved": "{{name}} wurde erstellt, aber das Video konnte nicht gespeichert werden. Wähle die Playlist erneut aus."
+    },
     "playlist": {
       "title": "Playlist",
       "playAll": "Alle abspielen",
       "shuffle": "Zufällig",
       "empty": "Noch keine Videos in dieser Playlist",
       "unavailable": "Diese Playlist ist nicht verfügbar",
-      "unavailableDetail": "Sie ist vielleicht privat oder wurde gelöscht."
+      "unavailableDetail": "Sie ist vielleicht privat oder wurde gelöscht.",
+      "titleField": "Titel",
+      "visibility": "Sichtbarkeit"
     },
     "copyLinkAt": "Link bei {{time}} kopieren"
   },

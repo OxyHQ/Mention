@@ -48,6 +48,22 @@ The optional `OXY_LOCAL_SERVICES_SOURCE` and `OXY_LOCAL_CORE_SOURCE` point to pa
 
 Test the sidebar expanded, collapsed and at the automatic breakpoint. Open Watch, inspect the active glyph and background, then leave it and check the original theme, panel selection and scroll position. Also check profile trust details, a signed-out CTA, stories and the desktop download QR. Use the normal resolver for the release checks.
 
+### Verify Home and Watch
+
+- At phone and desktop widths, tap the Home mark, reload, scroll and return to
+  the top. Check the header and guest footer over a bright image and a dark
+  image. Use Tab and Enter on both policy links. The
+  [Home browser tests](../packages/e2e/tests/home-header.spec.ts) use an
+  isolated feed and a candidate web export.
+- In Watch, start a landscape video and test fullscreen, Back, settings and
+  track selection. On Android repeat with the collapse control. Check that
+  rotation restores the screen, its insets and playback position. Try a short
+  window with the sign-up banner present. On desktop scroll a playing video
+  past the viewport in a single jump, then repeat with the video paused.
+- Test Fast Refresh separately from a full runtime reload. For the Android
+  preview, follow [the native stack regression test](../patches/README.md#react-native-screens-4310).
+  The debug launcher is available from the device shake menu.
+
 ## Bumping an Oxy SDK package (`bun add` reports success and changes nothing)
 
 - **Shared versions live ONLY in `workspaces.catalog` in the root `package.json`.** A bump is one catalog edit plus `bun install`. Manifests and the root `overrides` name the package as `"catalog:"`.

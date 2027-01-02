@@ -7,8 +7,11 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@oxy.so/bloom/button';
+import { exitWatchFullscreen, useIsFullscreen, WatchFullscreenTarget } from './watchStage.web';
 import { createStore, useStore, type StoreApi } from 'zustand';
-import { useAppShellPanel } from '@oxy.so/bloom/app-shell';
+import { useAppShellPanel, usePanelScrollContainer } from '@oxy.so/bloom/app-shell';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { Screen } from '@oxy.so/bloom/screen';
 import { useRouter } from '@/lib/navigation/router';
@@ -21,6 +24,16 @@ import type {
   WatchVideoRailFrameProps,
 } from './WatchPlayerSurface';
 
+// Leave room for the sticky header and move before Bloom's half-visible playback cutoff.
+const DOCK_THRESHOLD = 0.6;
+// The rail's screen viewport excludes its own bottom bar. Size the player against
+// the panel instead, so a short window cannot push the dock above the viewport.
+const panelHeight =
+  'calc(100dvh - var(--bloom-panel-inset-top, 0px) - var(--bloom-panel-inset-bottom, 0px))';
+const inlineSize = { minHeight: `min(156px, ${panelHeight})` };
+const dockGap = '0.75rem';
+const dockSize = { marginBottom: dockGap, maxHeight: `calc(${panelHeight} - ${dockGap})` };
+
 interface WatchSession extends WatchPlaybackSource {
   postId: string;
   mediaIndex: number;
@@ -30,6 +43,7 @@ interface WatchSession extends WatchPlaybackSource {
 
 interface InlineTarget {
   node: HTMLDivElement;
+  viewport: HTMLElement | null;
   dockable: boolean;
 }
 
@@ -65,6 +79,7 @@ export function WatchPlayerSurface({
   // sees: it would drop the session. The column draws its own player.
   const inColumn = Boolean(useOptionalPanelRouter());
   const playback = inColumn ? null : shared;
+  const panel = usePanelScrollContainer<HTMLElement>();
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const {
     post: { id: postId },
@@ -77,7 +92,7 @@ export function WatchPlayerSurface({
   } = video;
   useLayoutEffect(() => {
     if (!playback || !node || !focused || concealed) return;
-    const inline = { node, dockable };
+    const inline = { node, dockable, viewport: panel?.current ?? null };
     const { session, started } = playback.getState();
     const sameVideo = session?.postId === postId && session.mediaIndex === mediaIndex;
     const surface = sameVideo ? session.surface : node.ownerDocument.createElement('div');
@@ -102,6 +117,7 @@ export function WatchPlayerSurface({
     };
   }, [
     playback,
+    panel,
     node,
     focused,
     concealed,
@@ -122,7 +138,8 @@ export function WatchPlayerSurface({
       data-testid="watch-player-inline"
       // Screen already accounts for the shell gutters and any overlaid sign-in
       // banner. Keep the transport visible in short windows and landscape.
-      className="flex aspect-video w-full min-h-[156px] max-h-[var(--bloom-screen-viewport-height)] flex-col items-center justify-center overflow-hidden bg-black"
+      className="flex aspect-video w-full max-h-[var(--bloom-screen-viewport-height)] flex-col items-center justify-center overflow-hidden bg-black"
+      style={inlineSize}
     >
       {concealed ? (
         children
@@ -144,6 +161,11 @@ function WatchPlaybackHost({
   const { session, started, inline, rail } = useStore(playback);
   const route = watchRoute(pathname);
   const watchDetail = route === 'detail';
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const fullscreen = useIsFullscreen(target);
+  useLayoutEffect(() => {
+    if (target) return () => exitWatchFullscreen(target);
+  }, [target]);
   useEffect(() => {
     if (watchDetail) void preloadWatchPlayback();
   }, [watchDetail]);
@@ -169,17 +191,92 @@ function WatchPlaybackHost({
     }
   }, [discard, playback, session]);
 
-  if (!session || discard) return null;
+  // The permission belongs to a connected DOM element. Keep that element
+  // across detail loads, but release the previous decoder as soon as we leave it.
+  // Another requestFullscreen during autoplay would require a new user gesture.
+  const active = discard ? undefined : session;
   return (
-    <WatchPlaybackMount
-      key={`${session.postId}:${session.mediaIndex}:${session.media?.history?.viewerId ?? ''}`}
-      session={session}
-      inline={watchDetail ? inline : undefined}
-      rail={rail?.postId === (browsing ? undefined : session.postId) ? rail?.node : undefined}
-      browsing={browsing}
-      playback={playback}
-    />
+    <>
+      {watchDetail && (
+        <div
+          ref={setTarget}
+          data-testid="watch-player-fullscreen"
+          hidden={!fullscreen}
+          className="h-full w-full bg-black"
+        >
+          {fullscreen && target && (!active || !inline) && <ExitFullscreen target={target} />}
+        </div>
+      )}
+      {active && (
+        <WatchFullscreenTarget.Provider value={watchDetail ? target : null}>
+          <WatchPlaybackMount
+            key={`${active.postId}:${active.mediaIndex}:${active.media?.history?.viewerId ?? ''}`}
+            session={active}
+            inline={watchDetail ? inline : undefined}
+            rail={rail?.postId === (browsing ? undefined : active.postId) ? rail?.node : undefined}
+            browsing={browsing}
+            playback={playback}
+            fullscreen={watchDetail && fullscreen ? target : null}
+          />
+        </WatchFullscreenTarget.Provider>
+      )}
+    </>
   );
+}
+
+/** The next source can still be loading, unavailable or waiting for consent. */
+function ExitFullscreen({ target }: { target: HTMLElement }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-full items-center justify-center">
+      <Button onPress={() => exitWatchFullscreen(target)}>{t('common.close')}</Button>
+    </div>
+  );
+}
+
+function moveSurface(surface: HTMLDivElement, target: HTMLDivElement) {
+  if (surface.parentElement === target) return;
+  // Preserve playing media and keyboard focus on browsers with atomic moves.
+  if (surface.isConnected && target.isConnected && target.moveBefore) {
+    target.moveBefore(surface, null);
+  } else {
+    target.appendChild(surface);
+  }
+}
+
+// Move before the browser samples the player's visibility. Two intersection observers
+// can otherwise see the old frame on a jump and pause an already docked video.
+function trackDock(
+  surface: HTMLDivElement,
+  { node, viewport }: InlineTarget,
+  rail: HTMLDivElement,
+) {
+  const owner = viewport ?? window;
+  const offset = () => viewport?.scrollTop ?? window.scrollY;
+  let cutoff = 0;
+  let observing = true;
+
+  // Scrolling only reads the offset. The inline placeholder keeps its size while docked.
+  const place = () => moveSurface(surface, offset() > cutoff && rail.isConnected ? rail : node);
+  const measure = () => {
+    if (!observing) return;
+    const { top, height } = node.getBoundingClientRect();
+    const edge = viewport?.getBoundingClientRect().top ?? 0;
+    cutoff = offset() + top - edge + height * (1 - DOCK_THRESHOLD);
+    place();
+  };
+  measure();
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+  observer?.observe(node);
+  if (viewport) observer?.observe(viewport);
+  owner.addEventListener('scroll', place, { passive: true });
+  window.addEventListener('resize', measure);
+  return () => {
+    observing = false;
+    observer?.disconnect();
+    owner.removeEventListener('scroll', place);
+    window.removeEventListener('resize', measure);
+  };
 }
 
 function WatchPlaybackMount({
@@ -188,7 +285,9 @@ function WatchPlaybackMount({
   rail,
   browsing,
   playback,
+  fullscreen,
 }: {
+  fullscreen: HTMLDivElement | null;
   session: WatchSession;
   inline?: InlineTarget;
   rail?: HTMLDivElement;
@@ -200,8 +299,18 @@ function WatchPlaybackMount({
   useLayoutEffect(() => () => surface.remove(), [surface]);
 
   useLayoutEffect(() => {
+    if (fullscreen && inline) {
+      moveSurface(surface, fullscreen);
+      // The previous video's controls lost focus when its decoder was released.
+      if (!surface.contains(surface.ownerDocument.activeElement)) {
+        surface.querySelector<HTMLElement>('[data-testid="watch-player-controls"]')?.focus({
+          preventScroll: true,
+        });
+      }
+      return;
+    }
     if (browsing && rail) {
-      rail.appendChild(surface);
+      moveSurface(surface, rail);
       return;
     }
     const node = inline?.node;
@@ -209,28 +318,12 @@ function WatchPlaybackMount({
       surface.remove();
       return;
     }
-    node.appendChild(surface);
-    if (!inline.dockable || !rail || typeof IntersectionObserver === 'undefined') return;
-
-    // The sticky header occludes the bottom of the picture before it leaves the viewport.
-    const header = node
-      .closest('[data-testid="watch-video-screen"]')
-      ?.querySelector('[data-testid="watch-video-screen-header"]');
-    const edge = Math.max(0, Math.ceil(header?.getBoundingClientRect().bottom ?? 0));
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries.at(-1);
-        if (!entry) return;
-        const passedHeader = entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? edge);
-        const target = passedHeader && rail.isConnected ? rail : node;
-        // Move the stable portal container without unmounting its player or decoder.
-        if (surface.parentElement !== target) target.appendChild(surface);
-      },
-      { rootMargin: `-${edge}px 0px 0px 0px` },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [inline, rail, surface, browsing]);
+    if (!inline.dockable || !rail) {
+      moveSurface(surface, node);
+      return;
+    }
+    return trackDock(surface, inline, rail);
+  }, [inline, rail, surface, browsing, fullscreen]);
 
   useEffect(() => {
     if (!browsing) return;
@@ -347,7 +440,8 @@ function WatchDock({ postId }: { postId?: string }) {
     <div
       ref={setNode}
       data-testid={postId ? 'watch-player-dock' : 'watch-browse-player-dock'}
-      className="mx-4 mb-3 aspect-video overflow-hidden rounded-xl bg-black empty:hidden"
+      className="mx-4 aspect-video overflow-hidden rounded-xl bg-black empty:hidden"
+      style={dockSize}
     />
   );
 }

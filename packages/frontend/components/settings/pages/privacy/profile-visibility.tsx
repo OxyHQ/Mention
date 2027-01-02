@@ -11,6 +11,7 @@ import { OxyLock } from '@oxy.so/bloom/icons/OxyLock';
 import { SettingsGeneralPage } from '@oxy.so/bloom/settings-modal';
 import { logger } from '@oxy.so/core/logger';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -72,6 +73,7 @@ function ProfileVisibilityScreen() {
     return (
       <View className="gap-4">
         <OxyAuthPrompt
+          style={settingsStyles.authPrompt}
           label={t('settings.privacy.profileVisibility.signInRequired', {
             defaultValue: 'Sign in to set profile visibility',
           })}

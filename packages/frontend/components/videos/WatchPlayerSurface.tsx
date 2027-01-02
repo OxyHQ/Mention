@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
+import { WatchStageProvider } from './watchStage';
 import { useScreenInsets } from '@oxy.so/bloom/screen';
 import { WatchPlaybackVideo, type WatchPlaybackSource } from './WatchPlaybackVideo';
 
@@ -22,8 +23,8 @@ export interface WatchVideoRailFrameProps {
   children: ReactNode;
 }
 
-export function WatchPlaybackProvider({ children }: WatchPlaybackProviderProps) {
-  return children;
+export function WatchPlaybackProvider({ children, pathname }: WatchPlaybackProviderProps) {
+  return <WatchStageProvider pathname={pathname}>{children}</WatchStageProvider>;
 }
 
 export function WatchBrowseRail({ children }: { children: ReactNode }) {

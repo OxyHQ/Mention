@@ -20,7 +20,7 @@ export function PostSearchFilterChips({
   const { t } = useTranslation();
   return (
     <View className="py-2">
-      <ChipRow contentInset={16} accessibilityLabel={t('search.filters.label')}>
+      <ChipRow accessibilityLabel={t('search.filters.label')}>
         {OPTIONS.map(({ id, labelKey }) => (
           <Chip
             key={id}

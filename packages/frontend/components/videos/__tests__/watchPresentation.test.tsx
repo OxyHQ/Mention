@@ -16,7 +16,9 @@ import {
   VideoSuggestions,
   usePublishVideoSuggestions,
 } from '../VideoSuggestions';
+import { WatchDownload } from '../WatchDownload';
 import { WatchVideoDetails } from '../WatchVideoDetails';
+import { concealVideo, revealVideo, videoConsentKey } from '../videoWarning';
 import { createWatchClock } from '../watchMedia';
 import { watchVideo } from '../watchVideo';
 
@@ -29,10 +31,16 @@ const mockCommands = {
   sendInAllo: jest.fn(),
 };
 const mockPush = jest.fn();
+const mockSaveOpen = jest.fn();
+const mockWatchSave = jest.fn((_post: HydratedPost, _commands: unknown) => ({
+  saved: true,
+  open: mockSaveOpen,
+}));
 const mockAsk = jest.fn();
 const mockRepostMenu = jest.fn();
 const mockWrite = jest.fn();
 const mockToast = jest.fn();
+const mockTranscript = jest.fn();
 const mockShareLink = jest.fn();
 const mockFeed = jest.fn();
 const mockRefetch = jest.fn();
@@ -51,9 +59,14 @@ jest.mock('@tanstack/react-query', () => ({
   },
 }));
 jest.mock('@oxy.so/services/ui/client', () => ({
-  useAuth: () => ({ user: mockUser, isAuthResolved: mockAuthResolved }),
+  useAuth: () => ({
+    user: mockUser,
+    isAuthResolved: mockAuthResolved,
+    canUsePrivateApi: mockAuthResolved && Boolean(mockUser),
+  }),
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({ useScreenInsets: () => null }));
+jest.mock('@oxy.so/bloom/video-controls', () => ({ VideoFullscreen: 'VideoFullscreen' }));
 jest.mock('@oxy.so/bloom/dropdown-menu', () => ({
   DropdownMenu: 'DropdownMenu',
   DropdownMenuContent: 'DropdownMenuContent',
@@ -99,6 +112,9 @@ jest.mock('@/stores/postsStore', () => ({ usePostSelector: () => mockCached }));
 jest.mock('@/services/feedService', () => ({
   feedService: { getMtnFeed: (...args: unknown[]) => mockGetVideos(...args) },
 }));
+jest.mock('@/components/watch/useWatchSave', () => ({
+  useWatchSave: (post: HydratedPost, commands: unknown) => mockWatchSave(post, commands),
+}));
 jest.mock('@/components/Feed/postInteractions', () => ({
   usePostInteractions: () => mockCommands,
 }));
@@ -119,6 +135,14 @@ jest.mock('@/components/Post/PostActions', () => ({
 }));
 jest.mock('@/components/Post/CompactReplyComposer', () => ({ CompactReplyComposer: () => null }));
 jest.mock('@/components/videos/WatchPlaybackVideo', () => ({ WatchPlaybackVideo: () => null }));
+jest.mock('../WatchDownload', () => ({ WatchDownload: 'WatchDownload' }));
+jest.mock('../WatchTranscript', () => ({
+  __esModule: true,
+  default: (props: unknown) => {
+    mockTranscript(props);
+    return null;
+  },
+}));
 jest.mock('@/components/common/LinkifiedText', () => ({
   LinkifiedText: ({ text }: { text: string }) => text,
 }));
@@ -256,6 +280,41 @@ it('asks Gemies only on press, using the visible title and canonical post link',
   expect(root.findByType(PostActions).props.extraAction).toBeUndefined();
 });
 
+it('offers transcripts only for revealed video attachments and lazily closes on source change', async () => {
+  const track = { lang: 'ca', label: 'Català', url: '/captions/ca.vtt', auto: false };
+  const video = post('talk', {
+    content: { media: [horizontal, { ...horizontal, id: 'talk', captions: [track] }] },
+  });
+  const first = createWatchClock(0);
+  const second = createWatchClock(1);
+  const root = render(<WatchVideoDetails post={video} clock={first} />);
+  const triggers = () => root.findAllByProps({ testID: 'watch-transcript' });
+  expect(triggers()).toHaveLength(0);
+  render(<WatchVideoDetails post={video} clock={second} actionsOnly />);
+  expect(triggers()).toHaveLength(0);
+  const warned = { ...video, metadata: { ...video.metadata, spoilerText: 'Warning' } };
+  render(<WatchVideoDetails post={warned} clock={second} />);
+  expect(triggers()).toHaveLength(0);
+  const consent = videoConsentKey(video.id, undefined);
+  act(() => revealVideo(consent));
+  expect(triggers()).toHaveLength(1);
+  expect(mockTranscript).not.toHaveBeenCalled();
+  await act(async () => triggers()[0].props.onPress());
+  expect(mockTranscript).toHaveBeenCalledWith(
+    expect.objectContaining({
+      clock: second,
+      captions: [{ language: 'ca', label: 'Català', url: track.url }],
+    }),
+  );
+  act(() => mockTranscript.mock.calls[0][0].onClose());
+  expect(triggers()[0].props.pressed).toBe(false);
+  act(() => triggers()[0].props.onPress());
+  expect(triggers()[0].props.pressed).toBe(true);
+  render(<WatchVideoDetails post={video} clock={createWatchClock(1)} />);
+  expect(triggers()[0].props.pressed).toBe(false);
+  act(() => concealVideo(consent));
+});
+
 it('shares the chosen video and snapshots the visible timestamp when opening the menu', async () => {
   const clock = createWatchClock(2);
   const root = render(<WatchVideoDetails post={post()} clock={clock} />);
@@ -316,7 +375,10 @@ it('connects Watch actions and opens replies only on demand', () => {
   onQuote();
   expect(mockCommands.toggleLike).toHaveBeenCalledWith(video, 'videos');
   expect(mockCommands.toggleRepost).toHaveBeenCalledWith(video, 'videos');
-  expect(mockCommands.toggleSave).toHaveBeenCalledWith(video, 'videos');
+  expect(mockWatchSave).toHaveBeenCalledWith(video, mockCommands);
+  expect(actions.isSaved).toBe(true);
+  expect(mockSaveOpen).toHaveBeenCalledTimes(1);
+  expect(mockCommands.toggleSave).not.toHaveBeenCalled();
   expect(mockCommands.share).toHaveBeenCalledWith(video);
   expect(mockCommands.sendInAllo).toHaveBeenCalledWith(video);
   expect(mockPush).toHaveBeenCalledWith({
@@ -487,4 +549,25 @@ it('routes landscape cards to Watch and clips to the feed while keeping titles a
   expect(root.findAllByType(Image)).toHaveLength(1);
   expect(output()).toContain('A short clip');
   expect(output()).toContain('videos.reel');
+});
+
+it('scopes the download check to a signed-in viewer and a revealed video', () => {
+  const clock = createWatchClock(3);
+  const video = post('upload');
+  const page = <WatchVideoDetails post={video} clock={clock} />;
+  const downloads = () => tree?.root.findAllByType(WatchDownload) ?? [];
+  render(page);
+  expect(downloads()).toHaveLength(0);
+  mockUser = { id: 'reader' };
+  mockAuthResolved = false;
+  render(<WatchVideoDetails post={video} clock={clock} />);
+  expect(downloads()).toHaveLength(0);
+  mockAuthResolved = true;
+  render(page);
+  expect(downloads()[0].props).toEqual({ viewerId: 'reader', postId: 'upload', mediaIndex: 3 });
+  const hidden = { ...video, metadata: { ...video.metadata, isSensitive: true } };
+  render(<WatchVideoDetails post={hidden} clock={clock} />);
+  expect(downloads()).toHaveLength(0);
+  render(<WatchVideoDetails post={video} clock={clock} actionsOnly />);
+  expect(downloads()).toHaveLength(0);
 });

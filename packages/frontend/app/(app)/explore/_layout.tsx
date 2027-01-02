@@ -11,7 +11,7 @@ import { SEO } from '@/components/SEO';
  * Explore is a routed top-tab cluster: each tab is its own URL under `/explore`
  * (deep-linkable, reload-safe, shareable). This layout owns the shared chrome —
  * the Explore title, the horizontal tab bar (real navigation, not local state),
- * the auto-hiding sticky header insets, and the search FAB — and renders the
+ * the measured header insets, and the search action — and renders the
  * active child route via `<Slot/>`. The active tab is DERIVED from the current
  * pathname, so a direct hit on `/explore/trending` lands with that tab selected.
  *
@@ -48,7 +48,21 @@ export default function ExploreLayout() {
       header={
         <PageHeader
           title={t('explore.title')}
-          presentation="floating"
+          presentation="bar"
+          border="none"
+          testID="explore-page-header"
+          tabs={
+            <Tabs
+              value={activeTab}
+              onValueChange={pushTab}
+              pressOpenTab="reselect"
+              variant="underline"
+            >
+              {TABS.map((tab) => (
+                <TabsTrigger key={tab.id} value={tab.id} label={t(tab.label)} />
+              ))}
+            </Tabs>
+          }
           actions={
             <Button
               appearance="subtle"
@@ -67,11 +81,6 @@ export default function ExploreLayout() {
         description={t('seo.explore.description')}
         robots="index,follow"
       />
-      <Tabs value={activeTab} onValueChange={pushTab} pressOpenTab="reselect" variant="underline">
-        {TABS.map((tab) => (
-          <TabsTrigger key={tab.id} value={tab.id} label={t(tab.label)} />
-        ))}
-      </Tabs>
       <Slot />
     </Screen>
   );

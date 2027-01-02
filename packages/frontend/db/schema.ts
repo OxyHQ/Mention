@@ -105,6 +105,35 @@ export type FeedItem = Omit<HydratedPost, 'originalPost' | 'quotedPost' | 'repos
   isLocalNew?: boolean;
 };
 
+/** Quotes and reposts embed other cached posts. A deletion follows those
+ * copies too, without changing the progress of the post that quotes them. */
+export function withoutWatchPosition(post: FeedItem, postId?: string): FeedItem {
+  let next = post;
+  const state = post.viewerState;
+  if (
+    (postId === undefined || post.id === postId) &&
+    (state?.resumePosition !== undefined || state?.resumeMediaIndex !== undefined)
+  ) {
+    const viewerState = { ...state };
+    delete viewerState.resumePosition;
+    delete viewerState.resumeMediaIndex;
+    next = { ...post, viewerState };
+  }
+  for (const key of ['originalPost', 'quotedPost'] as const) {
+    const child = post[key];
+    if (!child) continue;
+    const cleaned = withoutWatchPosition(child, postId);
+    if (cleaned !== child) next = { ...next, [key]: cleaned };
+  }
+  if (post.repost?.originalPost) {
+    const originalPost = withoutWatchPosition(post.repost.originalPost, postId);
+    if (originalPost !== post.repost.originalPost) {
+      next = { ...next, repost: { ...post.repost, originalPost } };
+    }
+  }
+  return next;
+}
+
 // ── JSON helpers ─────────────────────────────────────────────────
 
 function safeJsonStringify(value: unknown): string | null {
@@ -164,6 +193,14 @@ function toPostVisibility(value: string): PostVisibility {
   return value === PostVisibility.PRIVATE || value === PostVisibility.FOLLOWERS_ONLY
     ? value
     : PostVisibility.PUBLIC;
+}
+
+/** Keep the raw DTO and the denormalized repost copy in sync. */
+export function scrubStoredWatchPosition(rawJson: string | null, postId?: string) {
+  const post = safeJsonParse<unknown>(rawJson, null);
+  if (!isCanonicalStoredPost(post)) return;
+  const next = withoutWatchPosition(post, postId);
+  if (next !== post) return { raw: JSON.stringify(next), boost: safeJsonStringify(next.repost) };
 }
 
 // ── Post conversions ─────────────────────────────────────────────

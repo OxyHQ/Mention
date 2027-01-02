@@ -1,13 +1,15 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
 import {
   WATCH_LATER_PLAYLIST_ID,
   type Playlist,
   type PlaylistListResponse,
+  type PlaylistsContainingPostResponse,
   type PlaylistDetailResponse,
 } from '@mention/shared-types/watch';
 import type { TFunction } from 'i18next';
 import { authenticatedClient, publicClient } from '@/utils/api';
+import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { watchVideo, type VideoPreview } from '@/components/videos/watchVideo';
 import { validPlaylistId, watchTarget } from './watchRoutes';
@@ -45,6 +47,36 @@ export async function readPlaylistPage<T extends Page>(
     ? await authenticatedClient.get<T>(path, { params, signal, retry: false })
     : await publicClient.get<T>(path, { params, signal });
   return response.data;
+}
+
+/** A switch away and back still ends this sheet or operation. */
+export function watchSaveSession(viewer: string) {
+  if (currentAccountId() !== viewer) return;
+  const controller = new AbortController();
+  const onClosed = subscribeAccount(() => {
+    if (currentAccountId() !== viewer) {
+      controller.abort();
+      onClosed();
+    }
+  });
+  return { signal: controller.signal, onClosed };
+}
+
+export function usePlaylistsContaining(viewer: string | undefined, postId: string) {
+  return useQuery({
+    queryKey: viewerQueryKeys.playlistsContaining(viewer, postId),
+    queryFn: async ({ signal }) => {
+      if (!viewer || viewer !== currentAccountId()) throw new Error('Watch reader changed');
+      const { data } = await authenticatedClient.get<PlaylistsContainingPostResponse>(
+        `/playlists/containing/${encodeURIComponent(postId)}`,
+        { signal, retry: false },
+      );
+      return data.playlistIds;
+    },
+    enabled: !!viewer && !!postId,
+    retry: false,
+    staleTime: 30_000,
+  });
 }
 
 export function useProfilePlaylists(owner: string, own: boolean) {
