@@ -32,6 +32,7 @@ import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import type { UserAppearance } from '@/stores/appearanceStore';
 import { confirmDialog } from '@/utils/alerts';
+import { DraftConflictError } from '@/utils/draftSession';
 import { authenticatedClient } from '@/utils/api';
 import { StoryMedia, type StoryStickerDraft } from './StoryMedia';
 import {
@@ -43,6 +44,8 @@ import {
   type StoryCapture,
   validStorySticker,
 } from './storyDraft';
+import { StoryDraftExit, StoryDraftShelf } from './StoryDraftPrompt';
+import { deleteStoryDraft, type SavedStory } from './storyDraftShelf';
 import { StoryStickerCanvas } from './StoryStickerCanvas';
 import { stickerTitle, type StickerPage } from './storyStickerPages';
 import { addLayer, canAddLayer, isFileId, moveLayer, type NewLayer } from './storyLayerDraft';
@@ -69,12 +72,25 @@ export default function StoryComposer(props: StoryComposerProps) {
       </View>
     );
   }
-  return <Editor {...props} />;
+  // A seeded entry must never replace or display an unrelated saved story.
+  if (props.post || props.sticker) return <Editor {...props} />;
+  return (
+    <StoryDraftShelf key={props.viewer} {...props}>
+      {(saved) => <Editor {...props} saved={saved} sticker={saved?.sticker} />}
+    </StoryDraftShelf>
+  );
 }
 
 const noop = () => {};
 
-function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) {
+function Editor({
+  viewer,
+  post,
+  sticker,
+  signal,
+  onClose,
+  saved,
+}: StoryComposerProps & { saved?: SavedStory }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const { width, height } = useWindowDimensions();
@@ -83,14 +99,15 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
   const { upload, reset } = useCaptureUpload();
   const { upload: uploadPhoto } = useCaptureUpload();
   const [page, setPage] = useState<StickerPage | 'friends'>();
-  const [initialLayers] = useState(() => seedLayers(sticker));
+  const [initialLayers] = useState(() => saved?.layers ?? seedLayers(sticker));
   const [layers, setLayers] = useState(initialLayers);
   const [selected, setSelected] = useState<string>();
   const photoUploads = useRef(new Map<string, string>());
   const [camera, setCamera] = useState(false);
-  const [media, setMedia] = useState<StoryCapture>();
-  const [words, setWords] = useState('');
-  const [color, setColor] = useState(0);
+  const [media, setMedia] = useState<StoryCapture | undefined>(saved?.media);
+  const [words, setWords] = useState(saved?.words ?? '');
+  const [color, setColor] = useState(saved?.color ?? 0);
+  const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<
     'gallery' | 'sticker' | 'friends' | 'everyone' | 'close_friends'
@@ -214,6 +231,19 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
         queryKey: viewerQueryKeys.profileStories(viewer, viewer),
         exact: true,
       });
+      // Only the reopened revision belongs to this confirmed publication.
+      if (saved) {
+        try {
+          await deleteStoryDraft(
+            { viewer, current: () => current() && !signal.aborted },
+            saved.revision,
+          );
+        } catch (error) {
+          if (!(error instanceof DraftConflictError) && current() && !signal.aborted)
+            toast(t('compose.deleteDraftError'), { type: 'error' });
+        }
+        if (!current() || signal.aborted) return;
+      }
       toast(t('stories.create.shared'), { type: 'success' });
       onClose();
     } catch {
@@ -237,7 +267,17 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
       setCamera(false);
       return;
     }
-    if (media || words.trim() || layers !== initialLayers) {
+    const changed =
+      media !== saved?.media ||
+      words.trim() !== (saved?.words.trim() ?? '') ||
+      layers !== initialLayers ||
+      color !== (saved?.color ?? 0);
+    if (changed && !post && (media || words.trim() || layers.length)) {
+      working.current = true;
+      setAsking(true);
+      return;
+    }
+    if (changed && (post || saved || layers !== initialLayers)) {
       const discard = await confirmDialog({
         title: t('stories.create.discardTitle'),
         okText: t('stories.create.discard'),
@@ -260,10 +300,12 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
           ? stickerTitle(page)
           : camera
             ? 'stories.create.camera'
-            : 'stories.create.title',
+            : saved
+              ? 'stories.create.draftEditing'
+              : 'stories.create.title',
     ),
     showClose: false,
-    onBack: busy ? undefined : leave,
+    onBack: busy || asking ? undefined : leave,
   });
 
   if (camera) {
@@ -348,7 +390,7 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
               : preview
           }
           separateLayers
-          paused={!foreground || !!busy}
+          paused={!foreground || !!busy || asking}
           muted
           failed={failed}
           onError={() => setFailed(true)}
@@ -461,7 +503,7 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
           onValueChange={setWords}
           maxLength={MAX_STORY_TEXT_LENGTH}
           rows={2}
-          disabled={!!busy}
+          disabled={!!busy || asking}
           showCount
         />
       )}
@@ -502,6 +544,22 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
           {t('stories.closeFriends.edit')}
         </Button>
       </View>
+      {asking && (
+        <StoryDraftExit
+          viewer={viewer}
+          signal={signal}
+          revision={saved?.revision}
+          value={{ words, color, media, layers, sticker }}
+          onStay={() => {
+            working.current = false;
+            setAsking(false);
+          }}
+          onClose={() => {
+            setAsking(false);
+            onClose();
+          }}
+        />
+      )}
     </View>
   );
 }
