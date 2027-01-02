@@ -60,9 +60,9 @@ async function wrapKey(db: IDBDatabase, create: boolean): Promise<CryptoKey | nu
     add.transaction?.addEventListener('error', () => reject(add.error));
   });
   if (wrote) return key;
-  return (await request(db.transaction(KEYS, 'readonly').objectStore(KEYS).get(WRAP_KEY_ID))) as
-    | CryptoKey
-    | null;
+  return (await request(
+    db.transaction(KEYS, 'readonly').objectStore(KEYS).get(WRAP_KEY_ID),
+  )) as CryptoKey | null;
 }
 
 export const tipWalletStorage: TipWalletStorage = {
@@ -75,7 +75,11 @@ export const tipWalletStorage: TipWalletStorage = {
       if (!sealed) return null;
       const key = await wrapKey(db, false);
       if (!key) return null;
-      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.iv as BufferSource }, key, sealed.data);
+      const plain = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: sealed.iv as BufferSource },
+        key,
+        sealed.data,
+      );
       return parseTipWalletRecord(new TextDecoder().decode(plain));
     } finally {
       db.close();
@@ -92,7 +96,9 @@ export const tipWalletStorage: TipWalletStorage = {
         key,
         new TextEncoder().encode(JSON.stringify(record)),
       );
-      await request(db.transaction(WALLETS, 'readwrite').objectStore(WALLETS).put({ iv, data }, userId));
+      await request(
+        db.transaction(WALLETS, 'readwrite').objectStore(WALLETS).put({ iv, data }, userId),
+      );
     } finally {
       db.close();
     }

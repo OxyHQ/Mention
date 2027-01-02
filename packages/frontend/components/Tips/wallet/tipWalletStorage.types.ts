@@ -9,8 +9,7 @@
  * - `registered`: Peable knows its public key; the phrase is the only way to spend what it receives.
  */
 export type TipWalletRecord =
-  | { status: 'identity' }
-  | { status: 'pending' | 'registered'; phrase: string; publicKey: string };
+  { status: 'identity' } | { status: 'pending' | 'registered'; phrase: string; publicKey: string };
 
 export interface TipWalletStorage {
   read(userId: string): Promise<TipWalletRecord | null>;
