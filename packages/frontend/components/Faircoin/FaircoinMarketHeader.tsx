@@ -166,7 +166,7 @@ export default function FaircoinMarketHeader({ symbol }: { symbol: CashtagDefini
 }
 
 const styles = StyleSheet.create({
-  figure: { flexGrow: 1, flexBasis: 112, maxWidth: '100%' },
+  figure: { flexGrow: 1, flexBasis: 136, maxWidth: '100%', justifyContent: 'space-between' },
   price: { width: 154, lineHeight: 34 },
   chart: { height: 278, marginVertical: 16 },
   caption: { width: '60%', lineHeight: 22 },

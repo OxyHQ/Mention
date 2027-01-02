@@ -473,8 +473,7 @@ function SearchIndex() {
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useTheme();
-  // The box is autofocused; leaving by a result or a tab must not carry the
-  // keyboard onto the next screen.
+  // Only a blank search asks for input. A linked result opens ready to read.
   useDismissKeyboardOnBlur();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams();
@@ -1576,7 +1575,7 @@ function SearchIndex() {
                 onSelectionChange={handleSelectionChange}
                 onSubmitEditing={handleSubmit}
                 onClearText={clearSearch}
-                autoFocus
+                autoFocus={!urlQuery.trim()}
               />
             }
             tabs={
