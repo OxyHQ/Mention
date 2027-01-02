@@ -45,7 +45,7 @@ import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
 import { SignInBanner } from '@/components/SignInBanner';
 import { WelcomeRedirectGate } from '@/components/WelcomeRedirectGate';
 import { isWelcomePath } from '@/components/welcome/welcomeRoute';
-import { WELCOME_HOME, welcomePanels } from '@/components/welcome/welcomePanels';
+import { WELCOME_PANEL, welcomePanels } from '@/components/welcome/welcomePanels';
 import { BootMilestone } from '@/components/BootMilestone';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { usePostEngagementPanels } from '@/components/Post/postEngagementPanels';
@@ -91,18 +91,10 @@ export default function AppLayout() {
         .getState()
         .retainHosts(engagementViewer, engagementState.generation, [
           'main',
-          ...(splitWelcome ? [WELCOME_HOME] : []),
           ...deckOrder.filter((id) => deckPanels[id]),
         ]);
     }
-  }, [
-    engagementViewer,
-    engagementState.generation,
-    isAuthResolved,
-    splitWelcome,
-    deckOrder,
-    deckPanels,
-  ]);
+  }, [engagementViewer, engagementState.generation, isAuthResolved, deckOrder, deckPanels]);
   useLayoutEffect(
     () => () => {
       usePostEngagementPanels
@@ -247,39 +239,31 @@ export default function AppLayout() {
     isAuthenticated && canPost && !deckOpen && /^\/p\/[^/]+$/.test(pathname);
   const compactTabs = bottomContent === 'tabs' && !ownsMainReplyNavigation;
 
-  const page = withEngagement(
-    {
-      id: 'main',
-      role: 'main',
-      visible: true,
-      // A screen that throws fails inside its panel, never the whole app;
-      // navigating to another route recovers it.
-      errorBoundary: { resetKey: pathname, onError: reportBoundaryError },
-      // The Expo child navigator keeps the same host across every layout mode,
-      // including the Deck entry link that opens the home route.
-      keepMounted: true,
-      bottomBar: bottomContent === 'sign-in' ? <SignInBanner /> : undefined,
-      bottomBarPlacement: 'overlay',
-      width: wideWatch ? undefined : deckOpen ? 390 : videoEngagementOpen ? 978 : 620,
-      minWidth: deckOpen ? 390 : 0,
-      maxWidth: deckOpen ? 390 : undefined,
-      resizable: false,
-      content: (
-        <>
-          <View
-            style={StyleSheet.absoluteFill}
-            pointerEvents="box-none"
-            ref={registerPanelSurface}
-          />
-          <CompactTabsContext.Provider value={compactTabs}>
-            {centerContent}
-          </CompactTabsContext.Provider>
-        </>
-      ),
-    },
-    IS_WEB && !deckOpen && !splitWelcome,
-    onVideosRoute,
-  );
+  const page: AppShellPanelDefinition = {
+    id: 'main',
+    role: 'main',
+    visible: true,
+    // A screen that throws fails inside its panel, never the whole app;
+    // navigating to another route recovers it.
+    errorBoundary: { resetKey: pathname, onError: reportBoundaryError },
+    // The Expo child navigator keeps the same host across every layout mode,
+    // including the Deck entry link that opens the home route.
+    keepMounted: true,
+    bottomBar: bottomContent === 'sign-in' ? <SignInBanner /> : undefined,
+    bottomBarPlacement: 'overlay',
+    width: wideWatch ? undefined : deckOpen ? 390 : videoEngagementOpen ? 978 : 620,
+    minWidth: deckOpen ? 390 : 0,
+    maxWidth: deckOpen ? 390 : undefined,
+    resizable: false,
+    content: (
+      <>
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none" ref={registerPanelSurface} />
+        <CompactTabsContext.Provider value={compactTabs}>
+          {centerContent}
+        </CompactTabsContext.Provider>
+      </>
+    ),
+  };
   const rail: AppShellPanelDefinition = {
     id: 'context',
     role: 'context',
@@ -303,8 +287,8 @@ export default function AppLayout() {
   };
 
   const pagePanels = webWelcome
-    ? welcomePanels(page, rail.width, splitWelcome, withEngagement)
-    : [page, rail];
+    ? welcomePanels(page, splitWelcome, withEngagement)
+    : [withEngagement(page, IS_WEB && !deckOpen, onVideosRoute), rail];
 
   // The app-shell contexts this subtree reads (video playback,
   // navigation) are mounted by <AppShellProviders>
@@ -362,9 +346,11 @@ export default function AppLayout() {
           // Native content scrolls under the floating bar (Bloom's scrollers pad
           // their end clear of it); the web document reserves it, except under
           // the full-bleed camera.
-          reserveBottomBarSpace={IS_WEB && pathname !== '/camera' && !ownsMainReplyNavigation}
+          reserveBottomBarSpace={
+            IS_WEB && !webWelcome && pathname !== '/camera' && !ownsMainReplyNavigation
+          }
           panelLayout={{
-            flow: splitWelcome ? 'bounded' : undefined,
+            flow: webWelcome ? 'bounded' : undefined,
             onPanelOrderChange: deckOpen
               ? (order) => {
                   const current = useDeckSettings.getState();
@@ -380,11 +366,13 @@ export default function AppLayout() {
             widths: Object.fromEntries(
               Object.entries(deckPanels).map(([id, panel]) => [id, panel.width]),
             ),
-            gap: deckOpen ? undefined : 0,
-            activePanel:
-              deckOpen &&
-              activeDeckPanel &&
-              !(hasDefaultLeadingPanel && activeDeckPanel === firstDeckId)
+            // Only the unframed suggestions rail already insets its content.
+            gap: !deckOpen && !webWelcome ? 0 : undefined,
+            activePanel: webWelcome
+              ? WELCOME_PANEL
+              : deckOpen &&
+                  activeDeckPanel &&
+                  !(hasDefaultLeadingPanel && activeDeckPanel === firstDeckId)
                 ? activeDeckPanel
                 : 'main',
             expandedPanel: !deckOpen && (onInsightsRoute || expandedWatch) ? 'main' : undefined,

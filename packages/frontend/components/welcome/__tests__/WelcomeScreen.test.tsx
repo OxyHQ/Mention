@@ -9,7 +9,7 @@ import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { useHardwareBack } from '@oxy.so/bloom/overlay/back';
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { WelcomeScreen } from '../WelcomeScreen';
-import { WELCOME_HOME, welcomePanels } from '../welcomePanels';
+import { WELCOME_PANEL, welcomePanels } from '../welcomePanels';
 
 const mockReplace = jest.fn();
 const mockPost = jest.fn();
@@ -101,7 +101,7 @@ function view(wide = false) {
     <SafeAreaInsetsContext.Provider value={{ top: 0, left: 0, bottom: 0, right: 0 }}>
       <BloomThemeProvider fonts={false}>
         <QueryClientProvider client={client}>
-          {welcomePanels(page, 350, wide, home).map((panel) => (
+          {welcomePanels(page, wide, home).map((panel) => (
             <Fragment key={panel.id}>{panel.content}</Fragment>
           ))}
         </QueryClientProvider>
@@ -270,7 +270,7 @@ it('preserves one route and current step across compact and wide layouts with th
     expect(progress().current).toBe(1);
   }
   expect(home.mock.calls[0]?.[0]).toMatchObject({
-    id: WELCOME_HOME,
+    id: 'main',
     role: 'main',
     width: 620,
     navigation: { initialEntries: [{ key: 'home', name: '/' }] },
@@ -306,16 +306,20 @@ it('does not complete or navigate a replacement account during an old submission
   expect(progress().current).toBe(0);
 });
 
-it('uses the normal context width without applying a second visibility breakpoint', () => {
+it('gives the route a full detail column without a post inspector or a second visibility breakpoint', () => {
   const page: AppShellPanelDefinition = {
     id: 'main',
     role: 'main',
     width: 620,
     content: <WelcomeScreen />,
   };
-  const panels = welcomePanels(page, 350, true, (entry) => entry);
-  expect(panels.map(({ role }) => role)).toEqual(['main', 'context']);
-  expect(panels[1]).toMatchObject({ id: page.id, width: 350, hideBelow: 0 });
+  const panels = welcomePanels(page, true, (entry) => entry);
+  expect(panels.map(({ role }) => role)).toEqual(['main', 'detail']);
+  expect(panels[1]).toMatchObject({ id: WELCOME_PANEL, width: 480, minWidth: 320 });
   expect(panels[1]?.content).toBe(page.content);
-  expect(welcomePanels(page, 350, false, (entry) => entry)).toEqual([page]);
+  expect(panels[1]?.group).toBeUndefined();
+  expect(panels[1]?.hideBelow).toBeUndefined();
+  expect(welcomePanels(page, false, (entry) => entry)).toMatchObject([
+    { id: WELCOME_PANEL, width: page.width, content: page.content },
+  ]);
 });
