@@ -836,7 +836,16 @@
     "deleted": "Bildirim silindi",
     "settings": "Bildirim ayarları",
     "signInRequired": "Hareketlerini görmek için giriş yap",
-    "signInRequiredDesc": "Giriş yaptığında bahsetmeler, takipler, beğeniler ve daha fazlası burada görünür."
+    "signInRequiredDesc": "Giriş yaptığında bahsetmeler, takipler, beğeniler ve daha fazlası burada görünür.",
+    "moderation": {
+      "decided_inconclusive": "İtirazın net bir sonuç olmadan karara bağlandı",
+      "decided_overturned": "İtirazın kabul edildi: içeriğindeki kısıtlama iptal edildi",
+      "decided_upheld": "İtirazın karara bağlandı: içeriğindeki kısıtlama sürüyor",
+      "lifted": "İçeriğindeki kısıtlama kaldırıldı",
+      "restricted": "İçeriğin kısıtlandı",
+      "title": "Moderasyon",
+      "updated": "İçeriğinle ilgili bir moderasyon kararında güncelleme var"
+    }
   },
   "collab": {
     "inviteCollaborators": "Ortak yazar davet et",

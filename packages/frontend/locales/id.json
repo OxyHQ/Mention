@@ -836,7 +836,16 @@
     "deleted": "Notifikasi dihapus",
     "settings": "Pengaturan notifikasi",
     "signInRequired": "Masuk untuk melihat aktivitasmu",
-    "signInRequiredDesc": "Sebutan, pengikut, suka, dan lainnya akan muncul di sini setelah kamu masuk."
+    "signInRequiredDesc": "Sebutan, pengikut, suka, dan lainnya akan muncul di sini setelah kamu masuk.",
+    "moderation": {
+      "decided_inconclusive": "Bandingmu diputuskan tanpa hasil yang jelas",
+      "decided_overturned": "Bandingmu berhasil: pembatasan pada kontenmu dibatalkan",
+      "decided_upheld": "Bandingmu diputuskan: pembatasan pada kontenmu tetap berlaku",
+      "lifted": "Pembatasan pada kontenmu dicabut",
+      "restricted": "Kontenmu dibatasi",
+      "title": "Moderasi",
+      "updated": "Ada pembaruan tentang keputusan moderasi atas kontenmu"
+    }
   },
   "collab": {
     "inviteCollaborators": "Undang kolaborator",

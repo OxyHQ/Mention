@@ -850,7 +850,16 @@
     "deleted": "Notifica eliminata",
     "settings": "Impostazioni delle notifiche",
     "signInRequired": "Accedi per vedere la tua attività",
-    "signInRequiredDesc": "Menzioni, follow, mi piace e altro compariranno qui dopo l'accesso."
+    "signInRequiredDesc": "Menzioni, follow, mi piace e altro compariranno qui dopo l'accesso.",
+    "moderation": {
+      "decided_inconclusive": "Il tuo ricorso è stato deciso senza un risultato chiaro",
+      "decided_overturned": "Il tuo ricorso ha avuto successo: la restrizione sul tuo contenuto è stata annullata",
+      "decided_upheld": "Il tuo ricorso è stato deciso: la restrizione sul tuo contenuto resta",
+      "lifted": "La restrizione sul tuo contenuto è stata revocata",
+      "restricted": "Il tuo contenuto è stato limitato",
+      "title": "Moderazione",
+      "updated": "C'è un aggiornamento su una decisione di moderazione riguardo ai tuoi contenuti"
+    }
   },
   "collab": {
     "inviteCollaborators": "Invita collaboratori",

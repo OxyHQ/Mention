@@ -836,7 +836,16 @@
     "deleted": "通知已删除",
     "settings": "通知设置",
     "signInRequired": "登录后查看你的动态",
-    "signInRequiredDesc": "登录后，提及、关注、点赞等消息会显示在这里。"
+    "signInRequiredDesc": "登录后，提及、关注、点赞等消息会显示在这里。",
+    "moderation": {
+      "decided_inconclusive": "你的申诉已决定，但没有明确结果",
+      "decided_overturned": "你的申诉成功：对你内容的限制已被撤销",
+      "decided_upheld": "你的申诉已决定：对你内容的限制予以维持",
+      "lifted": "对你内容的限制已解除",
+      "restricted": "你的内容已被限制",
+      "title": "审核",
+      "updated": "关于你内容的审核决定有更新"
+    }
   },
   "collab": {
     "inviteCollaborators": "邀请协作者",

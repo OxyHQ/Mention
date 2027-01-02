@@ -850,7 +850,16 @@
     "deleted": "Notification supprimée",
     "settings": "Réglages de notification",
     "signInRequired": "Connecte-toi pour voir ton activité",
-    "signInRequiredDesc": "Les mentions, abonnements, j'aime et plus encore apparaîtront ici une fois connecté."
+    "signInRequiredDesc": "Les mentions, abonnements, j'aime et plus encore apparaîtront ici une fois connecté.",
+    "moderation": {
+      "decided_inconclusive": "Votre appel a été tranché sans résultat clair",
+      "decided_overturned": "Votre appel a abouti : la restriction de votre contenu a été annulée",
+      "decided_upheld": "Votre appel a été tranché : la restriction de votre contenu est maintenue",
+      "lifted": "La restriction de votre contenu a été levée",
+      "restricted": "Votre contenu a été restreint",
+      "title": "Modération",
+      "updated": "Une décision de modération concernant votre contenu a évolué"
+    }
   },
   "collab": {
     "inviteCollaborators": "Inviter des collaborateurs",

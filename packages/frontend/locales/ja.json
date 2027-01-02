@@ -836,7 +836,16 @@
     "deleted": "通知を削除しました",
     "settings": "通知の設定",
     "signInRequired": "ログインしてアクティビティを確認",
-    "signInRequiredDesc": "ログインすると、メンション・フォロー・いいねなどがここに表示されます。"
+    "signInRequiredDesc": "ログインすると、メンション・フォロー・いいねなどがここに表示されます。",
+    "moderation": {
+      "decided_inconclusive": "異議申立ては明確な結果なしで決定されました",
+      "decided_overturned": "異議申立てが認められました：コンテンツへの制限は取り消されました",
+      "decided_upheld": "異議申立てが決定されました：コンテンツへの制限は維持されます",
+      "lifted": "コンテンツへの制限が解除されました",
+      "restricted": "コンテンツが制限されました",
+      "title": "モデレーション",
+      "updated": "コンテンツに関するモデレーションの決定に更新があります"
+    }
   },
   "collab": {
     "inviteCollaborators": "共同投稿者を招待",

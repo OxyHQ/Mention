@@ -850,7 +850,16 @@
     "deleted": "Notificación eliminada",
     "settings": "Ajustes de notificaciones",
     "signInRequired": "Inicia sesión para ver tu actividad",
-    "signInRequiredDesc": "Las menciones, los seguidores, los me gusta y más aparecerán aquí cuando inicies sesión."
+    "signInRequiredDesc": "Las menciones, los seguidores, los me gusta y más aparecerán aquí cuando inicies sesión.",
+    "moderation": {
+      "decided_inconclusive": "Tu apelación se decidió sin un resultado claro",
+      "decided_overturned": "Tu apelación prosperó: la restricción de tu contenido se anuló",
+      "decided_upheld": "Tu apelación se decidió: la restricción de tu contenido se mantiene",
+      "lifted": "Se levantó la restricción de tu contenido",
+      "restricted": "Tu contenido fue restringido",
+      "title": "Moderación",
+      "updated": "Hay novedades sobre una decisión de moderación acerca de tu contenido"
+    }
   },
   "collab": {
     "inviteCollaborators": "Invitar colaboradores",

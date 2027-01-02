@@ -850,7 +850,16 @@
     "deleted": "Notificació suprimida",
     "settings": "Configuració de notificacions",
     "signInRequired": "Inicia la sessió per veure la teva activitat",
-    "signInRequiredDesc": "Les mencions, els seguiments, els m'agrada i més apareixeran aquí quan iniciïs la sessió."
+    "signInRequiredDesc": "Les mencions, els seguiments, els m'agrada i més apareixeran aquí quan iniciïs la sessió.",
+    "moderation": {
+      "decided_inconclusive": "La teva apel·lació s'ha decidit sense un resultat clar",
+      "decided_overturned": "La teva apel·lació ha prosperat: la restricció del teu contingut s'ha anul·lat",
+      "decided_upheld": "La teva apel·lació s'ha decidit: la restricció del teu contingut es manté",
+      "lifted": "S'ha aixecat la restricció del teu contingut",
+      "restricted": "El teu contingut s'ha restringit",
+      "title": "Moderació",
+      "updated": "Hi ha novetats sobre una decisió de moderació del teu contingut"
+    }
   },
   "collab": {
     "inviteCollaborators": "Convida col·laboradors",

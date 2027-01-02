@@ -836,7 +836,16 @@
     "deleted": "Notification deleted",
     "settings": "Notification settings",
     "signInRequired": "Sign in to see your activity",
-    "signInRequiredDesc": "Mentions, follows, likes, and more will appear here once you sign in."
+    "signInRequiredDesc": "Mentions, follows, likes, and more will appear here once you sign in.",
+    "moderation": {
+      "decided_inconclusive": "Your appeal was decided with no clear result",
+      "decided_overturned": "Your appeal succeeded: the restriction on your content was overturned",
+      "decided_upheld": "Your appeal was decided: the restriction on your content stays",
+      "lifted": "The restriction on your content was lifted",
+      "restricted": "Your content was restricted",
+      "title": "Moderation",
+      "updated": "There is an update on a moderation decision about your content"
+    }
   },
   "collab": {
     "inviteCollaborators": "Invite collaborators",

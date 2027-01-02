@@ -836,7 +836,16 @@
     "deleted": "Benachrichtigung gelöscht",
     "settings": "Benachrichtigungseinstellungen",
     "signInRequired": "Melde dich an, um deine Aktivitäten zu sehen",
-    "signInRequiredDesc": "Erwähnungen, Follows, Likes und mehr erscheinen hier, sobald du angemeldet bist."
+    "signInRequiredDesc": "Erwähnungen, Follows, Likes und mehr erscheinen hier, sobald du angemeldet bist.",
+    "moderation": {
+      "decided_inconclusive": "Dein Einspruch wurde ohne klares Ergebnis entschieden",
+      "decided_overturned": "Dein Einspruch war erfolgreich: Die Einschränkung deiner Inhalte wurde aufgehoben",
+      "decided_upheld": "Dein Einspruch wurde entschieden: Die Einschränkung deiner Inhalte bleibt bestehen",
+      "lifted": "Die Einschränkung deiner Inhalte wurde aufgehoben",
+      "restricted": "Dein Inhalt wurde eingeschränkt",
+      "title": "Moderation",
+      "updated": "Es gibt Neuigkeiten zu einer Moderationsentscheidung über deine Inhalte"
+    }
   },
   "collab": {
     "inviteCollaborators": "Mitwirkende einladen",
