@@ -183,7 +183,8 @@ jobs:
   # job that fails on Seldon, whatever the reason (the house network drops new
   # connections in bursts), reruns hosted in its `-rescue` job (same name,
   # strategy and steps), which fails again on a genuine failure; CI complete
-  # takes such a family from the rescue (the seldon-route verdict). A job stuck
+  # takes such a family from the rescue (the seldon-route verdict). `tests` is
+  # stricter: once its suites start, their answer stands. A job stuck
   # queued on an unhealthy Seldon is cancelled by the router's watchdog and
   # re-run, and attempt 2 runs hosted.
 
@@ -394,7 +395,11 @@ jobs:
     # memory"). quality and backend-test (3.6 and 4.5 GB max) stay on plain
     # `seldon-ci` and may take a medium VM.
     runs-on: ${{ matrix.light && (vars.SELDON_CI_LIGHT_ROUTE == 'seldon-ci-light' && github.run_attempt == 1 && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && !github.event.pull_request.head.repo.fork && 'seldon-ci-light' || 'ubuntu-latest') || (vars.SELDON_CI_ROUTE == 'seldon-ci' && github.run_attempt == 1 && (github.event_name == 'pull_request' || (github.event_name == 'merge_group' && ((endsWith(github.sha, '0') && contains(vars.SELDON_CI_MERGE_SHARE, '0')) || (endsWith(github.sha, '1') && contains(vars.SELDON_CI_MERGE_SHARE, '1')) || (endsWith(github.sha, '2') && contains(vars.SELDON_CI_MERGE_SHARE, '2')) || (endsWith(github.sha, '3') && contains(vars.SELDON_CI_MERGE_SHARE, '3')) || (endsWith(github.sha, '4') && contains(vars.SELDON_CI_MERGE_SHARE, '4')) || (endsWith(github.sha, '5') && contains(vars.SELDON_CI_MERGE_SHARE, '5')) || (endsWith(github.sha, '6') && contains(vars.SELDON_CI_MERGE_SHARE, '6')) || (endsWith(github.sha, '7') && contains(vars.SELDON_CI_MERGE_SHARE, '7')) || (endsWith(github.sha, '8') && contains(vars.SELDON_CI_MERGE_SHARE, '8')) || (endsWith(github.sha, '9') && contains(vars.SELDON_CI_MERGE_SHARE, '9')) || (endsWith(github.sha, 'a') && contains(vars.SELDON_CI_MERGE_SHARE, 'a')) || (endsWith(github.sha, 'b') && contains(vars.SELDON_CI_MERGE_SHARE, 'b')) || (endsWith(github.sha, 'c') && contains(vars.SELDON_CI_MERGE_SHARE, 'c')) || (endsWith(github.sha, 'd') && contains(vars.SELDON_CI_MERGE_SHARE, 'd')) || (endsWith(github.sha, 'e') && contains(vars.SELDON_CI_MERGE_SHARE, 'e')) || (endsWith(github.sha, 'f') && contains(vars.SELDON_CI_MERGE_SHARE, 'f'))))) && !github.event.pull_request.head.repo.fork && fromJSON('["seldon-ci","seldon-ci-heavy"]') || 'ubuntu-latest') }}
-    outputs: *lane-outputs
+    outputs:
+      lane: ${{ steps.lane.outputs.lane }}
+      # 'true' once a suite may have run: its failure is then the answer, and
+      # the rescue below does not ask again.
+      suites: ${{ steps.suites.outputs.started }}
     permissions: *heavy-permissions
     timeout-minutes: 35
 
@@ -514,6 +519,10 @@ jobs:
         id: build_shared
         if: steps.scope.outputs.run == 'true'
         run: bun run build:shared-types
+      - name: The suites start here
+        id: suites
+        if: steps.build_shared.outcome == 'success'
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
       # `!cancelled()` plus the build's own outcome: each suite runs when its
       # scope says so and the shared setup succeeded, whatever the other suite
       # did — the two used to be separate legs and must not hide each other.
@@ -524,12 +533,17 @@ jobs:
         if: ${{ !cancelled() && steps.build_shared.outcome == 'success' && steps.scope.outputs.mcp == 'true' }}
         run: bun run test:mcp
 
-  # tests's rescue: reruns it hosted, with the same name, strategy and steps,
-  # when it failed on Seldon; a genuine failure fails again.
+  # tests's rescue: runs it hosted, with the same name, strategy and steps, when
+  # Seldon failed before a suite started (the house network drops connections
+  # while the job downloads its actions and its database image). A failure after
+  # that is a test's answer and stands. A job that died before its first step
+  # names no lane, so its route says where it ran: the light entry takes
+  # SELDON_CI_LIGHT_ROUTE, a heavy one SELDON_CI_ROUTE. Reading only the second
+  # left the light entry without a rescue whenever the heavy route was hosted.
   tests-rescue:
     name: Test ${{ matrix.package }}
     needs: [provenance, tests]
-    if: ${{ !cancelled() && needs.tests.result == 'failure' && (needs.tests.outputs.lane == 'seldon' || (needs.tests.outputs.lane == '' && vars.SELDON_CI_ROUTE == 'seldon-ci')) && github.run_attempt == 1 && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && !github.event.pull_request.head.repo.fork && needs.provenance.outputs.verified != 'true' }}
+    if: ${{ !cancelled() && needs.tests.result == 'failure' && needs.tests.outputs.suites != 'true' && (needs.tests.outputs.lane == 'seldon' || (needs.tests.outputs.lane == '' && (vars.SELDON_CI_LIGHT_ROUTE == 'seldon-ci-light' || vars.SELDON_CI_ROUTE == 'seldon-ci'))) && github.run_attempt == 1 && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && !github.event.pull_request.head.repo.fork && needs.provenance.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions: *heavy-permissions

@@ -161,7 +161,7 @@ interface PostAttachmentMediaProps {
   fallbackSrc?: string;
   /**
    * Image only: author-authored accessibility description (Bluesky-style "ALT").
-   * When present, renders a small "ALT" badge over the image and is used as the
+   * When present, renders a small "ALT" label under the image and is used as the
    * image's screen-reader accessibility label.
    */
   alt?: string;
@@ -496,34 +496,22 @@ const PostAttachmentImage: React.FC<{
     </View>
   );
 
-  // The media box holds the image plus two non-interactive overlays: the
-  // optional "ALT" badge and the hairline inset border that separates the image
-  // from the surrounding background (Bluesky-style, replaces a solid 1px border).
+  // The media box holds the image plus one non-interactive overlay: the hairline
+  // inset border that separates the image from the surrounding background
+  // (Bluesky-style, replaces a solid 1px border).
   // The outermost element carries the size, so the press target and the rect
   // the gallery flies from are exactly the image — never a wider wrapper.
   const imageContent = (
     <View className={onPress ? undefined : boxClass} style={onPress ? styles.fullSize : boxStyle}>
       {lazyImage}
-      {/* In the end corner: a caption or credit inside a picture starts at the
-          other one, and the badge sat on its first words. */}
-      {hasAlt && !covered && (
-        <View
-          pointerEvents="none"
-          className="absolute right-1.5 bottom-1.5 rounded bg-black/60 px-1 py-px"
-        >
-          <Text className="text-white text-[10px] font-bold">ALT</Text>
-        </View>
-      )}
       <MediaInsetBorder style={styles.mediaBorder} />
       {overlay}
     </View>
   );
 
-  if (!onPress) {
-    return imageContent;
-  }
-
-  return (
+  const media = !onPress ? (
+    imageContent
+  ) : (
     <Pressable
       ref={setHostRef}
       onPress={covered ? undefined : handlePress}
@@ -537,6 +525,21 @@ const PostAttachmentImage: React.FC<{
     >
       {imageContent}
     </Pressable>
+  );
+  if (!hasAlt) return media;
+
+  // Under the picture, never on it: every corner of a screenshot or a poster can
+  // hold words, and the badge covered them. Assistive technology already gets the
+  // description itself as the image's name.
+  return (
+    <View className={single ? 'w-full gap-1' : 'self-start gap-1'}>
+      {media}
+      {!covered && (
+        <Text aria-hidden className="text-muted-foreground text-[11px] font-semibold">
+          ALT
+        </Text>
+      )}
+    </View>
   );
 };
 

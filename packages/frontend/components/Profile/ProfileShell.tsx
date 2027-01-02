@@ -6,6 +6,7 @@ import { Platform, View, type ViewProps } from 'react-native';
 import { VirtualList } from '@oxy.so/bloom/list';
 import { HeaderDockProvider, StickySection } from '@oxy.so/bloom/layout';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
+import { EmptyStatePlacement } from '@/components/common/EmptyStatePlacement';
 import { ProfileUnavailable } from './ProfileUnavailable';
 import type { ProfileData } from '@/hooks/useProfileData';
 import { CoverHeader } from '@oxy.so/bloom/cover-header';
@@ -222,14 +223,18 @@ function ProfileShellBody({
               {stickyTabs}
             </Suspense>
           ) : null}
-          {children ?? (drawing && tabs ? <ProfileTabs {...tabs} /> : null)}
+          {/* A tab is a section under the profile's header, so an empty one says so
+              in a section's size: a screen's put its words under the floating bar. */}
+          <EmptyStatePlacement.Provider value={active ? 'compact' : 'comfortable'}>
+            {children ?? (drawing && tabs ? <ProfileTabs {...tabs} /> : null)}
+          </EmptyStatePlacement.Provider>
         </>
       ) : loading ? (
         <ProfileSkeleton variant={skeletonVariant} />
       ) : !profileData ? (
         <ProfileUnavailable notFound={notFound} onRetry={onRetry} />
       ) : (
-        <>
+        <EmptyStatePlacement.Provider value="compact">
           {nativeListOwnsScroll && tabs ? (
             <View className="min-h-0 flex-1">
               <ProfileTabs
@@ -254,7 +259,7 @@ function ProfileShellBody({
               stickyHeaderIndices={tabBar ? [0] : undefined}
             />
           )}
-        </>
+        </EmptyStatePlacement.Provider>
       )}
     </Screen>
   );
