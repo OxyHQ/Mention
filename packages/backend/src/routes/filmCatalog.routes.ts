@@ -14,7 +14,8 @@
  *   GET /search/films?q=…&lang=es&langs=es,en  the films that match what was typed, for the same
  *                                   reader (`filmSearchRoutes`)
  *
- * The reader's country is Cloudflare's `CF-IPCountry` and their age band Oxy's (optional auth);
+ * The reader's country is Cloudflare's `CF-IPCountry` and their age band Oxy's (optional auth; 503
+ * when a signed-in reader's cannot be read);
  * the answers differ by both, so they are the reader's own (`private`) and never kept by a shared
  * cache. `lang` is the language the page is written in (synopsis, title logo); browse and search
  * list only the titles the reader can follow ({@link audioLanguages}), a film's page every title.
@@ -30,12 +31,13 @@ import {
   artworkEventOf,
   buildCatalog,
   catalogReader,
+  knownCatalogReader,
   publishedCatalog,
   publishedFilm,
   recordFilmArtworkEvent,
   searchCatalog,
   toCatalogFilmDetail,
-  type CatalogReader,
+  type KnownCatalogReader,
 } from '../services/watch/filmCatalog';
 import { filmRatingAllowed } from '@mention/shared-types/film';
 import { filmAllowedIn } from '../services/watch/filmAvailability';
@@ -80,8 +82,12 @@ async function audioLanguages(req: AuthRequest): Promise<string[]> {
 }
 
 /** The reader of a browse or search: who they are, and the languages they can follow. */
-async function listingReader(req: AuthRequest): Promise<CatalogReader> {
-  return { ...catalogReader(req), audioLanguages: await audioLanguages(req) };
+async function listingReader(req: AuthRequest): Promise<KnownCatalogReader> {
+  const [reader, languages] = await Promise.all([
+    knownCatalogReader(catalogReader(req)),
+    audioLanguages(req),
+  ]);
+  return { ...reader, audioLanguages: languages };
 }
 
 router.get('/', async (req: AuthRequest, res: Response) => {
@@ -107,7 +113,7 @@ router.get('/:key', async (req: AuthRequest, res: Response) => {
     const entry = await publishedFilm(key);
     const detail = entry ? toCatalogFilmDetail(entry, language(req)) : null;
     // Its audio languages never close a film's page: a shared link opens for every reader.
-    const reader = catalogReader(req);
+    const reader = await knownCatalogReader(catalogReader(req));
     // A title not rated for a minor's age is, for them, a title that is not there.
     if (!entry || !detail || !filmRatingAllowed(entry.film.ageRating, reader.ageBand)) {
       res.set('Cache-Control', 'no-store').status(404).json({ error: 'Not found' });

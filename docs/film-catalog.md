@@ -74,7 +74,13 @@ age band (oxy ADR 0067, `utils/ageBand.ts`) decides what they are shown (`filmRa
 `under13` reader titles rated 12 or under, a `teen` titles rated 17 or under, never an unrated one;
 everyone else (adults, signed out, no date of birth) every title, one with graphic content behind its
 cover. A title a reader may not be shown is absent everywhere for them: the rows, its page (`404`),
-their watch history and the actions on its post.
+search, their watch history and playlists, a post that quotes it, and the actions on its post.
+
+Oxy gives the band only on its safety session. The ordinary session check leaves it out, which looks
+the same as no date of birth, so every signed-in request can ask for it (`middleware/viewerAge.ts`) and
+the catalog asks when it reads a film (`knownCatalogReader`). When Oxy cannot answer, no film is
+shown (`503` on the catalog's own routes). An MCP connection, a capability ticket and a service
+acting for a person carry no session, so they are read as having no known age.
 
 **Series.** A series is a `film_series` row (its title and synopsis). Each episode is a `post_films`
 row of kind `episode` naming it (`series_id`), with its `season_number` and `episode_number`

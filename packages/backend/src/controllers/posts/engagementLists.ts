@@ -10,6 +10,7 @@ import {
 } from '../../connectors/originEngagement/people';
 import { checkOriginPost } from '../../connectors/originEngagement/postCheck';
 import type { PostRecord } from '../../db/posts/postRecord';
+import { catalogReader } from '../../services/watch/filmCatalog';
 import { safetyRequesterFor } from '../../utils/safetyRequester';
 /**
  * The engagement READ lists — who liked a post, which of the people you follow
@@ -84,6 +85,7 @@ async function engagementAudience(
     viewerId: req.user?.id,
     oxyClient: createScopedOxyClient(req),
     safetyRequester: safetyRequesterFor(req),
+    catalogReader: catalogReader(req),
   });
 }
 
