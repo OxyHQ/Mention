@@ -85,7 +85,10 @@ async function settle() {
   });
 }
 
-it('opens Watch history from Privacy without changing profile settings', async () => {
+it.each([
+  ['settings.privacy.watchHistory', '/settings/privacy/watch-history'],
+  ['stories.create.closeFriendsShort', '/settings/privacy/close-friends'],
+])('opens %s from Privacy without changing profile settings', async (label, route) => {
   mockApi.get.mockResolvedValue({ data: { privacy: {} } });
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
@@ -96,12 +99,8 @@ it('opens Watch history from Privacy without changing profile settings', async (
     );
   });
   await settle();
-  act(() =>
-    renderer.root
-      .findByProps({ accessibilityLabel: 'settings.privacy.watchHistory' })
-      .props.onPress(),
-  );
-  expect(mockPush).toHaveBeenCalledWith('/settings/privacy/watch-history');
+  act(() => renderer.root.findByProps({ accessibilityLabel: label }).props.onPress());
+  expect(mockPush).toHaveBeenLastCalledWith(route);
   expect(mockApi.put).not.toHaveBeenCalled();
   act(() => renderer.unmount());
   queryClient.clear();

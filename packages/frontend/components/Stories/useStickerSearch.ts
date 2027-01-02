@@ -6,7 +6,7 @@ import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 export function useStickerSearch<T>(
   term: string,
   search: (query: string, signal: AbortSignal) => Promise<T[]>,
-  lifetime: AbortSignal,
+  lifetime: AbortSignal | undefined,
   minimum = 0,
   delay = 300,
 ) {
@@ -20,7 +20,7 @@ export function useStickerSearch<T>(
   }>();
   const enabled = term.length >= minimum;
   useEffect(() => {
-    if (!enabled || lifetime.aborted) return;
+    if (!enabled || lifetime?.aborted) return;
     const valid = capture();
     if (!valid) return;
     const controller = new AbortController();
@@ -41,14 +41,14 @@ export function useStickerSearch<T>(
       clearTimeout(timer);
       controller.abort();
     };
-    lifetime.addEventListener('abort', stop, { once: true });
+    lifetime?.addEventListener('abort', stop, { once: true });
     return () => {
-      lifetime.removeEventListener('abort', stop);
+      lifetime?.removeEventListener('abort', stop);
       stop();
     };
   }, [enabled, search, term, delay, lifetime, capture, attempt]);
   const found =
-    enabled && result?.term === term && !lifetime.aborted && result.attempt === attempt
+    enabled && result?.term === term && !lifetime?.aborted && result.attempt === attempt
       ? result
       : undefined;
   return {

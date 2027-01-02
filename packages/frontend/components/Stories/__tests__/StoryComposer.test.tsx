@@ -13,6 +13,7 @@ import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { authenticatedClient } from '@/utils/api';
 import { confirmDialog } from '@/utils/alerts';
 import StoryComposer from '../StoryComposer';
+import CloseFriends from '../CloseFriends';
 import { StoryStickerCanvas } from '../StoryStickerCanvas';
 import StoryStickerTray from '../StoryStickerTray';
 import { StoryMedia, type StoryStickerDraft } from '../StoryMedia';
@@ -57,6 +58,7 @@ jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
 jest.mock('../StoryMedia', () => ({ StoryMedia: () => null }));
 jest.mock('../StoryStickerCanvas', () => ({ StoryStickerCanvas: () => null }));
 jest.mock('../StoryStickerTray', () => () => null);
+jest.mock('../CloseFriends', () => () => null);
 jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
 
 const request = authenticatedClient.post as jest.Mock;
@@ -544,4 +546,32 @@ it('stops a set of sticker uploads at the first session change', async () => {
   expect(mockUpload).toHaveBeenCalledTimes(1);
   expect(request).not.toHaveBeenCalled();
   expect(toast).not.toHaveBeenCalled();
+});
+
+it('edits the audience without publishing or losing the draft, with Back held during a change', async () => {
+  render();
+  type('Friends only');
+  const share = button('story-close-friends').onPress;
+  await press('story-edit-close-friends');
+  const list = tree.root.findByType(CloseFriends);
+  expect(list.props.owner).toBe('me');
+  expect(list.props.signal).toBe(controller.signal);
+  expect(header()?.title).toBe('stories.create.closeFriendsShort');
+  expect(tree.root.findAllByType(StoryMedia)).toHaveLength(0);
+  act(() => list.props.onSaving(true));
+  expect(header()?.onBack).toBeUndefined();
+  await act(async () => share());
+  expect(request).not.toHaveBeenCalled();
+  act(() => list.props.onSaving(false));
+  await back();
+  expect(close).not.toHaveBeenCalled();
+  expect(confirmDialog).not.toHaveBeenCalled();
+  expect(tree.root.findByType(Textarea).props.value).toBe('Friends only');
+  await press('story-close-friends');
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request).toHaveBeenCalledWith(
+    '/stories',
+    expect.objectContaining({ text: 'Friends only', audience: 'close_friends' }),
+    { signal: controller.signal },
+  );
 });

@@ -31,6 +31,7 @@ export const SETTINGS_PAGE_IDS = [
   'notifications/subscriptions',
   'notifications',
   'privacy/blocked',
+  'privacy/close-friends',
   'privacy/hidden-words',
   'privacy/hide-counts',
   'privacy/muted-accounts',

@@ -48,6 +48,7 @@ import { stickerTitle, type StickerPage } from './storyStickerPages';
 import { addLayer, canAddLayer, isFileId, moveLayer, type NewLayer } from './storyLayerDraft';
 
 const StickerTray = lazy(() => import('./StoryStickerTray'));
+const CloseFriends = lazy(() => import('./CloseFriends'));
 
 interface StoryComposerProps {
   viewer: string;
@@ -81,7 +82,7 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
   const { capture, isMounted } = usePublicationContinuation();
   const { upload, reset } = useCaptureUpload();
   const { upload: uploadPhoto } = useCaptureUpload();
-  const [page, setPage] = useState<StickerPage>();
+  const [page, setPage] = useState<StickerPage | 'friends'>();
   const [initialLayers] = useState(() => seedLayers(sticker));
   const [layers, setLayers] = useState(initialLayers);
   const [selected, setSelected] = useState<string>();
@@ -91,7 +92,9 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
   const [words, setWords] = useState('');
   const [color, setColor] = useState(0);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState<'gallery' | 'sticker' | 'everyone' | 'close_friends'>();
+  const [busy, setBusy] = useState<
+    'gallery' | 'sticker' | 'friends' | 'everyone' | 'close_friends'
+  >();
   // React state paints progress on the next render. Lock both publish buttons
   // immediately, including the private upload preceding POST /stories.
   const working = useRef(false);
@@ -227,7 +230,7 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
   const leave = async () => {
     if (working.current || signal.aborted) return;
     if (page) {
-      setPage(page === 'chips' ? undefined : 'chips');
+      setPage(page === 'chips' || page === 'friends' ? undefined : 'chips');
       return;
     }
     if (camera) {
@@ -250,7 +253,15 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
   // The same control handles the visible arrow and system Back. While a
   // publication is in flight, neither can dismiss the sheet over an upload.
   useDialogHeader({
-    title: t(page ? stickerTitle(page) : camera ? 'stories.create.camera' : 'stories.create.title'),
+    title: t(
+      page === 'friends'
+        ? 'stories.create.closeFriendsShort'
+        : page
+          ? stickerTitle(page)
+          : camera
+            ? 'stories.create.camera'
+            : 'stories.create.title',
+    ),
     showClose: false,
     onBack: busy ? undefined : leave,
   });
@@ -268,6 +279,24 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
           )}
         </View>
       </BloomColorScope>
+    );
+  }
+
+  if (page === 'friends') {
+    return (
+      <View className="p-4">
+        <Suspense fallback={<Loading accessibilityLabel={t('common.loading')} />}>
+          <CloseFriends
+            owner={viewer}
+            signal={signal}
+            onSaving={(saving) => {
+              if (!isMounted() || signal.aborted) return;
+              working.current = saving;
+              setBusy(saving ? 'friends' : undefined);
+            }}
+          />
+        </Suspense>
+      </View>
     );
   }
 
@@ -295,7 +324,7 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
 
   const placeholder =
     media || sharingAnswer ? t('stories.create.addCaption') : t('stories.create.wordsPlaceholder');
-  const controlsHeight = post ? 258 : 384;
+  const controlsHeight = post ? 302 : 428;
   const frameWidth = Math.min(
     Math.max(1, width - 48),
     Math.max(140, ((height - controlsHeight) * 9) / 16),
@@ -459,6 +488,18 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
               ? 'stories.create.sharing'
               : 'stories.create.closeFriendsShort',
           )}
+        </Button>
+        <Button
+          testID="story-edit-close-friends"
+          size="sm"
+          appearance="plain"
+          tone="neutral"
+          disabled={!!busy}
+          onPress={() => {
+            if (!working.current && !signal.aborted) setPage('friends');
+          }}
+        >
+          {t('stories.closeFriends.edit')}
         </Button>
       </View>
     </View>

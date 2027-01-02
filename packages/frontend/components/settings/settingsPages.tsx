@@ -36,6 +36,7 @@ import Page12 from './pages/live-presence';
 import Page13 from './pages/notifications/subscriptions';
 import Page14 from './pages/notifications';
 import Page15 from './pages/privacy/blocked';
+import CloseFriendsPage from './pages/privacy/close-friends';
 import Page16 from './pages/privacy/hidden-words';
 import Page17 from './pages/privacy/hide-counts';
 import Page18 from './pages/privacy/muted-lanes';
@@ -145,6 +146,10 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     'privacy/blocked': {
       title: t('settings.privacy.blockedProfiles'),
       content: <Page15 />,
+    },
+    'privacy/close-friends': {
+      title: t('stories.create.closeFriendsShort'),
+      content: <CloseFriendsPage />,
     },
     'privacy/hidden-words': {
       title: t('settings.privacy.hiddenWords'),
