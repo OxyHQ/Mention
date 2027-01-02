@@ -43,6 +43,11 @@
       "import": "./dist/hashtags.js",
       "require": "./dist/hashtags.js"
     },
+    "./cashtags": {
+      "types": "./dist/cashtags.d.ts",
+      "import": "./dist/cashtags.js",
+      "require": "./dist/cashtags.js"
+    },
     "./profileUrls": {
       "types": "./dist/profileUrls.d.ts",
       "import": "./dist/profileUrls.js",

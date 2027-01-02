@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { cashtagForAlias } from '@mention/shared-types/cashtags';
 
 const frontendRoot = path.resolve(__dirname, '..');
 
@@ -33,6 +34,12 @@ function retainsRootImport(source: string, filename: string): boolean {
 }
 
 describe('shared-types frontend runtime boundary', () => {
+  it('resolves the symbol registry directly without the protocol entry point', () => {
+    expect(path.basename(require.resolve('@mention/shared-types/cashtags'))).toBe('cashtags.js');
+    expect(cashtagForAlias('#FairCoin')?.symbol).toBe('FAIR');
+    expect(cashtagForAlias('fair')).toBeUndefined();
+  });
+
   it('distinguishes erased types from a runtime root-barrel dependency', () => {
     expect(
       retainsRootImport(
