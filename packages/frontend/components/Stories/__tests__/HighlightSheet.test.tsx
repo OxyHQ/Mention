@@ -8,6 +8,7 @@ import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { authenticatedClient } from '@/utils/api';
 import { PostingAccessContext } from '@/hooks/useCanPost';
 import { ArchivePicker } from '../lazyArchive';
+import { StoryThumbnail } from '../StoryThumbnail';
 import HighlightSheet from '../HighlightSheet';
 import type { HighlightDraft } from '../openHighlightSheet';
 
@@ -46,7 +47,8 @@ jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('expo-image', () => ({ Image: () => null }));
-jest.mock('../lazyArchive', () => ({ ArchivePicker: () => null, StoryThumbnail: () => null }));
+jest.mock('../lazyArchive', () => ({ ArchivePicker: () => null }));
+jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
 
 const api = jest.mocked(authenticatedClient);
 const recent = { id: 'recent', kind: 'text', createdAt: '2026-01-02' } as HydratedStory;
@@ -133,7 +135,12 @@ it('creates a trimmed, chronological highlight once and picks an explicit cover'
   act(() => title().onChangeText('  '));
   expect(header()?.primaryAction?.disabled).toBe(true);
   act(() => title().onChangeText('  Birds  '));
-  act(() => root.root.findByProps({ testID: 'highlight-cover-recent' }).props.onPress());
+  const cover = root.root.findByProps({ testID: 'highlight-cover-recent' });
+  expect(cover.findByType(StoryThumbnail).props).toMatchObject({
+    item: { id: 'recent' },
+    small: true,
+  });
+  act(() => cover.props.onPress());
   const done = header()?.primaryAction?.onPress;
   await act(async () => {
     done?.();

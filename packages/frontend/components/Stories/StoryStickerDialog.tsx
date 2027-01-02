@@ -14,7 +14,7 @@ import {
   type StoryLayer,
   type StoryStickerResponseEntry,
 } from '@mention/shared-types/story';
-import { StoryThumbnail } from './ArchiveGrid';
+import { StoryThumbnail } from './StoryThumbnail';
 import type { StoryLayerProps, StoryStickerDraft } from './StoryMedia';
 import { storyLinkAction } from './storyAudience';
 import { storyProfile } from './StorySharedCard';

@@ -15,7 +15,7 @@ import type { HydratedStory, StoryLayer, StorySharedPost } from '@mention/shared
 import { emitStorySticker } from '@/lib/storyStickerEvents';
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { PlaybackVideoView } from '@/components/common/PlaybackVideoView';
-import { StoryThumbnail } from '../ArchiveGrid';
+import { StoryThumbnail } from '../StoryThumbnail';
 import { StoryLayers, StoryMedia } from '../StoryMedia';
 
 let mockReduced = false;

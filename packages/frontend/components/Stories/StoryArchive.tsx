@@ -3,7 +3,6 @@ import type { PostUser } from '@mention/shared-types/post';
 import { useScreenVisible } from '@oxy.so/bloom/screen';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { ArchiveGrid, type PickerProps } from './ArchiveGrid';
-export { StoryThumbnail } from './ArchiveGrid';
 import { useStoryArchive, useStoryReader } from './highlightService';
 import { storyPosition, type StoryCursor } from './tray';
 

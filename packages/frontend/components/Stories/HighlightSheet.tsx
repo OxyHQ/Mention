@@ -22,7 +22,8 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { toast } from '@oxy.so/bloom/toast';
 import { useCanPost } from '@/hooks/useCanPost';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
-import { ArchivePicker, StoryThumbnail } from './lazyArchive';
+import { ArchivePicker } from './lazyArchive';
+import { StoryThumbnail } from './StoryThumbnail';
 import { HighlightCover } from './HighlightCover';
 import type { HighlightDraft } from './openHighlightSheet';
 import {
