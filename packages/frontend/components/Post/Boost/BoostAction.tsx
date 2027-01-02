@@ -111,7 +111,13 @@ function BoostActionForViewer({
             />
           </Suspense>
         ),
-        { label: t('promotion.title'), title: t('promotion.title'), contentPadding: 16, signal },
+        {
+          label: t('promotion.title'),
+          // The dialog's own bar, which carries the close button.
+          header: { title: t('promotion.title'), largeTitle: false },
+          contentPadding: 16,
+          signal,
+        },
       );
     } catch (error) {
       if (signal.aborted) return;

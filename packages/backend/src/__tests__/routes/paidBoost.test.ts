@@ -80,6 +80,9 @@ import { listTransparencyBoosts } from '../../services/monetization/promotion/tr
 import { discloseBoosts } from '../../services/monetization/promotion/disclosure';
 import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
 import { postHydrationService } from '../../services/posts/PostHydrationService';
+import { createOptionalAuth } from '../../middleware/optionalAuth';
+import { createPayerAge } from '../../middleware/payerAge';
+import { oxyWithSession } from '../helpers/oxySession';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 import { classifyPostBaseline } from '../../services/posts/PostCreationService';
 import { loadPostRecord, storeMachineVariant } from '../../db/posts/postRepository';
@@ -146,7 +149,11 @@ function client(
     });
     next();
   });
-  app.use('/posts', createPostBoostRouter(payments));
+  // `req.user` above already carries the band; "the buyer's age, from Oxy" below loads it for real.
+  app.use(
+    '/posts',
+    createPostBoostRouter(payments, (_req, _res, next) => next()),
+  );
   app.use('/transparency', transparencyBoostRoutes);
   return request(app);
 }
@@ -241,6 +248,58 @@ describe('Paid Boost', () => {
     const unavailable = await client().post(purchase).send(checkout);
     expect(unavailable.status, JSON.stringify(unavailable.body)).toBe(503);
     expect(unavailable.body.code).toBe('payment_unavailable');
+  });
+
+  // The defect: every other fixture here puts the band on the request by hand, and the session
+  // check in front of these routes never did, so Boost refused every adult.
+  describe("the buyer's age, from Oxy", () => {
+    async function boostAs(age: Parameters<typeof oxyWithSession>[1]) {
+      const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
+      const session = await oxyWithSession(payer, age);
+      try {
+        const app = express();
+        app.use(express.json(), createOptionalAuth(session.oxy));
+        app.use('/posts', createPostBoostRouter(gateway, createPayerAge(session.oxy)));
+        const path = `/posts/${post.id}/boost`;
+        const as = { authorization: session.authorization };
+        return {
+          view: await request(app).get(path).set(as),
+          purchase: await request(app).post(`${path}/contributions`).set(as).send(checkout),
+          safetyActions: session.safetyActions,
+        };
+      } finally {
+        await session.close();
+      }
+    }
+
+    it('lets an adult reach the payment', async () => {
+      const { view, purchase, safetyActions } = await boostAs({ ageBand: 'adult' });
+      expect(view.body).toMatchObject({ eligible: true, ineligibleReasons: [] });
+      expect(purchase.status, JSON.stringify(purchase.body)).toBe(201);
+      expect(safetyActions).toEqual(['purchases', 'purchases']);
+    });
+
+    it.each([{ ageBand: 'teen' }, { ageBand: 'under13' }, {}] as const)(
+      'still refuses %o',
+      async (age) => {
+        const { view, purchase } = await boostAs(age);
+        expect(view.body).toMatchObject({
+          eligible: false,
+          ineligibleReasons: ['buyer-protected'],
+        });
+        expect(purchase.status).toBe(422);
+        expect(purchase.body.details.reasons).toEqual(['buyer-protected']);
+      },
+    );
+
+    it('still refuses a supervised account before its age is read', async () => {
+      const { view, purchase, safetyActions } = await boostAs({
+        ageBand: 'adult',
+        supervised: true,
+      });
+      expect([view.status, purchase.status]).toEqual([401, 401]);
+      expect(safetyActions).toEqual([]);
+    });
   });
 
   // The defect: every fixture here said `baseline`, and no writer ever did.

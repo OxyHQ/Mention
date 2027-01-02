@@ -163,9 +163,29 @@ it('opens one sheet using a fresh read and shows the latest localized balance', 
     signal: expect.anything(),
   });
   expect(present).toHaveBeenCalledTimes(1);
+  // The dialog's own bar: it draws the close button and the system's back closes it.
+  const options = present.mock.calls[0][1];
+  expect(options.header).toEqual({ title: catalogText('promotion.title'), largeTitle: false });
+  expect(options.dismissOnBackdrop).toBeUndefined();
+  expect(options.dismissOnBack).toBeUndefined();
   expect(actions()[0].props.accessibilityLabel).toBe(
     catalogText('promotion.balance', { balance: '€12.50' }),
   );
+});
+
+it('writes the amount beside the rocket once there is one, and nothing at zero', async () => {
+  const written = () =>
+    renderer.root
+      .findAll((node) => typeof node.type === 'string' && typeof node.props.children === 'string')
+      .map((node) => node.props.children);
+  await act(async () => {
+    renderer = create(<Actions balance={{ currency: 'EUR', amount: 12.5 }} />);
+  });
+  expect(written()).toContain('€12.50');
+  await act(async () => {
+    renderer.update(<Actions balance={{ currency: 'EUR', amount: 0 }} />);
+  });
+  expect(written().filter((text) => text.includes('€'))).toEqual([]);
 });
 
 async function renderSheet(details = initial, ownPost = false) {

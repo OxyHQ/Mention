@@ -18,7 +18,7 @@ export function openPostBoostInfo(promotion: PaidPromotion): void {
   const title = i18n.t('promotion.postInfo');
   void presentSheet(
     (surface) => <PostBoostInfo promotion={promotion} onClose={() => surface.dismiss()} />,
-    { label: title, title, contentPadding: 16 },
+    { label: title, header: { title, largeTitle: false }, contentPadding: 16 },
   );
 }
 
