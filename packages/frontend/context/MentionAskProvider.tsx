@@ -36,6 +36,7 @@ export const MentionAskProvider: React.FC<{
     <GemieAskProvider
       ref={askRef}
       app="mention"
+      preload={false}
       clientContext={`${t('alia.clientContext')} ${t('alia.onScreen', { path: pathname })}`}
       welcomeSuggestions={welcomeSuggestions}
       chartCards={insightsChartCards}

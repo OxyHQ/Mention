@@ -33,6 +33,7 @@ describe('MentionAskProvider', () => {
     });
     const props = mockProvider.mock.calls.at(-1)?.[0] as unknown as Record<string, unknown>;
     expect(props.app).toBe('mention');
+    expect(props.preload).toBe(false);
     expect(props.clientContext).toBe('alia.clientContext alia.onScreen /@ada');
     // The sheet draws its charts with the insights chunk's cards, so they load once.
     expect(props.chartCards).toBe(insightsChartCards);
