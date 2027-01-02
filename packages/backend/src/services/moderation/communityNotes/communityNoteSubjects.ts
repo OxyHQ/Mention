@@ -2,7 +2,7 @@ import type { SafetyRequester } from '@oxy.so/contracts';
 import type { HydratedPost } from '@mention/shared-types';
 import { PostVisibility } from '@mention/shared-types';
 import { loadPostRecords } from '../../../db/posts/postRepository';
-import { postHydrationService } from '../../posts/PostHydrationService';
+import { type HydrationOptions, postHydrationService } from '../../posts/PostHydrationService';
 import { getOwnerId, normalizeAuthorship } from '../../../utils/postAuthorship';
 import type { createScopedOxyClient } from '../../../utils/oxyHelpers';
 import type { CommunityNoteWithSubject } from './CommunityNotesService';
@@ -99,6 +99,7 @@ export async function withSubjectPosts(
   oxyClient: ScopedOxyClient,
   entries: CommunityNoteWithSubject[],
   safetyRequester?: SafetyRequester,
+  catalogReader?: HydrationOptions['catalogReader'],
 ): Promise<{ post: HydratedPost; note: CommunityNoteSummary }[]> {
   if (entries.length === 0) return [];
   const postIds = [...new Set(entries.map((entry) => entry.postId))];
@@ -106,6 +107,7 @@ export async function withSubjectPosts(
   const hydrated = await postHydrationService.hydratePosts(posts, {
     viewerId,
     safetyRequester,
+    catalogReader,
     oxyClient,
     maxDepth: 1,
     includeLinkMetadata: true,

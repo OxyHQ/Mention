@@ -15,7 +15,8 @@
  * Age: a signed-in minor (their Oxy age band, oxy ADR 0067) is shown only the titles rated for
  * their age (`filmRatingAllowed`); an unrated title never. Everyone else sees every title, an
  * adults-only one behind its 18+ cover. A reader is either shown a title everywhere (the rows, its
- * page, their history) or nowhere ({@link filmShownTo}).
+ * page, their history) or nowhere ({@link filmShownTo}). Oxy is asked for the band when a film is
+ * read ({@link knownCatalogReader}); when it cannot answer, no film is shown.
  *
  * Audio language: browse and search list only the titles a reader can follow, one whose audio
  * (its own or a dub) is in a language they understand, or one with no dialogue (`zxx`)
@@ -55,6 +56,7 @@ import { loadPostRecords } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { filmArtworkStats, filmSeries, postFilms } from '../../db/schema/films';
 import { posts } from '../../db/schema/posts';
+import type { ViewerAge } from '../../middleware/viewerAge';
 import { ageBandOf } from '../../utils/ageBand';
 import { oxyCdnUrlClient } from '../../utils/oxyCdnUrlClient';
 import { resolveMediaItems, resolveMediaRef } from '../../utils/mediaResolver';
@@ -117,8 +119,8 @@ export interface CatalogEntry {
   trailerFinished?: boolean;
 }
 
-/** Who is asking: their country (null: unknown) and their Oxy age band (undefined: unknown). */
-export interface CatalogReader {
+/** Who is asking, known: their country (null: unknown) and their Oxy age band (undefined: unknown). */
+export interface KnownCatalogReader {
   country: string | null;
   ageBand?: string;
   /**
@@ -128,13 +130,29 @@ export interface CatalogReader {
   audioLanguages?: readonly string[];
 }
 
+/**
+ * Who is asking, as a request hands it on: a band Oxy has yet to be asked for is a function
+ * ({@link ViewerAge}), which no rule below takes, so none can read it as "no age".
+ * {@link knownCatalogReader} asks for it.
+ */
+export type CatalogReader = Omit<KnownCatalogReader, 'ageBand'> & {
+  ageBand?: string | ViewerAge;
+};
+
 /** Who a request is: Cloudflare's `CF-IPCountry` and, signed in, the Oxy age band of its user. */
 export function catalogReader(req: {
   headers?: Readonly<Record<string, string | readonly string[] | undefined>>;
   user?: unknown;
+  viewerAge?: ViewerAge;
 }): CatalogReader {
-  const ageBand = ageBandOf(req.user as Record<string, unknown> | undefined);
+  const ageBand = ageBandOf(req.user as Record<string, unknown> | undefined) ?? req.viewerAge;
   return { country: readerCountry(req.headers?.['cf-ipcountry']), ...(ageBand ? { ageBand } : {}) };
+}
+
+/** `reader` with their age band read from Oxy when it has yet to be. Rejects when Oxy cannot say. */
+export async function knownCatalogReader(reader: CatalogReader): Promise<KnownCatalogReader> {
+  const ageBand = typeof reader.ageBand === 'function' ? await reader.ageBand() : reader.ageBand;
+  return { ...reader, ageBand };
 }
 
 /**
@@ -143,7 +161,7 @@ export function catalogReader(req: {
  */
 export function filmShownTo(
   film: Pick<PostFilmRow, 'allowedCountries' | 'ageRating'>,
-  reader: CatalogReader,
+  reader: KnownCatalogReader,
 ): boolean {
   return (
     filmAllowedIn(film.allowedCountries, reader.country) &&
@@ -152,7 +170,7 @@ export function filmShownTo(
 }
 
 /** Whether browse and search list a title for a reader: shown to them, in a language they understand. */
-export function filmListedFor(film: PostFilmRow, reader: CatalogReader): boolean {
+export function filmListedFor(film: PostFilmRow, reader: KnownCatalogReader): boolean {
   return filmShownTo(film, reader) && filmAudioShownTo(film, reader.audioLanguages);
 }
 
@@ -238,7 +256,9 @@ export async function readableCatalogFilmFacts(
     .from(postFilms)
     .innerJoin(posts, eq(posts.id, postFilms.postId))
     .where(and(publishedFilmSql(), inArray(postFilms.postId, [...postIds])));
-  const shown = rows.filter((row) => filmShownTo(row, reader));
+  if (!rows.length) return new Map();
+  const known = await knownCatalogReader(reader);
+  const shown = rows.filter((row) => filmShownTo(row, known));
   // A post that opens at the film's page is a film only once that page is served: a film whose ladder is
   // still partly stored is a post nobody can open yet, not a redirect to a page that answers 404.
   const ready = shown.length
@@ -350,9 +370,11 @@ export async function catalogFilmsForReader(
 ): Promise<Map<string, CatalogFilm>> {
   if (!postIds.length) return new Map();
   const entries = await readPublishedEntries({ postIds });
+  if (!entries.length) return new Map();
+  const known = await knownCatalogReader(reader);
   return new Map(
     entries
-      .filter((entry) => filmShownTo(entry.film, reader))
+      .filter((entry) => filmShownTo(entry.film, known))
       .map((entry) => [entry.film.postId, toCatalogFilm(entry, language)]),
   );
 }
@@ -699,7 +721,7 @@ export function catalogSections(
  */
 export function buildCatalog(
   entries: readonly CatalogEntry[],
-  reader: CatalogReader,
+  reader: KnownCatalogReader,
   language?: string,
 ): FilmCatalogResponse {
   const allowed = entries.filter((entry) => filmShownTo(entry.film, reader));
@@ -824,7 +846,7 @@ function matchesAll(typed: readonly string[], words: readonly string[]): boolean
 export function searchCatalog(
   entries: readonly CatalogEntry[],
   query: string,
-  reader: CatalogReader,
+  reader: KnownCatalogReader,
   language?: string,
   limit = FILM_SEARCH_LIMIT,
 ): FilmSearchResponse {

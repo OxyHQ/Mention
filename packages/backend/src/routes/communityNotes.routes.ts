@@ -23,6 +23,7 @@ import {
   type NoteSubjectRefusal,
 } from '../services/moderation/communityNotes/communityNoteSubjects';
 import { createScopedOxyClient } from '../utils/oxyHelpers';
+import { catalogReader } from '../services/watch/filmCatalog';
 import { safetyRequesterFor } from '../utils/safetyRequester';
 import { logger } from '../utils/logger';
 import { languageLadder, requestLanguageCandidates } from '../utils/viewerLanguage';
@@ -261,6 +262,7 @@ router.post('/to-rate', async (req: AuthRequest, res: Response) => {
       createScopedOxyClient(req),
       drawn,
       safetyRequesterFor(req),
+      catalogReader(req),
     );
     const expiryByNote = new Map(drawn.map((entry) => [entry.note.id, entry.expiresAt]));
     return res.json({
@@ -282,6 +284,7 @@ router.get('/mine', async (req: AuthRequest, res: Response) => {
       createScopedOxyClient(req),
       await communityNotesWrittenBy(viewerId),
       safetyRequesterFor(req),
+      catalogReader(req),
     );
     return res.json({ entries });
   } catch (error: unknown) {
@@ -300,6 +303,7 @@ router.get('/ratings', async (req: AuthRequest, res: Response) => {
       createScopedOxyClient(req),
       await communityNotesRatedBy(viewerId),
       safetyRequesterFor(req),
+      catalogReader(req),
     );
     return res.json({ entries });
   } catch (error: unknown) {
