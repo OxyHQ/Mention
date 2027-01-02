@@ -191,6 +191,8 @@ describe('toWidgetFeedPosts', () => {
           ],
         },
         documents: [document('https://example.test', 'Headline', 'https://img.test/1.jpg')],
+        paidPromotion: { adId: 'boost', isDonation: false },
+        promotionBalance: { currency: 'EUR', amount: 12.34 },
         user: {
           id: 'author',
           username: 'verge@mastodon.social',
@@ -212,6 +214,8 @@ describe('toWidgetFeedPosts', () => {
         name: 'The Verge',
         username: 'verge@mastodon.social',
         avatar: '6a30d42d0ef11d23d365ad09',
+        boostAmount: '12.34',
+        boostCurrency: 'EUR',
         hydrated: '',
       },
     ]);
@@ -223,7 +227,14 @@ describe('toWidgetFeedPosts', () => {
    * right on both sides.
    */
   it('spells every absent field as an empty string, never undefined', () => {
-    const [projected] = toWidgetFeedPosts([post({ content: {}, user: { id: 'a', name: {} } })]);
+    const [projected] = toWidgetFeedPosts([
+      // A balance on a post no Boost funds is not a disclosure.
+      post({
+        content: {},
+        user: { id: 'a', name: {} },
+        promotionBalance: { currency: 'EUR', amount: 0 },
+      }),
+    ]);
 
     expect(projected).toEqual({
       id: 'post_one',
@@ -236,6 +247,8 @@ describe('toWidgetFeedPosts', () => {
       name: '',
       username: '',
       avatar: '',
+      boostAmount: '',
+      boostCurrency: '',
       hydrated: '',
     });
     Object.values(projected).forEach((value) => expect(typeof value).toBe('string'));

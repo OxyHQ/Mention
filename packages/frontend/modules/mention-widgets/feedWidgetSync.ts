@@ -73,6 +73,9 @@ export interface WidgetFeedPost {
   name: string;
   username: string;
   avatar: string;
+  /** The money behind the post while a Boost funds it, empty otherwise. The card discloses it. */
+  boostAmount: string;
+  boostCurrency: string;
   /** Full hydrated DTO, retained only for the five posts the widget selects. */
   hydrated: string;
 }
@@ -181,6 +184,7 @@ export function toWidgetFeedPosts(
   return posts.slice(0, MAX_WIDGET_HANDOFF_POSTS).map((post) => {
     const media = post.attachments.media?.[0];
     const preview = post.documents?.[0];
+    const boost = post.paidPromotion ? post.promotionBalance : undefined;
     return {
       id: post.id,
       text: post.content.text ?? '',
@@ -194,6 +198,8 @@ export function toWidgetFeedPosts(
       name: post.user.name.displayName ?? '',
       username: post.user.username ?? '',
       avatar: post.user.avatar ?? '',
+      boostAmount: boost ? String(boost.amount) : '',
+      boostCurrency: boost?.currency ?? '',
       hydrated: includeHydrated ? JSON.stringify(post) : '',
     };
   });

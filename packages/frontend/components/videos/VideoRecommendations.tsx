@@ -15,6 +15,8 @@ import { watchTarget } from '@/components/watch/watchRoutes';
 import { feedService } from '@/services/feedService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { watchVideo, type WatchPost } from './watchVideo';
+import { boostDisclosure } from '@/components/Post/Boost/boostBalance';
+import { VideoMetadataRow } from './VideoMetadataRow';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
 import { isVideoWarned, videoContentWarning } from './videoWarning';
 import { mayRecommend, usePublishWatchQueue } from './watchQueue';
@@ -85,7 +87,13 @@ export default function VideoRecommendations({
       <Link key={post.id} href={watchTarget(post.id, mediaIndex)} asChild>
         <LinkSurface
           accessibilityRole="link"
-          accessibilityLabel={author && author !== title ? `${title}, ${author}` : title}
+          accessibilityLabel={[
+            title,
+            author !== title && author,
+            boostDisclosure(post, t, locale)?.label,
+          ]
+            .filter(Boolean)
+            .join(', ')}
           className={
             columns
               ? 'min-w-0 flex-1 gap-2 rounded-xl p-[3px] hover:bg-muted focus-visible:bg-muted'
@@ -120,11 +128,7 @@ export default function VideoRecommendations({
                 {author}
               </Text>
             ) : null}
-            {metadata ? (
-              <Text numberOfLines={1} className="text-xs text-muted-foreground">
-                {metadata}
-              </Text>
-            ) : null}
+            <VideoMetadataRow post={post} metadata={metadata} />
           </View>
         </LinkSurface>
       </Link>

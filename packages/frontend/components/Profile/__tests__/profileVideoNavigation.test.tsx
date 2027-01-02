@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { TouchableOpacity } from 'react-native';
+import { Text, TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -196,4 +196,52 @@ it('still offers the next page when every result in the current one was a clip',
   expect(links()).toHaveLength(0);
   act(() => buttons()[0].props.onPress());
   expect(mockPlay).toHaveBeenCalledTimes(1);
+});
+
+describe('the amount of a boosted post', () => {
+  const funded = (amount: number) => ({
+    paidPromotion: { adId: 'boost', isDonation: false },
+    promotionBalance: { currency: 'EUR', amount },
+  });
+  const amounts = () =>
+    renderer.root
+      .findAll(({ type, props }) => String(type) === 'View' && props.testID === 'boost-amount')
+      .map((chip) => chip.findByType(Text).props.children);
+  const media = (...items: object[]) => {
+    mockFeed.mockReturnValue({ items, primaryFeed: {}, restorationKey: 'media' });
+    act(() => {
+      renderer = TestRenderer.create(<MediaGrid userId="profile" />);
+    });
+  };
+
+  it('is on each of its media cells, photo and video, and on no other', () => {
+    const one = { ...post, content: { media: [image, wide] } };
+    // A balance alone only offers the button: nobody has paid for that post.
+    media({ ...one, ...funded(12.5) }, { ...one, promotionBalance: funded(3).promotionBalance });
+    expect(amounts()).toEqual(['€12.50', '€12.50']);
+  });
+
+  it('follows the boosted post: the one on the profile, else the original it shows', () => {
+    const original = { ...post, content: { media: [image] }, ...funded(4) };
+    media(
+      { id: 'outer', quotedPost: original, content: {} },
+      { id: 'boosted', quotedPost: original, content: {}, ...funded(9) },
+    );
+    expect(amounts()).toEqual(['€4.00', '€9.00']);
+  });
+
+  it('is on the Videos tab, and in what the card reads aloud', () => {
+    mockFeed.mockReturnValue({
+      items: [{ ...post, content: { title: 'Film', media: [wide] }, ...funded(0.004) }],
+      primaryFeed: {},
+      restorationKey: 'videos',
+    });
+    act(() => {
+      renderer = TestRenderer.create(<VideosGrid tab="watch" userId="other" />);
+    });
+    expect(amounts()).toEqual(['€0.01']);
+    expect(
+      renderer.root.findByProps({ testID: 'profile-video-card' }).props.accessibilityLabel,
+    ).toBe('Film, promotion.balance');
+  });
 });

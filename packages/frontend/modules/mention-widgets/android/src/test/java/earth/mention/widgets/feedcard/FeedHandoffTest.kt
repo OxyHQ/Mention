@@ -1,5 +1,6 @@
 package earth.mention.widgets.feedcard
 
+import java.util.Locale
 import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,7 +73,9 @@ class FeedHandoffTest {
                       "username": "verge@mastodon.social",
                       "name": { "displayName": "The Verge" },
                       "avatar": "6a30d42d0ef11d23d365ad09"
-                    }
+                    },
+                    "paidPromotion": { "adId": "boost", "isDonation": true },
+                    "promotionBalance": { "currency": "EUR", "amount": 12.34 }
                   }
                 ]
               }
@@ -95,7 +98,9 @@ class FeedHandoffTest {
                 "image": "https://cloud.oxy.so/6a6a7ef1ab026eb594ddb4d5?variant=w320",
                 "name": "The Verge",
                 "username": "verge@mastodon.social",
-                "avatar": "6a30d42d0ef11d23d365ad09"
+                "avatar": "6a30d42d0ef11d23d365ad09",
+                "boostAmount": "12.34",
+                "boostCurrency": "EUR"
               }
             ]
         """.trimIndent()
@@ -117,6 +122,23 @@ class FeedHandoffTest {
             fetched.map { it.copy(hydratedJson = null) },
             handedOver.map { it.copy(hydratedJson = null) },
         )
+    }
+
+    /** The amount is the paid disclosure: it has to survive the store, not only the parse. */
+    @Test
+    fun `a boosted post keeps its amount through the store`() {
+        val stored = decodePosts(encodePosts(parseFeedResponse(WIRE_POST))).single()
+
+        assertEquals(WidgetBoost(amount = 12.34, currency = "EUR"), stored.boost)
+        assertEquals("€12.34", formatBoost(stored.boost!!, Locale.US))
+        assertEquals("€0.01", formatBoost(WidgetBoost(0.004, "EUR"), Locale.US))
+    }
+
+    @Test
+    fun `a balance without a Boost is not drawn`() {
+        val body = WIRE_POST.replace("\"paidPromotion\"", "\"other\"")
+
+        assertNull(parseFeedResponse(body).single().boost)
     }
 
     @Test

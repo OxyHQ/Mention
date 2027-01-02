@@ -15,6 +15,8 @@ import { useViewCountSelector } from '@/stores/postsStore';
 import { isClipsVideo } from '@mention/shared-types/videoKind';
 import { isVideoMediaRef, readMediaDurationSec } from '@/utils/mediaTypes';
 import { videoPosterUrl } from '@/utils/mediaUrls';
+import { boostDisclosure, type BoostablePost } from '@/components/Post/Boost/boostBalance';
+import { VideoMetadataRow } from '@/components/videos/VideoMetadataRow';
 import { videoPublicationDate, videoViewCount } from '@/components/videos/videoMetadata';
 import { isVideoWarned, videoContentWarning } from '@/components/videos/videoWarning';
 import { watchTarget } from '@/components/watch/watchRoutes';
@@ -44,6 +46,7 @@ interface VideoGridEntry extends ProfileGridEntry {
   resume?: number;
   createdAt: string;
   landscape: boolean;
+  post: BoostablePost;
 }
 
 const thumbnailHeight = (width: number) => Math.round((width * 9) / 16);
@@ -78,7 +81,9 @@ function ProfileVideoCard({ video, width }: { video: VideoGridEntry; width: numb
     <Link href={destination} asChild>
       <LinkSurface
         accessibilityRole="link"
-        accessibilityLabel={title}
+        accessibilityLabel={[title, boostDisclosure(video.post, t, i18n.language)?.label]
+          .filter(Boolean)
+          .join(', ')}
         testID="profile-video-card"
         className="gap-2 rounded-xl pb-2 hover:bg-muted focus-visible:bg-muted"
         style={{ width }}
@@ -102,11 +107,7 @@ function ProfileVideoCard({ video, width }: { video: VideoGridEntry; width: numb
           <Text numberOfLines={2} className="text-sm font-semibold leading-5 text-foreground">
             {title}
           </Text>
-          {metadata ? (
-            <Text numberOfLines={1} className="text-xs leading-4 text-muted-foreground">
-              {metadata}
-            </Text>
-          ) : null}
+          <VideoMetadataRow post={video.post} metadata={metadata} />
         </View>
       </LinkSurface>
     </Link>
@@ -160,6 +161,7 @@ export default function VideosGrid({
             durationSec: readMediaDurationSec(ref),
             createdAt: post.metadata.createdAt,
             landscape: !clip,
+            post,
             resume:
               (post.viewerState.resumeMediaIndex ?? 0) === mediaIndex
                 ? post.viewerState.resumePosition

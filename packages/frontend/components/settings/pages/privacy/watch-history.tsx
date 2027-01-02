@@ -15,6 +15,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
+import { boostDisclosure } from '@/components/Post/Boost/boostBalance';
+import { VideoMetadataRow } from '@/components/videos/VideoMetadataRow';
 import { EmptyState } from '@/components/common/EmptyState';
 import VideoPosterCell from '@/components/common/VideoPosterCell';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
@@ -46,7 +48,7 @@ function HistoryRow({
   disabled: boolean;
   onRemove: (title: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { colors } = useTheme();
   const router = useSettingsRouter();
@@ -79,7 +81,13 @@ function HistoryRow({
     <View className="flex-row items-center gap-2">
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={author && author !== title ? `${title}, ${author}` : title}
+        accessibilityLabel={[
+          title,
+          author !== title && author,
+          boostDisclosure(post, t, i18n.language)?.label,
+        ]
+          .filter(Boolean)
+          .join(', ')}
         className="min-w-0 flex-1 flex-row items-center gap-3 rounded-xl py-1 hover:bg-muted focus-visible:bg-muted"
         onPress={() => router.push(path)}
       >
@@ -107,6 +115,7 @@ function HistoryRow({
               {author}
             </Text>
           )}
+          <VideoMetadataRow post={post} />
         </View>
       </Pressable>
       <Button

@@ -9,6 +9,8 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { Link, type Href } from '@/lib/navigation/router';
 import { LinkSurface } from '@/components/common/LinkSurface';
 import { formatDuration } from '@/utils/formatDuration';
+import { boostDisclosure } from '@/components/Post/Boost/boostBalance';
+import { VideoMetadataRow } from './VideoMetadataRow';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
 import { isVideoWarned, videoContentWarning } from './videoWarning';
 import type { VideoPreview } from './watchVideo';
@@ -82,7 +84,13 @@ export function VideoPreviewCard({
       <Link href={href} asChild onPress={onOpen}>
         <LinkSurface
           accessibilityRole="link"
-          accessibilityLabel={author && author !== title ? `${title}, ${author}` : title}
+          accessibilityLabel={[
+            title,
+            author !== title && author,
+            boostDisclosure(post, t, locale)?.label,
+          ]
+            .filter(Boolean)
+            .join(', ')}
           className={`min-w-0 w-full gap-2.5 rounded-2xl hover:bg-muted focus-visible:bg-muted ${cardInset}`}
         >
           <View
@@ -142,11 +150,7 @@ export function VideoPreviewCard({
                   {author}
                 </Text>
               ) : null}
-              {metadata ? (
-                <Text numberOfLines={1} className="text-xs text-muted-foreground">
-                  {metadata}
-                </Text>
-              ) : null}
+              <VideoMetadataRow post={post} metadata={metadata} />
             </View>
           </View>
         </LinkSurface>
