@@ -36,6 +36,7 @@ import {
   type TopicClassifier,
 } from './contentClassification/TopicClassifier';
 import type { PostClassificationScores } from '@mention/shared-types';
+import type { PostRecordClassification } from '../../db/posts/postRecord';
 import {
   computeDeterministicScores,
   type ScoreContext,
@@ -394,6 +395,39 @@ export interface BaselineSignals {
   scores: PostClassificationScores;
   version: number;
   classifiedAt: string;
+}
+
+/**
+ * What a post stores once Stage A has judged its body, at ingest and after an
+ * edit alike: the signals, and the `baseline` status that says they are there.
+ *
+ * The ONE place the two are put together. Every chokepoint used to spell this
+ * object itself and stamp `pending`, so no post ever reached `baseline`, and with
+ * the AI stage off nothing could be boosted (`promotion/eligibility.ts`).
+ *
+ * Every Stage-B field is named at its neutral value because `updatePostRecord`
+ * MERGES a partial: an unnamed one would keep describing the previous body. A
+ * re-classification of a stored post clears `topicRefs` too.
+ */
+export function baselineClassificationRecord(
+  signals: BaselineSignals,
+): Omit<PostRecordClassification, 'topicRefs'> {
+  return {
+    status: 'baseline',
+    attempts: 0,
+    topics: signals.topics,
+    languages: signals.languages,
+    region: signals.region,
+    hashtagsNorm: signals.hashtagsNorm,
+    trendTerms: signals.trendTerms,
+    sensitive: signals.sensitive,
+    scores: signals.scores,
+    version: signals.version,
+    sentiment: 'neutral',
+    intent: 'other',
+    confidence: 0,
+    classifiedAt: new Date(signals.classifiedAt),
+  };
 }
 
 /**

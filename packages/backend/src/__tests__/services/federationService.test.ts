@@ -1554,7 +1554,7 @@ describe('Stage-A baseline classification on federated outbox backfill', () => {
     return record;
   }
 
-  it('captures the AP-declared language (not the "en" default) and the Stage-A baseline, keeping status pending', async () => {
+  it('captures the AP-declared language (not the "en" default) and the Stage-A baseline, with status baseline', async () => {
     stubOutbox(germanNote('1', 'de-DE'));
 
     await federationService.syncOutboxPostsDetailed(
@@ -1576,8 +1576,8 @@ describe('Stage-A baseline classification on federated outbox backfill', () => {
     expect(classification.version).toBeGreaterThan(0);
     expect(classification.classifiedAt).toBeInstanceOf(Date);
     expect(Array.isArray(classification.hashtagsNorm)).toBe(true);
-    // …but status stays `pending` so the async AI batch still enriches it.
-    expect(classification.status).toBe('pending');
+    // The status says Stage A ran; the AI batch's queue takes `baseline` too.
+    expect(classification.status).toBe('baseline');
     expect(classification.attempts).toBe(0);
   });
 

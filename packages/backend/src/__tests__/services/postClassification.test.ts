@@ -712,7 +712,7 @@ describe('PostClassificationService — Stage-A baseline preservation', () => {
     // assertion that can tell the difference is on the row afterwards.
     const post = await seedSubject('I love how much faster the Mention feed feels now.', {
       classification: {
-        status: 'pending',
+        status: 'baseline',
         languages: ['en', 'es'],
         region: 'ES',
         hashtagsNorm: ['feed'],
@@ -926,7 +926,7 @@ describe('PostClassificationService — canonical topicRefs resolution', () => {
     // make on its own.
     const post = await seedSubject('used to be about chess', {
       classification: {
-        status: 'pending',
+        status: 'baseline',
         topicRefs: [{ name: 'chess', topicId: 'topic:chess' }],
       },
     });
@@ -963,7 +963,7 @@ describe('PostClassificationService — canonical topicRefs resolution', () => {
   it('REPLACES rather than appends, so a dropped topic is gone', async () => {
     const post = await seedSubject('a post whose topics change', {
       classification: {
-        status: 'pending',
+        status: 'baseline',
         topicRefs: [
           { name: 'chess', topicId: 'topic:chess' },
           { name: 'sailing', topicId: 'topic:sailing' },

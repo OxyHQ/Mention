@@ -15,12 +15,11 @@ import {
   lockPostContent,
   updatePostRecord,
 } from '../../db/posts/postRepository';
-import {
-  POST_CLASSIFICATION_PENDING,
-  type PostRecord,
-  type PostRecordClassification,
-  type PostRecordFederation,
-  type PostRecordInput,
+import type {
+  PostRecord,
+  PostRecordClassification,
+  PostRecordFederation,
+  PostRecordInput,
 } from '../../db/posts/postRecord';
 import {
   PostType,
@@ -47,7 +46,10 @@ import { ApiError } from '../../utils/error';
 import { getRuntimeSocketServer } from '../../runtime/socketServer';
 import { trackBackgroundWork } from '../../runtime/backgroundWork';
 import { getPostFederator, registerPostCreator } from '../serviceRegistry';
-import { baselineContentClassifier } from '../moderation/BaselineContentClassifier';
+import {
+  baselineClassificationRecord,
+  baselineContentClassifier,
+} from '../moderation/BaselineContentClassifier';
 import { carriesOnlyText } from '../moderation/contentClassification/linkOnly';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { postCollaborationService } from './PostCollaborationService';
@@ -316,9 +318,9 @@ interface BaselineClassification {
 }
 
 /**
- * Compute the deterministic Stage-A classification for a post, keeping
- * `status: 'pending'` so the async AI batch (PostClassificationService) still
- * enriches the post afterward.
+ * Compute the deterministic Stage-A classification for a post. Its status is
+ * `baseline`; the async AI batch (PostClassificationService), when it is on,
+ * enriches such a post afterward.
  *
  * Best-effort and non-fatal: classification MUST NEVER block or fail post
  * creation. The classifier is pure/synchronous so it should not throw, but any
@@ -369,26 +371,14 @@ export async function classifyPostBaseline(
         carriesOnlyText(params.content),
     });
 
-    // Populate the Stage-A deterministic fields but LEAVE status 'pending' so
-    // the AI batch's unclassified filter still picks the post up. The
-    // deterministic `scores` are written so ranking can downrank spam/low-quality
+    // Status `baseline`: Stage A ran. The AI batch's queue takes `baseline` posts
+    // too (`AWAITING_ENRICHMENT_STATUSES`). The deterministic `scores` are
+    // written so ranking can downrank spam/low-quality
     // posts before any AI runs; the AI batch OVERWRITES `scores` wholesale when a
     // key is configured (the intended hybrid). The classification carries ONLY
     // the multi-language `languages` array — there is no single-value field.
     return {
-      postClassification: {
-        status: POST_CLASSIFICATION_PENDING,
-        attempts: 0,
-        topics: signals.topics,
-        languages: signals.languages,
-        region: signals.region,
-        hashtagsNorm: signals.hashtagsNorm,
-        trendTerms: signals.trendTerms,
-        sensitive: signals.sensitive,
-        scores: signals.scores,
-        version: signals.version,
-        classifiedAt: new Date(signals.classifiedAt),
-      },
+      postClassification: baselineClassificationRecord(signals),
       // Keep the top-level AP `post.language` (single, protocol-facing) in
       // sync with the resolved primary (`languages[0]`, already normalized to
       // ISO 639-1). When the classifier could not resolve any language, the

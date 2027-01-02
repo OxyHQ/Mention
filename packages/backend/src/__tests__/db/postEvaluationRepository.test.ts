@@ -593,7 +593,11 @@ describe('durable shadow evaluation ledger', () => {
     const post = await fixture();
     await getDb()
       .update(posts)
-      .set({ classificationScoreSpam: spam, classificationVersion: version })
+      .set({
+        classificationScoreSpam: spam,
+        classificationVersion: version,
+        classificationStatus: 'baseline',
+      })
       .where(eq(posts.id, post.id));
     return post;
   }
@@ -616,7 +620,7 @@ describe('durable shadow evaluation ledger', () => {
       expect(await completePostEvaluation(claim, { ...signals, spam })).toBe(true);
       const [row] = await getDb().select().from(posts).where(eq(posts.id, post.id));
       expect(row.classificationScoreSpam).toBe(expected);
-      expect(row.classificationStatus).toBe('pending');
+      expect(row.classificationStatus).toBe('baseline');
       expect(row.classificationScoreSpam).toBeLessThan(
         MtnConfig.feed.discoveryGate.spamRejectThreshold,
       );

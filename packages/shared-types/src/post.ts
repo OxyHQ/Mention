@@ -619,8 +619,8 @@ export interface PostClassificationScores {
 /**
  * Status of a post's classification lifecycle. Classification is populated in two
  * stages that share this single object:
- * - `pending`: not yet processed (default on creation, awaiting the cheap
- *   deterministic baseline and/or the async AI batch).
+ * - `pending`: no classification at all (the column default): the deterministic
+ *   baseline failed, or the post has nothing to classify (a repost).
  * - `baseline`: the cheap, deterministic Stage-A signals (language, region,
  *   normalized hashtags, rule-based topics, sensitive) have been filled at
  *   ingest. The async AI step has not enriched it yet.

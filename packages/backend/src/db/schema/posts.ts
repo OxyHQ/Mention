@@ -1127,11 +1127,11 @@ export const posts = pgTable(
       .on(t.classificationRegion, t.createdAt.desc())
       .where(sql`${t.classificationRegion} is not null`),
     // NO index serves the Stage-B classification queue (`PostClassificationService`):
-    // the baseline worker is off in production (`POST_CLASSIFICATION_ENABLED`
-    // unset), so every post stays `pending` and the old partial index on the
-    // pending set held all of `posts` without ever being scanned (dropped by 0073).
-    // Turning the worker on means adding back
-    // `(classification_status, created_at) where classification_status = 'pending'`
+    // the AI worker is off in production (`POST_CLASSIFICATION_ENABLED` unset),
+    // so no post leaves the queue and the old partial index on it held all of
+    // `posts` without ever being scanned (dropped by 0073). Turning the worker on
+    // means adding back
+    // `(created_at) where classification_status in ('pending', 'baseline')`
     // in the same change.
 
     // `curated` is SPARSE. A partial index keeps

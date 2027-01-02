@@ -34,7 +34,7 @@ import {
   replacePostContent,
   updatePostRecord,
 } from '../../db/posts/postRepository';
-import { POST_CLASSIFICATION_PENDING, type PostRecord } from '../../db/posts/postRecord';
+import type { PostRecord } from '../../db/posts/postRecord';
 import { refreshFederatedPostPoll, syncFederatedPoll } from '../../db/polls/pollRepository';
 import { extractApPoll } from './apPoll';
 import { extractLocalPostIdFromApUri, isBlockedDomain, resolveOxyUser } from './constants';
@@ -94,7 +94,10 @@ import { ownProfileUrlHandle } from '@mention/shared-types/profileUrls';
 import { normalizeMentionIds } from '../../utils/textProcessing';
 import { getRemoteHost } from '../shared/url';
 import { applyDetectedPrimaryTag } from '../../services/posts/postVariants';
-import { baselineContentClassifier } from '../../services/moderation/BaselineContentClassifier';
+import {
+  baselineClassificationRecord,
+  baselineContentClassifier,
+} from '../../services/moderation/BaselineContentClassifier';
 import { isApPostObjectType, parseInboundActivity, parseNote, primaryApType } from './apSchemas';
 import type { z } from 'zod';
 import {
@@ -1220,21 +1223,8 @@ export class InboxProcessingService {
       // Every reset field is NAMED because `updatePostRecord` merges a partial:
       // an unnamed Stage-B field would keep describing the previous body.
       postClassification: {
-        status: POST_CLASSIFICATION_PENDING,
-        attempts: 0,
-        topics: editSignals.topics,
+        ...baselineClassificationRecord(editSignals),
         topicRefs: [],
-        languages: editSignals.languages,
-        region: editSignals.region,
-        hashtagsNorm: editSignals.hashtagsNorm,
-        trendTerms: editSignals.trendTerms,
-        sensitive: editSignals.sensitive,
-        scores: editSignals.scores,
-        version: editSignals.version,
-        sentiment: 'neutral',
-        intent: 'other',
-        confidence: 0,
-        classifiedAt: new Date(editSignals.classifiedAt),
       },
     });
     await getDb()
