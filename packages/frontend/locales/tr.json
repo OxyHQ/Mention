@@ -4431,11 +4431,11 @@
       "walletTitle": "Peable FairCoin cüzdanı",
       "wallet": {
         "ready": "Hazır. Bahşişler doğrudan kendi cüzdanına ödenir.",
-        "missing": "Henüz oluşturulmadı. Sen oluşturana kadar kimse sana bahşiş veremez.",
-        "unknown": "Cüzdanını şu anda kontrol edemedik. Birazdan tekrar dene."
+        "missing": "Henüz kurulmadı. Bahşişleri kabul ettiğinde Mention bunu bu cihazda kurar; hazır olana kadar kimse sana bahşiş veremez.",
+        "unknown": "Cüzdanını şu anda kontrol edemedik. Birazdan tekrar dene.",
+        "registered": "Hazır. Bahşişler, anahtarı yalnızca cihazlarında duran bir cüzdana doğrudan gider.",
+        "restore": "Bahşiş cüzdanın başka bir cihazda kuruldu. Bu cihazda geri yüklemek için kurtarma ifadesini buraya gir."
       },
-      "createWallet": "Cüzdan oluştur",
-      "createWalletWhat": "Cüzdanın senin Oxy ID'dir ve onu yalnızca sen tutarsın: Mention ve Oxy senin için asla cüzdan oluşturmaz ya da saklamaz. Onu Commons'ta bu hesaba bağlayarak oluşturursun. Bağlama kalıcıdır ve e-postayla girişin yerini alır: e-postan, parolan ve kimlik doğrulayıcın kaldırılır; bundan sonra Commons ve yalnızca sende olan kurtarma ifadenle giriş yaparsın.",
       "refresh": "Tekrar kontrol et",
       "direct": "Bahşişler doğrudan gönderenin cüzdanından kendi cüzdanına gider. Mention ve Oxy onları hiçbir zaman tutmaz ve ücret almaz.",
       "risk": "FairCoin transferleri cüzdandan cüzdana gider ve gönderildikten sonra geri alınamaz.",
@@ -4444,7 +4444,22 @@
       "receivedCount": "Bahşişler: {{count}}",
       "receivedEmpty": "Henüz bahşiş yok.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "{{name}} · {{date}}"
+      "receivedFrom": "{{name}} · {{date}}",
+      "backup": {
+        "title": "Cüzdan anahtarını yedekle",
+        "description": "Kurtarma ifadesi, yeni bir cihazda bahşişlerini geri almanın tek yoludur.",
+        "show": "Kurtarma ifadesini göster",
+        "hide": "Gizle",
+        "warning": "Bu kelimeler bahşişlerini kurtarmanın tek yoludur. Onlara sahip olan herkes bahşişlerini alabilir. Yaz ve gizli tut: Mention, Oxy ve Peable bunları asla görmez ve kurtaramaz."
+      },
+      "restore": {
+        "title": "Cüzdanını geri yükle",
+        "placeholder": "Kurtarma ifadesi",
+        "action": "Geri yükle",
+        "done": "Cüzdan bu cihazda geri yüklendi.",
+        "mismatch": "Bu ifade, hesabın için kayıtlı cüzdana ait değil.",
+        "invalid": "Bu geçerli bir kurtarma ifadesi değil."
+      }
     }
   }
 }

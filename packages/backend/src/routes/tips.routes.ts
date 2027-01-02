@@ -4,6 +4,7 @@
  * Authenticated, mounted at `/tips`:
  *   GET   /settings        the viewer's own tip setting, their wallet's state and what they have received
  *   PATCH /settings        `{ acceptTips }`: take tips (the default) or stop
+ *   POST  /wallet          `{ publicKey, proof }`: register the PUBLIC key of a wallet the viewer's device made
  *   POST  /                `{ creatorId, amountFairBaseUnits, postId?, idempotencyKey }` → the tip and its checkout
  *   GET   /:id             a tip, as its tipper or creator reads it
  * Public, mounted at `/tips/creators`:
@@ -33,6 +34,11 @@ const startTipSchema = z.strictObject({
   amountFairBaseUnits: z.number().refine(isTipAmount),
   postId: z.string().min(1).max(64).optional(),
   idempotencyKey: z.uuid(),
+});
+/** A compressed secp256k1 public key and a compact signature, hex: nothing secret is ever sent. */
+const registerWalletSchema = z.strictObject({
+  publicKey: z.string().regex(/^0[23][0-9a-f]{64}$/),
+  proof: z.string().regex(/^[0-9a-f]{128}$/),
 });
 const settingsPatchSchema = z.strictObject({ acceptTips: z.boolean() });
 
@@ -71,6 +77,25 @@ export function createTipsRouter(service: TipService = tipService) {
     try {
       return res.json(await service.setAcceptTips(viewer, body.data.acceptTips));
     } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  router.post('/wallet', tipRateLimiter, async (req: AuthRequest, res: Response) => {
+    const viewer = billingPayer(req);
+    if (!viewer) return res.sendStatus(401);
+    const body = registerWalletSchema.safeParse(req.body);
+    if (!body.success) return res.status(422).json({ code: 'wallet-invalid' });
+    try {
+      const registered = await service.registerWallet(viewer, body.data);
+      return res.status(200).json({ registeredWalletKey: registered });
+    } catch (error) {
+      const failure = toTipError(error);
+      if (failure.code === 'wallet-exists') {
+        // The other device's wallet is the wallet: name its PUBLIC key so this device adopts it.
+        const registeredWalletKey = await service.registeredWallet(viewer).catch(() => null);
+        return res.status(409).json({ code: failure.code, registeredWalletKey });
+      }
       return fail(res, error);
     }
   });

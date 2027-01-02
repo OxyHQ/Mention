@@ -19,6 +19,7 @@ import { eq } from 'drizzle-orm';
 import {
   isTipAmount,
   type ReceivedTip,
+  type RegisterTipWalletRequest,
   type StartTipRequest,
   type TipCheckout,
   type TipPerson,
@@ -48,7 +49,7 @@ import { logger } from '../../utils/logger';
 import { invalidateTipEligibility } from './tipEligibility';
 import { peableTipGateway, type TipGateway } from './peableTipGateway';
 import { TipError, tipsUnavailable } from './tipError';
-import { forgetTipWallet, walletStateOf } from './tipWallet';
+import { forgetTipWallet, walletOf, type WalletAnswer } from './tipWallet';
 
 /** How many received tips the creator's settings list. */
 export const RECENT_TIPS_LIMIT = 20;
@@ -60,7 +61,11 @@ export interface TipServiceDeps {
   /** Whether an account is a native one: a federated account has no Oxy wallet to tip. */
   isRemote: (oxyUserId: string) => Promise<boolean>;
   /** What the hint that decides who is shown the Tip action says about an account's wallet. */
-  wallet: typeof walletStateOf;
+  wallet: (
+    oxyUserId: string,
+    read?: undefined,
+    options?: { fresh?: boolean },
+  ) => Promise<WalletAnswer>;
   /** Tells the creator a tip arrived. Must be idempotent per tip and throw when it could not persist. */
   notifyCreator: (tip: TipRow) => Promise<void>;
   /** The author of a post, for a tip sent from it. */
@@ -226,10 +231,15 @@ export function createTipService(deps: TipServiceDeps) {
     }
     const [accept, wallet, received] = await Promise.all([
       acceptsTips(creatorId),
-      // Fresh: the creator is usually back from creating their wallet, and waiting to see it.
+      // Fresh: the creator's own device may have just made their wallet, and is waiting to see it.
       deps.wallet(creatorId, undefined, { fresh: true }),
       receivedTipsFor(creatorId, RECENT_TIPS_LIMIT),
     ]);
+    // Their own registered public key, so their devices can tell whether they hold it. Public half only.
+    const registered =
+      wallet.source === 'registered'
+        ? await gateway.registeredWalletKey(creatorId).catch(() => null)
+        : null;
     const people = await deps.people([
       ...new Set(received.recent.map((tip) => tip.tipperOxyUserId)),
     ]);
@@ -248,7 +258,9 @@ export function createTipService(deps: TipServiceDeps) {
     );
     return {
       acceptTips: accept,
-      wallet,
+      wallet: wallet.state,
+      walletSource: wallet.source,
+      registeredWalletKey: registered,
       received: { count: received.count, fairBaseUnits: received.fairBaseUnits, recent },
     };
   }
@@ -256,6 +268,25 @@ export function createTipService(deps: TipServiceDeps) {
   return {
     reconcileTip,
     readSettings,
+
+    /**
+     * Registers the PUBLIC key of a wallet the viewer's own device generated, for the viewer's own account. Mention
+     * holds no secret here: a public key and the signature that proves the device holds its private half. Peable is
+     * write-once: another registered key answers `wallet-exists`, which the device resolves by adopting it.
+     */
+    async registerWallet(viewerId: string, key: RegisterTipWalletRequest): Promise<string> {
+      try {
+        const registered = await gateway.registerWalletKey(viewerId, key);
+        return registered;
+      } finally {
+        forgetTipWallet(viewerId);
+      }
+    },
+
+    /** The public key registered for the viewer (for a device that lost the race to read the winner's). */
+    registeredWallet(viewerId: string): Promise<string | null> {
+      return gateway.registeredWalletKey(viewerId);
+    },
 
     /** The creator's own switch, on until they turn it off. It never needs a wallet. */
     async setAcceptTips(creatorId: string, accept: boolean): Promise<TipSettings> {
@@ -281,10 +312,12 @@ export function createTipService(deps: TipServiceDeps) {
           throw new TipError(404, 'not-found');
         }
       }
-      // A creator with no Peable wallet yet cannot be paid, and nothing is opened for them: Mention and Oxy never
-      // create a wallet. Only a wallet Oxy says does not exist is refused here; Peable decides again below.
-      if ((await deps.wallet(request.creatorId)) === 'missing')
+      // A creator with no Peable wallet yet cannot be paid, and nothing is opened for them: their own device makes
+      // it, never Mention, Oxy or Peable. Only a wallet Peable says does not exist is refused here; Peable
+      // decides again when the order is opened.
+      if ((await deps.wallet(request.creatorId)).state === 'missing') {
         throw new TipError(409, 'wallet-missing');
+      }
 
       const network = await gateway.network(tipperId);
       const { tip: opened } = await insertTip({
@@ -407,7 +440,7 @@ export async function isRemoteAccount(oxyUserId: string): Promise<boolean> {
 export const tipService = createTipService({
   gateway: peableTipGateway,
   isRemote: isRemoteAccount,
-  wallet: walletStateOf,
+  wallet: (id, read, options) => walletOf(id, read, options),
   notifyCreator: notifyTipCreator,
   postAuthorOf,
   people: tipPeople,

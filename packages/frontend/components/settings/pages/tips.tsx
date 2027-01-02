@@ -13,6 +13,7 @@ import { formatFairBaseUnits, type TipSettings } from '@mention/shared-types/tip
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { settingsStyles } from '@/components/settings/settingsStyles';
 import { tipErrorKey } from '@/components/Tips/tipErrors';
+import { TipWalletPanel } from '@/components/Tips/TipWalletPanel';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { tipService } from '@/services/tipService';
 
@@ -20,14 +21,14 @@ const logger = createLogger('TipSettings');
 
 /**
  * Settings → Tips: one switch, on for everyone until they turn it off, and what you received. There is nothing to
- * link: a tip goes straight from the sender's wallet to your own Peable wallet, which is your Oxy ID, found from
- * your Oxy account. Only an account that signs in by email has no wallet yet; only its owner can create one, so
- * only its owner is asked to, here.
+ * link: a tip goes straight from the sender's wallet to your own Peable wallet, found from your Oxy account. An
+ * account that signs in by email has none yet, so this device makes one on its own (`TipWalletProvisioner`) and
+ * keeps its key only here; this page lets you back its recovery phrase up or restore it on another device.
  */
 export default function TipSettingsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { user, canUsePrivateApi, isPrivateApiPending, showBottomSheet } = useAuth();
+  const { user, canUsePrivateApi, isPrivateApiPending } = useAuth();
   const viewerId = user?.id;
   const queryKey = viewerQueryKeys.tipSettings(viewerId);
 
@@ -105,31 +106,24 @@ export default function TipSettingsPage() {
           <GroupedSectionItem
             wrapControl
             title={t('tips.settings.walletTitle')}
-            description={t(`tips.settings.wallet.${data.wallet}`)}
-            rightElement={
-              walletMissing ? (
-                <Button size="sm" onPress={() => showBottomSheet?.({ screen: 'LinkCommons' })}>
-                  {t('tips.settings.createWallet')}
-                </Button>
-              ) : null
-            }
+            description={t(
+              `tips.settings.wallet.${data.wallet === 'ready' && data.walletSource === 'registered' ? 'registered' : data.wallet}`,
+            )}
           />
         </GroupedSection>
       </SettingsSection>
 
       {walletMissing ? (
-        <>
-          <Admonition type="warning">{t('tips.settings.createWalletWhat')}</Admonition>
-          <Button
-            appearance="outline"
-            tone="neutral"
-            loading={settings.isFetching}
-            onPress={() => void settings.refetch()}
-          >
-            {t('tips.settings.refresh')}
-          </Button>
-        </>
+        <Button
+          appearance="outline"
+          tone="neutral"
+          loading={settings.isFetching}
+          onPress={() => void settings.refetch()}
+        >
+          {t('tips.settings.refresh')}
+        </Button>
       ) : null}
+      {viewerId ? <TipWalletPanel userId={viewerId} settings={data} /> : null}
 
       <Admonition type="info">{t('tips.settings.direct')}</Admonition>
       <Admonition type="warning">{t('tips.settings.risk')}</Admonition>

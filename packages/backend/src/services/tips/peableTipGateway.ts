@@ -16,6 +16,7 @@
 import {
   type CheckoutSession,
   type ConnectedAccount,
+  PeableError,
   type Peable,
   peableForOxyService,
 } from '@peable.to/sdk';
@@ -25,8 +26,14 @@ import { toTipError } from './tipError';
 
 export type TipPeableClient = Pick<
   Peable,
-  'products' | 'connectedAccounts' | 'checkout' | 'dispose'
+  'products' | 'connectedAccounts' | 'checkout' | 'faircoinWallets' | 'dispose'
 >;
+
+/** Where an Oxy account can be paid (Peable `faircoin_wallet`): its identity key, a key its owner registered, or none. */
+export interface FaircoinWalletRead {
+  readonly status: 'ready' | 'missing';
+  readonly source: 'identity' | 'registered' | null;
+}
 
 /** The metadata that marks Mention's tip product among the products of its scope. */
 export const TIP_PRODUCT_MARK = { mention_product: 'mention_tip' } as const;
@@ -54,6 +61,15 @@ export interface TipGateway {
     amountFairBaseUnits: number;
   }): Promise<CheckoutSession>;
   retrieveSession(tipperId: string, sessionId: string): Promise<CheckoutSession>;
+  /** Whether an Oxy account has a Peable wallet, as Peable would pay it. Acts for nobody: it is public state. */
+  walletOf(oxyUserId: string): Promise<FaircoinWalletRead>;
+  /**
+   * Registers the PUBLIC key of a wallet the person generated on their own device, for the account the call acts
+   * for (their own). Peable is write-once: another key is `wallet-exists`, an identity key `wallet-identity`.
+   */
+  registerWalletKey(accountId: string, key: { publicKey: string; proof: string }): Promise<string>;
+  /** The public key the account registered, or `null`. */
+  registeredWalletKey(accountId: string): Promise<string | null>;
 }
 
 interface TipProduct {
@@ -74,11 +90,17 @@ async function findOrCreateTipProduct(client: TipPeableClient): Promise<TipProdu
 }
 
 export function createPeableTipGateway(
-  open: (accountId: string) => TipPeableClient = (accountId) =>
-    peableForOxyService({ oxy: getServiceOxyClient(), actingFor: { accountId } }),
+  open: (accountId: string | undefined) => TipPeableClient = (accountId) =>
+    peableForOxyService({
+      oxy: getServiceOxyClient(),
+      ...(accountId === undefined ? {} : { actingFor: { accountId } }),
+    }),
   clock: () => Date = () => new Date(),
 ): TipGateway {
-  async function withClient<T>(accountId: string, use: (client: TipPeableClient) => Promise<T>) {
+  async function withClient<T>(
+    accountId: string | undefined,
+    use: (client: TipPeableClient) => Promise<T>,
+  ) {
     let client: TipPeableClient | undefined;
     try {
       client = open(accountId);
@@ -158,6 +180,32 @@ export function createPeableTipGateway(
       withClient(tipperId, (client) =>
         client.checkout.sessions.retrieve(sessionId, { expand: ['payment_intent'] }),
       ),
+
+    walletOf: (oxyUserId) =>
+      withClient(undefined, async (client) => {
+        const wallet = await client.faircoinWallets.retrieve(oxyUserId);
+        return { status: wallet.status, source: wallet.source };
+      }),
+
+    registerWalletKey: (accountId, key) =>
+      withClient(accountId, async (client) => {
+        const registered = await client.faircoinWallets.registerReceiveKey(
+          { public_key: key.publicKey, proof: key.proof },
+          // The same key and account always answer the same; a retry after a lost answer converges.
+          { idempotencyKey: `mention-tip-wallet:${accountId}:${key.publicKey}` },
+        );
+        return registered.public_key;
+      }),
+
+    registeredWalletKey: (accountId) =>
+      withClient(accountId, async (client) => {
+        try {
+          return (await client.faircoinWallets.retrieveReceiveKey()).public_key;
+        } catch (error) {
+          if (error instanceof PeableError && error.statusCode === 404) return null;
+          throw error;
+        }
+      }),
   };
 }
 

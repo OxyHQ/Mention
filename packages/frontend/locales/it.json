@@ -4471,11 +4471,11 @@
       "walletTitle": "Portafoglio FairCoin di Peable",
       "wallet": {
         "ready": "Pronto. Le mance vengono pagate direttamente nel tuo portafoglio.",
-        "missing": "Non ancora creato. Nessuno può lasciarti una mancia finché non lo crei.",
-        "unknown": "Al momento non siamo riusciti a controllare il tuo portafoglio. Riprova tra poco."
+        "missing": "Non ancora configurato. Mention lo configura su questo dispositivo quando accetti le mance; nessuno può lasciarti una mancia finché non è pronto.",
+        "unknown": "Al momento non siamo riusciti a controllare il tuo portafoglio. Riprova tra poco.",
+        "registered": "Pronto. Le mance vanno direttamente in un portafoglio la cui chiave vive solo sui tuoi dispositivi.",
+        "restore": "Il tuo portafoglio per le mance è stato configurato su un altro dispositivo. Inserisci qui la sua frase di recupero per ripristinarlo su questo."
       },
-      "createWallet": "Crea portafoglio",
-      "createWalletWhat": "Il tuo portafoglio è il tuo Oxy ID e lo detieni solo tu: Mention e Oxy non creano né custodiscono mai un portafoglio per te. Lo crei in Commons collegandolo a questo account. Il collegamento è permanente e sostituisce l'accesso via e-mail: e-mail, password e autenticatore vengono rimossi e accedi con Commons e la tua frase di recupero, che hai solo tu.",
       "refresh": "Controlla di nuovo",
       "direct": "Le mance vanno direttamente dal portafoglio di chi le invia al tuo. Mention e Oxy non le custodiscono mai e non applicano commissioni.",
       "risk": "I trasferimenti di FairCoin vanno da portafoglio a portafoglio e non si possono annullare una volta inviati.",
@@ -4484,7 +4484,22 @@
       "receivedCount": "Mance: {{count}}",
       "receivedEmpty": "Ancora nessuna mancia.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "Da {{name}} · {{date}}"
+      "receivedFrom": "Da {{name}} · {{date}}",
+      "backup": {
+        "title": "Fai il backup della chiave del tuo portafoglio",
+        "description": "La frase di recupero è l'unico modo per riavere le tue mance su un nuovo dispositivo.",
+        "show": "Mostra la frase di recupero",
+        "hide": "Nascondi",
+        "warning": "Queste parole sono l'unico modo per recuperare le tue mance. Chi le ha può prendere le tue mance. Scrivile e tienile riservate: Mention, Oxy e Peable non le vedono mai e non possono recuperarle."
+      },
+      "restore": {
+        "title": "Ripristina il tuo portafoglio",
+        "placeholder": "Frase di recupero",
+        "action": "Ripristina",
+        "done": "Portafoglio ripristinato su questo dispositivo.",
+        "mismatch": "Questa frase non è quella del portafoglio registrato per il tuo account.",
+        "invalid": "Questa non è una frase di recupero valida."
+      }
     }
   }
 }

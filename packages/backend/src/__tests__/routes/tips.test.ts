@@ -62,7 +62,8 @@ vi.mock('../../runtime/socketServer', () => ({ getRuntimeSocketServer: () => und
 
 vi.mock('../../services/tips/tipWallet', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/tips/tipWallet')>()),
-  walletStateOf: (...args: unknown[]) => mocks.wallet(...args),
+  walletStateOf: async (...args: unknown[]) => (await mocks.wallet(...args)).state,
+  walletOf: (...args: unknown[]) => mocks.wallet(...args),
 }));
 
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
@@ -147,7 +148,7 @@ beforeEach(() => {
   mocks.formatPushForNotification.mockResolvedValue({ title: 't', body: 'b', data: {} });
   mocks.blockedEitherWay.mockResolvedValue(new Set());
   mocks.canRequestReadPost.mockResolvedValue(true);
-  mocks.wallet.mockResolvedValue('ready');
+  mocks.wallet.mockResolvedValue({ state: 'ready', source: 'identity' });
   mocks.remote.mockResolvedValue(false);
 });
 
@@ -172,6 +173,8 @@ describe("a creator's setting", () => {
     expect(settings.body).toEqual({
       acceptTips: true,
       wallet: 'ready',
+      walletSource: 'identity',
+      registeredWalletKey: null,
       received: { count: 0, fairBaseUnits: 0, recent: [] },
     });
     // Reading it opens no Peable account: that waits for the first tip.
@@ -180,9 +183,13 @@ describe("a creator's setting", () => {
 
   it('says whether the creator has a wallet yet, read fresh, and never creates one', async () => {
     const creator = account('creator');
-    mocks.wallet.mockResolvedValue('missing');
+    mocks.wallet.mockResolvedValue({ state: 'missing', source: null });
     const settings = await request(makeApp(creator)).get('/settings').expect(200);
-    expect(settings.body).toMatchObject({ acceptTips: true, wallet: 'missing' });
+    expect(settings.body).toMatchObject({
+      acceptTips: true,
+      wallet: 'missing',
+      walletSource: null,
+    });
     expect(peable.gateway.openAccount).not.toHaveBeenCalled();
   });
 
@@ -220,6 +227,75 @@ describe("a creator's setting", () => {
     const app = makeApp(account('creator'));
     await request(app).post('/settings/link').expect(404);
     await request(app).post('/settings/sync').expect(404);
+  });
+});
+
+describe('POST /wallet (a wallet the creator’s own device made)', () => {
+  const KEY = `02${'ab'.repeat(32)}`;
+  const OTHER = `03${'cd'.repeat(32)}`;
+  const PROOF = 'ef'.repeat(64);
+
+  it('registers only a public key and its proof, for the signed-in person, and then reads as ready', async () => {
+    const creator = account('walletless');
+    const res = await request(makeApp(creator))
+      .post('/wallet')
+      .send({ publicKey: KEY, proof: PROOF })
+      .expect(200);
+    expect(res.body).toEqual({ registeredWalletKey: KEY });
+    expect(peable.gateway.registerWalletKey).toHaveBeenCalledWith(creator, {
+      publicKey: KEY,
+      proof: PROOF,
+    });
+  });
+
+  it('never accepts a secret: only a compressed public key and a compact signature', async () => {
+    const app = makeApp(account('creator'));
+    for (const body of [
+      { publicKey: KEY },
+      { publicKey: KEY, proof: PROOF, mnemonic: 'word word' },
+      { publicKey: KEY, proof: PROOF, privateKey: 'ab'.repeat(32) },
+      { publicKey: 'ab'.repeat(32), proof: PROOF },
+      { publicKey: KEY, proof: 'short' },
+    ]) {
+      await request(app).post('/wallet').send(body).expect(422, { code: 'wallet-invalid' });
+    }
+    expect(peable.gateway.registerWalletKey).not.toHaveBeenCalled();
+  });
+
+  it('is the signed-in person themselves, never a service acting for them', async () => {
+    await request(makeApp(undefined))
+      .post('/wallet')
+      .send({ publicKey: KEY, proof: PROOF })
+      .expect(401);
+    await request(makeApp(account('c'), { serviceApp: true }))
+      .post('/wallet')
+      .send({ publicKey: KEY, proof: PROOF })
+      .expect(401);
+  });
+
+  it('does not replace a wallet another device registered: it names its public key to adopt', async () => {
+    const creator = account('two-devices');
+    const app = makeApp(creator);
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+    await request(app)
+      .post('/wallet')
+      .send({ publicKey: OTHER, proof: PROOF })
+      .expect(409, { code: 'wallet-exists', registeredWalletKey: KEY });
+    // The same key again is the same answer.
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+  });
+
+  it('reports the registered public key, and only that, in the creator’s own settings', async () => {
+    const creator = account('registered');
+    const app = makeApp(creator);
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+    mocks.wallet.mockResolvedValue({ state: 'ready', source: 'registered' });
+    const settings = await request(app).get('/settings').expect(200);
+    expect(settings.body).toMatchObject({
+      wallet: 'ready',
+      walletSource: 'registered',
+      registeredWalletKey: KEY,
+    });
   });
 });
 
@@ -326,7 +402,7 @@ describe('POST / (start a tip)', () => {
 
   it('refuses a creator with no wallet, opens nothing for them and holds nothing', async () => {
     const creator = account('walletless');
-    mocks.wallet.mockResolvedValue('missing');
+    mocks.wallet.mockResolvedValue({ state: 'missing', source: null });
     await request(makeApp(account('tipper')))
       .post('/')
       .send(tipBody(creator))
@@ -705,12 +781,12 @@ describe('GET /tips/creators/:accountId (public)', () => {
 
   it('is hidden for a creator with no wallet yet, and shows once they have created it', async () => {
     const creator = account('walletless');
-    mocks.wallet.mockResolvedValue('missing');
+    mocks.wallet.mockResolvedValue({ state: 'missing', source: null });
     await request(publicApp()).get(`/${creator}`).expect(200, { tipsEnabled: false });
-    mocks.wallet.mockResolvedValue('ready');
+    mocks.wallet.mockResolvedValue({ state: 'ready', source: 'identity' });
     await request(publicApp()).get(`/${creator}`).expect(200, { tipsEnabled: true });
     // An account Oxy could not be asked about shows nothing, and nothing breaks.
-    mocks.wallet.mockResolvedValue('unknown');
+    mocks.wallet.mockResolvedValue({ state: 'unknown', source: null });
     await request(publicApp()).get(`/${creator}`).expect(200, { tipsEnabled: false });
   });
 

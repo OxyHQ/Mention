@@ -4431,11 +4431,11 @@
       "walletTitle": "Peable FairCoin wallet",
       "wallet": {
         "ready": "Ready. Tips are paid straight into your own wallet.",
-        "missing": "Not created yet. Nobody can tip you until you create it.",
-        "unknown": "We couldn't check your wallet right now. Try again in a moment."
+        "missing": "Not set up yet. Mention sets it up on this device when you accept tips; nobody can tip you until it is ready.",
+        "unknown": "We couldn't check your wallet right now. Try again in a moment.",
+        "registered": "Ready. Tips go straight into a wallet whose key lives only on your devices.",
+        "restore": "Your tip wallet was set up on another device. Enter its recovery phrase here to restore it on this one."
       },
-      "createWallet": "Create wallet",
-      "createWalletWhat": "Your wallet is your Oxy ID, and only you hold it: Mention and Oxy never create or hold a wallet for you. You create it in Commons by linking it to this account. Linking is permanent and replaces email sign-in: your email, password and authenticator are removed, and you sign in with Commons and your recovery phrase, which only you have.",
       "refresh": "Check again",
       "direct": "Tips go straight from the sender's wallet to your own. Mention and Oxy never hold them and take no fee.",
       "risk": "FairCoin transfers go from wallet to wallet and can't be undone once they're sent.",
@@ -4444,7 +4444,22 @@
       "receivedCount": "Tips: {{count}}",
       "receivedEmpty": "No tips yet.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "From {{name}} · {{date}}"
+      "receivedFrom": "From {{name}} · {{date}}",
+      "backup": {
+        "title": "Back up your wallet key",
+        "description": "The recovery phrase is the only way to get your tips back on a new device.",
+        "show": "Show recovery phrase",
+        "hide": "Hide",
+        "warning": "These words are the only way to recover your tips. Anyone who has them can take your tips. Write them down and keep them private: Mention, Oxy and Peable never see them and cannot recover them."
+      },
+      "restore": {
+        "title": "Restore your wallet",
+        "placeholder": "Recovery phrase",
+        "action": "Restore",
+        "done": "Wallet restored on this device.",
+        "mismatch": "That phrase is not the wallet registered for your account.",
+        "invalid": "That isn't a valid recovery phrase."
+      }
     }
   }
 }

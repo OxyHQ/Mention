@@ -4471,11 +4471,11 @@
       "walletTitle": "Moneder FairCoin de Peable",
       "wallet": {
         "ready": "Llest. Les propines es paguen directament al teu propi moneder.",
-        "missing": "Encara no l'has creat. Ningú no et pot fer una propina fins que el creïs.",
-        "unknown": "Ara mateix no hem pogut comprovar el teu moneder. Torna-ho a provar d'aquí a un moment."
+        "missing": "Encara no està configurat. Mention el configura en aquest dispositiu quan acceptes propines; ningú et pot fer una propina fins que estigui llest.",
+        "unknown": "Ara mateix no hem pogut comprovar el teu moneder. Torna-ho a provar d'aquí a un moment.",
+        "registered": "Llest. Les propines van directament a un moneder la clau del qual viu només als teus dispositius.",
+        "restore": "El teu moneder de propines es va configurar en un altre dispositiu. Introdueix aquí la seva frase de recuperació per restaurar-lo en aquest."
       },
-      "createWallet": "Crea el moneder",
-      "createWalletWhat": "El teu moneder és el teu Oxy ID i només tu el custodies: Mention i Oxy mai no creen ni custodien un moneder per tu. El crees a Commons vinculant-lo a aquest compte. Vincular-lo és permanent i substitueix l'inici de sessió per correu: s'eliminen el teu correu, la contrasenya i l'autenticador, i passes a iniciar sessió amb Commons i la teva frase de recuperació, que només tens tu.",
       "refresh": "Torna a comprovar",
       "direct": "Les propines van directament del moneder de qui les envia al teu. Mention i Oxy no les custodien mai i no cobren cap comissió.",
       "risk": "Les transferències de FairCoin van de moneder a moneder i no es poden desfer un cop enviades.",
@@ -4484,7 +4484,22 @@
       "receivedCount": "Propines: {{count}}",
       "receivedEmpty": "Encara no hi ha propines.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "De {{name}} · {{date}}"
+      "receivedFrom": "De {{name}} · {{date}}",
+      "backup": {
+        "title": "Fes una còpia de seguretat de la clau del teu moneder",
+        "description": "La frase de recuperació és l'única manera de recuperar les teves propines en un dispositiu nou.",
+        "show": "Mostra la frase de recuperació",
+        "hide": "Amaga",
+        "warning": "Aquestes paraules són l'única manera de recuperar les teves propines. Qui les tingui se les pot endur. Anota-les i guarda-les en privat: Mention, Oxy i Peable mai no les veuen i no les poden recuperar."
+      },
+      "restore": {
+        "title": "Restaura el teu moneder",
+        "placeholder": "Frase de recuperació",
+        "action": "Restaura",
+        "done": "Moneder restaurat en aquest dispositiu.",
+        "mismatch": "Aquesta frase no és la del moneder registrat al teu compte.",
+        "invalid": "Aquesta no és una frase de recuperació vàlida."
+      }
     }
   }
 }

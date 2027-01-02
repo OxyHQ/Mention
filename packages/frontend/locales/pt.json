@@ -4471,11 +4471,11 @@
       "walletTitle": "Carteira FairCoin da Peable",
       "wallet": {
         "ready": "Pronto. As gorjetas são pagas direto na sua própria carteira.",
-        "missing": "Ainda não foi criada. Ninguém pode lhe dar uma gorjeta até você criá-la.",
-        "unknown": "Não foi possível verificar a sua carteira agora. Tente novamente em instantes."
+        "missing": "Ainda não configurada. O Mention a configura neste dispositivo quando você aceita gorjetas; ninguém pode lhe dar uma gorjeta até ficar pronta.",
+        "unknown": "Não foi possível verificar a sua carteira agora. Tente novamente em instantes.",
+        "registered": "Pronto. As gorjetas vão direto para uma carteira cuja chave vive só nos seus dispositivos.",
+        "restore": "A sua carteira de gorjetas foi configurada em outro dispositivo. Digite aqui a frase de recuperação dela para restaurá-la neste."
       },
-      "createWallet": "Criar carteira",
-      "createWalletWhat": "A sua carteira é o seu Oxy ID e só você a detém: o Mention e a Oxy nunca criam nem guardam uma carteira por você. Você a cria no Commons, vinculando-a a esta conta. A vinculação é permanente e substitui o login por e-mail: seu e-mail, sua senha e seu autenticador são removidos, e você passa a entrar com o Commons e a sua frase de recuperação, que só você tem.",
       "refresh": "Verificar novamente",
       "direct": "As gorjetas vão diretamente da carteira de quem as envia para a sua. O Mention e a Oxy nunca as guardam e não cobram taxa.",
       "risk": "As transferências de FairCoin vão de carteira para carteira e não podem ser desfeitas depois de enviadas.",
@@ -4484,7 +4484,22 @@
       "receivedCount": "Gorjetas: {{count}}",
       "receivedEmpty": "Ainda não há gorjetas.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "De {{name}} · {{date}}"
+      "receivedFrom": "De {{name}} · {{date}}",
+      "backup": {
+        "title": "Faça backup da chave da sua carteira",
+        "description": "A frase de recuperação é a única forma de reaver as suas gorjetas em um dispositivo novo.",
+        "show": "Mostrar frase de recuperação",
+        "hide": "Ocultar",
+        "warning": "Estas palavras são a única forma de recuperar as suas gorjetas. Quem as tiver pode levar as suas gorjetas. Anote-as e mantenha-as em privado: o Mention, a Oxy e a Peable nunca as veem e não podem recuperá-las."
+      },
+      "restore": {
+        "title": "Restaurar a sua carteira",
+        "placeholder": "Frase de recuperação",
+        "action": "Restaurar",
+        "done": "Carteira restaurada neste dispositivo.",
+        "mismatch": "Essa frase não é a da carteira registrada na sua conta.",
+        "invalid": "Essa não é uma frase de recuperação válida."
+      }
     }
   }
 }

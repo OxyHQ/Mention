@@ -85,12 +85,18 @@ export interface ReceivedTip {
   tipper: TipPerson | null;
 }
 
+/** Which wallet an account is paid to: its Oxy identity key, or a dedicated key its owner made on their device. */
+export type TipWalletSource = 'identity' | 'registered';
+
 /** `GET /tips/settings`: the viewer's own tip setting, their wallet's state and what they have received. */
 export interface TipSettings {
   /** The creator's own switch. On for everyone until they turn it off; a Tip action is shown only while it is on. */
   acceptTips: boolean;
-  /** `missing`: only the viewer can create it (they are prompted to); a tip to them waits for no one. */
+  /** `missing`: the viewer's own device makes one on their next visit; a tip to them waits for no one. */
   wallet: TipWalletState;
+  walletSource: TipWalletSource | null;
+  /** The public key of the dedicated wallet registered for the viewer (never a secret), for a device to compare with its own. */
+  registeredWalletKey: string | null;
   received: {
     count: number;
     fairBaseUnits: number;
@@ -141,7 +147,26 @@ export const TIP_ERROR_CODES = [
   'amount-too-small',
   'blocked',
   'wallet-missing',
+  'wallet-exists',
+  'wallet-identity',
+  'wallet-invalid',
   'idempotency-conflict',
   'not-found',
 ] as const;
 export type TipErrorCode = (typeof TIP_ERROR_CODES)[number];
+
+/** `POST /tips/wallet`: register the PUBLIC key of a wallet generated on the viewer's own device. */
+export interface RegisterTipWalletRequest {
+  /** Compressed secp256k1 public key, hex. */
+  publicKey: string;
+  /** Compact ECDSA signature by that key over `tipWalletProofMessage(viewerId, publicKey)`: proof of possession. */
+  proof: string;
+}
+
+/** What the holder signs so Peable binds the key to THIS account (Peable `receiveKeyProofMessage`). */
+export function tipWalletProofMessage(oxyUserId: string, publicKeyHex: string): string {
+  return `peable:receive-key:v1:${oxyUserId}:${publicKeyHex}`;
+}
+
+/** Where the dedicated wallet key comes from on the device: a standard BIP39 phrase, then this path. Never sent anywhere. */
+export const TIP_WALLET_DERIVATION_PATH = "m/9001'/0'/0'";

@@ -72,6 +72,7 @@ export function createFakePeable(livemode = false): FakePeable {
     };
   };
 
+  const wallets = new Map<string, string>();
   const gateway: TipGateway = {
     network: vi.fn(async () => (livemode ? ('mainnet' as const) : ('testnet' as const))),
     openAccount: vi.fn(async (_tipperId, creatorId, network) => {
@@ -87,6 +88,18 @@ export function createFakePeable(livemode = false): FakePeable {
       sessions.set(opened.id, opened);
       return opened;
     }),
+    walletOf: vi.fn(async (oxyUserId) =>
+      wallets.has(oxyUserId)
+        ? { status: 'ready' as const, source: 'registered' as const }
+        : { status: 'missing' as const, source: null },
+    ),
+    registerWalletKey: vi.fn(async (accountId, key) => {
+      const existing = wallets.get(accountId);
+      if (existing && existing !== key.publicKey) throw new TipError(409, 'wallet-exists');
+      wallets.set(accountId, key.publicKey);
+      return key.publicKey;
+    }),
+    registeredWalletKey: vi.fn(async (accountId) => wallets.get(accountId) ?? null),
     retrieveSession: vi.fn(async (_tipperId, sessionId) => {
       const found = sessions.get(sessionId);
       if (!found) throw new TipError(503, 'tips-unavailable');

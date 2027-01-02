@@ -12,11 +12,11 @@ through Peable
 ## Nothing to link
 
 A creator does nothing to receive tips. Mention names the creator's **Oxy user id**,
-and Peable resolves their wallet from it: a Peable wallet _is_ the Oxy account's own
-identity key (the `#key-1` of its DID), generated on the person's devices, so the
-address a tip pays derives from a **public** key Peable can read and no key is ever
-sent, stored or held by Mention, Oxy or Peable. A person who has a Commons identity
-already has a wallet, and so can be tipped from the first day.
+and Peable resolves their wallet from it: a Peable wallet is the Oxy account's own
+identity key (the `#key-1` of its DID), or, for an account that signs in by email, a dedicated key its owner's device
+made and registered (below). Either way the address a tip pays derives from a **public** key Peable
+holds, and no secret is ever sent, stored or held by Mention, Oxy or Peable. A person who has a Commons
+identity already has a wallet, and so can be tipped from the first day.
 
 - **Peable is the authority for the recipient.** `POST /tips` opens (or finds) the
   creator's Peable connected account,
@@ -34,30 +34,49 @@ already has a wallet, and so can be tipped from the first day.
 - **Federated accounts** have no Oxy account to hold a wallet: they never show the
   Tip action, and `POST /tips` refuses them (`creator-not-receiving`).
 
-### A creator who has no wallet yet
+### A creator who has no wallet yet: their own device makes one
 
-An account that signs in by email has no identity key, so no wallet, until its
-owner creates their Oxy ID. **Nobody but the owner can do that**: the private key
-is made on their device, and Oxy's rules require the person themselves, with a fresh
-email code, to attach it (`docs/identity/holders-and-recovery.md` in OxyHQ/oxy).
-Mention therefore never creates, fills in or holds one, and a tip to such a creator
-waits for no one:
+An account that signs in by email has no identity key, so no wallet. **Mention, Oxy and Peable never create
+one and never hold a key**, and nothing here touches the account's sign-in methods (linking a Commons root, which
+removes the email and password, is a different, deliberate act this feature never does). Instead **the
+creator's own device makes a dedicated wallet on its own**, with nothing to set up:
 
-- the Tip action is **hidden** for them (`GET /tips/creators/:accountId` says
-  `{ tipsEnabled: false }`; `POST /tips` answers `wallet-missing` and opens nothing);
-- **they**, and only they, see a prompt in Settings → Tips with one button that opens
-  Oxy's own "Link Commons" sheet. The copy says plainly what linking does: it is
-  permanent and replaces email sign-in (the email, password and authenticator are
-  removed; the person signs in with Commons and the recovery phrase only they hold);
-- once the wallet exists, tips work with nothing further to link: the Tip action
-  appears on their next profile or menu open (the wallet state is read again within
-  30 seconds, at once when they check in Settings).
+- The next time a signed-in native account that takes tips opens Mention and has no wallet,
+  `TipWalletProvisioner` (idle, after the first screen; the code and the FairCoin library load lazily) makes a
+  BIP39 recovery phrase from the platform's secure random source, **stores it in the device's secure storage
+  first** (iOS Keychain / Android Keystore, this device only and out of backups; on the web an AES-GCM-encrypted
+  IndexedDB record under a non-extractable `CryptoKey`), reads it back, and only then registers.
+- What is sent is only the wallet's **public key** and a **signature** proving the device holds the private half,
+  bound to the signed-in account (`peable:receive-key:v1:<oxyUserId>:<publicKey>`): `POST /tips/wallet` →
+  Peable `POST /v1/faircoin_wallets/receive_key`, for the account the call acts for. The phrase, seed and private key
+  never leave the device: not to Mention, Oxy or Peable, a log or analytics.
+- The receive key is the private key at `m/9001'/0'/0'` of the phrase's BIP39 seed (`TIP_WALLET_DERIVATION_PATH`), a
+  branch no ordinary BIP44 wallet uses. Peable pays to addresses derived from its public key
+  (`deriveSocialReceiveAddress`) and the holder spends with `deriveSocialReceiveSpendingKey(privateKey, index)` from
+  `@fairco.in/core`.
+- **Write-once, never overwritten.** A second registration of the same key is the same answer; of another key is
+  refused `wallet-exists` and the device adopts the registered wallet: it discards only a wallet it generated and
+  never registered (which holds no funds) and offers to restore the registered one from its phrase. A failed
+  request retries with the **same** persisted wallet, never a second. Two tabs are serialised by a Web Lock, two
+  devices by Peable's write-once answer.
+- **An account with an Oxy identity key keeps it**: Peable refuses a registration beside one
+  (`identity_wallet_exists`), the device never makes a wallet for it, and a real identity key wins over a registered
+  one if it is ever linked.
+- **Federated accounts** never get one: they have no Oxy account and never sign in.
+- **Back up and restore.** Settings → Tips shows, for a wallet this device holds, "Show recovery phrase" (read from secure
+  storage only when asked, shown on screen only, with a plain warning) and, on a device that does not hold the registered
+  wallet, a restore field: the phrase is checked against the registered **public** key and stored only if it matches.
+- **Until the wallet exists**, the Tip action is hidden for the creator (`GET /tips/creators/:accountId` says
+  `{ tipsEnabled: false }`; `POST /tips` answers `wallet-missing` and opens nothing), and tips work as soon as it is
+  registered: the wallet state is read again within 30 seconds, at once when the creator checks in Settings.
+- **Spending.** The funds are the creator's and recoverable from the phrase at any time, but Peable's own wallet app does
+  not yet have an "import this receive key" screen: until it does, spending them needs software that derives
+  `deriveSocialReceiveSpendingKey` from the phrase (documented above). This is the one known gap of this feature.
 
-`GET /tips/settings` says which case it is (`wallet: 'ready' | 'missing' | 'unknown'`;
-`unknown` is an account Oxy could not be asked about just now, and shows no prompt).
-Only the tip button's visibility comes from this read of Oxy's public DID document; the
-recipient of a payment is always Peable's own resolution (`planFaircoinAddress`), read
-again for every tip.
+`GET /tips/settings` says which case it is (`wallet: 'ready' | 'missing' | 'unknown'`, `walletSource`, and the
+registered **public** key so a device can tell whether it holds it). The wallet state always comes from **Peable**
+(`GET /v1/faircoin_wallets/{oxyUserId}`, cached here for 30 s/5 min): Mention keeps no copy of Peable's wallet rules, and
+Peable alone decides the recipient of every payment, again for every tip.
 
 ## How a tip is paid
 
@@ -129,6 +148,7 @@ capability or MCP):
 | ------ | ---------------- | --------------------------------------------------------------------------------------- |
 | GET    | `/tips/settings` | The viewer's Accept tips switch, their wallet's state and received tips                 |
 | PATCH  | `/tips/settings` | `{ acceptTips }`                                                                        |
+| POST   | `/tips/wallet`   | `{ publicKey, proof }`: register the public key of a wallet the viewer's device made  |
 | POST   | `/tips`          | `{ creatorId, amountFairBaseUnits, postId?, idempotencyKey }` → `{ tip, clientSecret }` |
 | GET    | `/tips/:id`      | A tip, as its tipper or creator                                                         |
 

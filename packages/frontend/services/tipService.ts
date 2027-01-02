@@ -1,4 +1,5 @@
 import type {
+  RegisterTipWalletRequest,
   StartTipRequest,
   TipCheckout,
   TipSettings,
@@ -17,6 +18,14 @@ export const tipService = {
   /** Take tips (the default) or stop. Needs no wallet. */
   async setAcceptTips(acceptTips: boolean): Promise<TipSettings> {
     return (await authenticatedClient.patch<TipSettings>('/tips/settings', { acceptTips })).data;
+  },
+  /** Register the PUBLIC key of a wallet this device made (no secret is ever sent). */
+  async registerWallet(
+    request: RegisterTipWalletRequest,
+  ): Promise<{ registeredWalletKey: string }> {
+    return (
+      await authenticatedClient.post<{ registeredWalletKey: string }>('/tips/wallet', request)
+    ).data;
   },
   async start(request: StartTipRequest): Promise<TipCheckout> {
     return (await authenticatedClient.post<TipCheckout>('/tips', request)).data;

@@ -4471,11 +4471,11 @@
       "walletTitle": "Monedero FairCoin de Peable",
       "wallet": {
         "ready": "Listo. Las propinas se pagan directamente en tu propio monedero.",
-        "missing": "Aún no lo has creado. Nadie puede darte una propina hasta que lo crees.",
-        "unknown": "Ahora mismo no hemos podido comprobar tu monedero. Inténtalo de nuevo en un momento."
+        "missing": "Aún no está configurado. Mention lo configura en este dispositivo cuando aceptas propinas; nadie puede darte una propina hasta que esté listo.",
+        "unknown": "Ahora mismo no hemos podido comprobar tu monedero. Inténtalo de nuevo en un momento.",
+        "registered": "Listo. Las propinas van directamente a un monedero cuya clave vive solo en tus dispositivos.",
+        "restore": "Tu monedero de propinas se configuró en otro dispositivo. Introduce aquí su frase de recuperación para restaurarlo en este."
       },
-      "createWallet": "Crear monedero",
-      "createWalletWhat": "Tu monedero es tu Oxy ID y solo tú lo custodias: Mention y Oxy nunca crean ni custodian un monedero por ti. Lo creas en Commons vinculándolo a esta cuenta. Vincularlo es permanente y sustituye el inicio de sesión por correo: se eliminan tu correo, tu contraseña y tu autenticador, y pasas a iniciar sesión con Commons y tu frase de recuperación, que solo tú tienes.",
       "refresh": "Comprobar de nuevo",
       "direct": "Las propinas van directamente del monedero de quien las envía al tuyo. Mention y Oxy nunca las custodian y no cobran comisión.",
       "risk": "Las transferencias de FairCoin van de monedero a monedero y no se pueden deshacer una vez enviadas.",
@@ -4484,7 +4484,22 @@
       "receivedCount": "Propinas: {{count}}",
       "receivedEmpty": "Aún no hay propinas.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "De {{name}} · {{date}}"
+      "receivedFrom": "De {{name}} · {{date}}",
+      "backup": {
+        "title": "Haz una copia de seguridad de la clave de tu monedero",
+        "description": "La frase de recuperación es la única forma de recuperar tus propinas en un dispositivo nuevo.",
+        "show": "Mostrar frase de recuperación",
+        "hide": "Ocultar",
+        "warning": "Estas palabras son la única forma de recuperar tus propinas. Quien las tenga puede llevarse tus propinas. Anótalas y mantenlas en privado: Mention, Oxy y Peable nunca las ven y no pueden recuperarlas."
+      },
+      "restore": {
+        "title": "Restaura tu monedero",
+        "placeholder": "Frase de recuperación",
+        "action": "Restaurar",
+        "done": "Monedero restaurado en este dispositivo.",
+        "mismatch": "Esa frase no es la del monedero registrado en tu cuenta.",
+        "invalid": "Esa no es una frase de recuperación válida."
+      }
     }
   }
 }

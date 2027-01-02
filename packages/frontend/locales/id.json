@@ -4431,11 +4431,11 @@
       "walletTitle": "Dompet FairCoin Peable",
       "wallet": {
         "ready": "Siap. Tip dibayarkan langsung ke dompetmu sendiri.",
-        "missing": "Belum dibuat. Tidak ada yang bisa memberimu tip sampai kamu membuatnya.",
-        "unknown": "Kami tidak bisa memeriksa dompetmu saat ini. Coba lagi sebentar lagi."
+        "missing": "Belum disiapkan. Mention menyiapkannya di perangkat ini saat kamu menerima tip; tidak ada yang bisa memberimu tip sampai siap.",
+        "unknown": "Kami tidak bisa memeriksa dompetmu saat ini. Coba lagi sebentar lagi.",
+        "registered": "Siap. Tip langsung masuk ke dompet yang kuncinya hanya ada di perangkatmu.",
+        "restore": "Dompet tip-mu disiapkan di perangkat lain. Masukkan frasa pemulihannya di sini untuk memulihkannya di perangkat ini."
       },
-      "createWallet": "Buat dompet",
-      "createWalletWhat": "Dompetmu adalah Oxy ID-mu, dan hanya kamu yang memegangnya: Mention dan Oxy tidak pernah membuat atau menyimpan dompet untukmu. Kamu membuatnya di Commons dengan menautkannya ke akun ini. Penautan bersifat permanen dan menggantikan masuk lewat email: email, kata sandi, dan autentikatormu dihapus, lalu kamu masuk dengan Commons dan frasa pemulihanmu, yang hanya kamu miliki.",
       "refresh": "Periksa lagi",
       "direct": "Tip langsung dikirim dari dompet pengirim ke dompetmu. Mention dan Oxy tidak pernah menyimpannya dan tidak memungut biaya.",
       "risk": "Transfer FairCoin berpindah dari dompet ke dompet dan tidak bisa dibatalkan setelah dikirim.",
@@ -4444,7 +4444,22 @@
       "receivedCount": "Tip: {{count}}",
       "receivedEmpty": "Belum ada tip.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "Dari {{name}} · {{date}}"
+      "receivedFrom": "Dari {{name}} · {{date}}",
+      "backup": {
+        "title": "Cadangkan kunci dompetmu",
+        "description": "Frasa pemulihan adalah satu-satunya cara mendapatkan kembali tip-mu di perangkat baru.",
+        "show": "Tampilkan frasa pemulihan",
+        "hide": "Sembunyikan",
+        "warning": "Kata-kata ini adalah satu-satunya cara memulihkan tip-mu. Siapa pun yang memilikinya bisa mengambil tip-mu. Tulis dan simpan secara pribadi: Mention, Oxy, dan Peable tidak pernah melihatnya dan tidak bisa memulihkannya."
+      },
+      "restore": {
+        "title": "Pulihkan dompetmu",
+        "placeholder": "Frasa pemulihan",
+        "action": "Pulihkan",
+        "done": "Dompet dipulihkan di perangkat ini.",
+        "mismatch": "Frasa itu bukan dompet yang terdaftar untuk akunmu.",
+        "invalid": "Itu bukan frasa pemulihan yang valid."
+      }
     }
   }
 }

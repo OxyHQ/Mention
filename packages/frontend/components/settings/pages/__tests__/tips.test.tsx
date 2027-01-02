@@ -13,7 +13,6 @@ const mockService = {
   settings: jest.fn(),
   setAcceptTips: jest.fn(),
 };
-const mockShowBottomSheet = jest.fn();
 const mockToast = jest.fn();
 let mockCanUsePrivateApi = true;
 jest.mock('@/services/tipService', () => ({
@@ -32,7 +31,6 @@ jest.mock('@oxy.so/services/ui/client', () => ({
     user: { id: 'viewer-1' },
     canUsePrivateApi: mockCanUsePrivateApi,
     isPrivateApiPending: false,
-    showBottomSheet: (...args: unknown[]) => mockShowBottomSheet(...args),
   }),
   OxyAuthPrompt: 'OxyAuthPrompt',
 }));
@@ -49,10 +47,13 @@ jest.mock('@oxy.so/bloom/settings-modal', () => ({
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGroupedSection'));
 jest.mock('@oxy.so/bloom/switch', () => ({ Switch: 'Switch' }));
+jest.mock('@/components/Tips/TipWalletPanel', () => ({ TipWalletPanel: 'TipWalletPanel' }));
 
 const ready: TipSettings = {
   acceptTips: true,
   wallet: 'ready',
+  walletSource: 'identity',
+  registeredWalletKey: null,
   received: {
     count: 2,
     fairBaseUnits: 750_000_000,
@@ -77,6 +78,8 @@ const ready: TipSettings = {
 const missing: TipSettings = {
   acceptTips: true,
   wallet: 'missing',
+  walletSource: null,
+  registeredWalletKey: null,
   received: { count: 0, fairBaseUnits: 0, recent: [] },
 };
 
@@ -136,7 +139,6 @@ describe('Settings → Tips', () => {
     );
     // No linking, confirming, or wallet prompt for a creator who already has a wallet.
     expect(buttons()).toHaveLength(0);
-    expect(mockShowBottomSheet).not.toHaveBeenCalled();
   });
 
   it('lets a creator switch tips off and on, and shows what they received', async () => {
@@ -161,16 +163,13 @@ describe('Settings → Tips', () => {
     expect(texts().some((t) => t.startsWith('From Someone'))).toBe(true);
   });
 
-  it('a creator with no wallet yet is told what creating one does, and can switch tips off all the same', async () => {
+  it('a creator whose device is making a wallet sees it is not ready, and can switch tips off all the same', async () => {
     mockService.settings.mockResolvedValue(missing);
     mockService.setAcceptTips.mockResolvedValue({ ...missing, acceptTips: false });
     await render();
-    expect(texts()).toEqual(
-      expect.arrayContaining([
-        catalogText('tips.settings.wallet.missing'),
-        catalogText('tips.settings.createWalletWhat'),
-      ]),
-    );
+    expect(texts()).toContain(catalogText('tips.settings.wallet.missing'));
+    // Nothing to link, and no prompt to leave for Oxy's Commons: the device sets it up by itself.
+    expect(hasButton(catalogText('tips.settings.createWallet'))).toBe(false);
     // Nothing to list until there is a wallet.
     expect(texts()).not.toContain(catalogText('tips.settings.receivedSection'));
     await act(async () => renderer.root.findByType('Switch' as never).props.onCheckedChange(false));
@@ -178,28 +177,20 @@ describe('Settings → Tips', () => {
     expect(mockService.setAcceptTips).toHaveBeenCalledWith(false);
   });
 
-  it('opens Oxy’s own Commons link sheet from the creator’s one tap, and checks again on demand', async () => {
+  it('checks again on demand, and shows the wallet once the device has registered it', async () => {
     mockService.settings.mockResolvedValue(missing);
     await render();
-    await act(async () => {
-      button(catalogText('tips.settings.createWallet')).props.onPress();
+    mockService.settings.mockResolvedValue({
+      ...ready,
+      walletSource: 'registered',
+      registeredWalletKey: `02${'ab'.repeat(32)}`,
     });
-    expect(mockShowBottomSheet).toHaveBeenCalledWith({ screen: 'LinkCommons' });
-
-    mockService.settings.mockResolvedValue(ready);
     await act(async () => {
       button(catalogText('tips.settings.refresh')).props.onPress();
     });
     await settle();
-    expect(hasButton(catalogText('tips.settings.createWallet'))).toBe(false);
-    expect(texts()).toContain(catalogText('tips.settings.wallet.ready'));
-  });
-
-  it('does not ask for a wallet when Oxy could not be asked about it', async () => {
-    mockService.settings.mockResolvedValue({ ...ready, wallet: 'unknown' });
-    await render();
-    expect(texts()).toContain(catalogText('tips.settings.wallet.unknown'));
-    expect(hasButton(catalogText('tips.settings.createWallet'))).toBe(false);
+    expect(texts()).toContain(catalogText('tips.settings.wallet.registered'));
+    expect(renderer.root.findAll((n) => (n.type as unknown) === 'TipWalletPanel')).toHaveLength(1);
   });
 
   it('says so when a setting could not be saved', async () => {
