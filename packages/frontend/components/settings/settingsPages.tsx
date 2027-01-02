@@ -1,3 +1,5 @@
+import { useMentionSettings } from '@/context/MentionSettingsContext';
+import { useAuth } from '@oxy.so/services/ui/client';
 import CommerceSettingsPage from './pages/commerce';
 import { RiShoppingBag3Line } from '@oxy.so/bloom/icons/RiShoppingBag3Line';
 import DeckSettingsPage from './pages/deck';
@@ -58,6 +60,8 @@ export interface MentionSettingsPages {
  */
 export function useMentionSettingsPages(): MentionSettingsPages {
   const { t } = useTranslation();
+  const { navigate } = useMentionSettings();
+  const { isAuthResolved, isAuthenticated } = useAuth();
   const pages = {
     commerce: {
       title: t('commerce.shop', { defaultValue: 'Shop' }),
@@ -195,12 +199,6 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       label: t('settings.title', { defaultValue: 'Settings' }),
       items: [
         {
-          key: 'commerce',
-          page: 'commerce',
-          label: pages.commerce.title,
-          icon: RiShoppingBag3Line,
-        },
-        {
           key: 'account',
           page: 'account',
           label: pages.account.title,
@@ -211,6 +209,12 @@ export function useMentionSettingsPages(): MentionSettingsPages {
           page: 'edit-profile',
           label: pages['edit-profile'].title,
           icon: OxyEdit,
+        },
+        {
+          key: 'commerce',
+          page: 'commerce',
+          label: pages.commerce.title,
+          icon: RiShoppingBag3Line,
         },
         {
           key: 'privacy',
@@ -302,6 +306,18 @@ export function useMentionSettingsPages(): MentionSettingsPages {
           label: pages.language.title,
           icon: RiGlobalLine,
         },
+        // The account menu's Plus destination owns platform availability
+        // and subscription state. Leave the dialog before navigating there.
+        ...(isAuthResolved && isAuthenticated
+          ? [
+              {
+                key: 'plus',
+                label: t('sidebar.accountMenu.plus'),
+                icon: RiSparklingLine,
+                onPress: () => navigate('/plus'),
+              },
+            ]
+          : []),
         {
           key: 'about',
           page: 'about',

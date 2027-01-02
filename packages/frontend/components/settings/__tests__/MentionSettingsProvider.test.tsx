@@ -79,6 +79,28 @@ it('opens after selected page and compact initial view commit, including reopeni
   expect(mockOpen.mock.results.at(-1)?.value).toEqual({ page: 'language', initialView: 'page' });
 });
 
+it('visits a child in the current dialog and starts a fresh visit for an external link', async () => {
+  await act(async () => {
+    renderer = TestRenderer.create(
+      <MentionSettingsProvider>
+        <Probe />
+      </MentionSettingsProvider>,
+    );
+  });
+  await act(async () => actions.open('about'));
+  expect(mockOpen).toHaveBeenCalledTimes(1);
+  await act(async () => actions.navigate('/settings/fediverse/transparency'));
+  expect(mockModal.page).toBe('fediverse/transparency');
+  expect(mockOpen).toHaveBeenCalledTimes(1);
+  expect(mockClose).not.toHaveBeenCalled();
+  expect(mockRouter.navigate).not.toHaveBeenCalled();
+  act(() => mockModal.onPageChange('about'));
+  expect(mockModal.page).toBe('about');
+  await act(async () => actions.open('privacy/blocked'));
+  expect(mockOpen).toHaveBeenCalledTimes(2);
+  expect(mockModal.page).toBe('privacy/blocked');
+});
+
 it('keeps subpages in one modal and waits for dismissal before SDK actions', async () => {
   act(() => {
     renderer = TestRenderer.create(

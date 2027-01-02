@@ -57,8 +57,11 @@ export function MentionSettingsProvider({ children }: PropsWithChildren) {
   const navigate = useCallback(
     (route: string) => {
       const next = settingsPageFromRoute(route);
-      if (next) open(next);
-      else afterClose(() => router.navigate(route as Href));
+      if (!next) return afterClose(() => router.navigate(route as Href));
+      // A link inside a settings page is a step in the current dialog.
+      // Reopening it would reset Bloom's Back history to the destination.
+      if (active.current && !pendingAction.current && next.includes('/')) setPage(next);
+      else open(next);
     },
     [open, afterClose, router],
   );
