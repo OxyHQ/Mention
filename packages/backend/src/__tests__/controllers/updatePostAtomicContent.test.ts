@@ -45,6 +45,7 @@ import { lockPostContent } from '../../db/posts/postRepository';
 import { claimPostEvaluation } from '../../db/posts/postEvaluationRepository';
 import { clearServiceScope, readPost, seedPost, serviceScope } from '../helpers/serviceFixtures';
 import { updatePost } from '../../controllers/posts/updatePost';
+import { OWN_POST_HOSTS } from '../../utils/ownPostLinks';
 const scope = serviceScope('atomic-native-edit');
 const USER_ID = scope.user('author');
 let id = '';
@@ -133,6 +134,14 @@ beforeEach(async () => {
 });
 afterEach(() => clearServiceScope(scope));
 describe('native author edit is one content revision', () => {
+  it('makes a link to one of our posts the quote it is, and drops it with the link', async () => {
+    const target = await seedPost(scope, { oxyUserId: USER_ID });
+    expect(await edit(`see https://${OWN_POST_HOSTS[0]}/p/${target.id}`)).toBe(200);
+    expect(await readPost(id)).toMatchObject({ quoteOf: target.id, type: 'quote' });
+    expect(await edit('no link any more')).toBe(200);
+    expect(await readPost(id)).toMatchObject({ quoteOf: null, type: 'text' });
+  });
+
   it('does not admit new languages with the previous body while an edit waits for the content lock', async () => {
     const unlock = await holdContent();
     const claim = claimPostEvaluation(id, release, new Date(Date.now() + 60_000));

@@ -119,6 +119,7 @@ import {
   serviceScope,
 } from '../helpers/serviceFixtures';
 import { feedController } from '../../controllers/feed.controller';
+import { OWN_POST_HOSTS } from '../../utils/ownPostLinks';
 
 const scope = serviceScope('profile-link-mention-reply');
 
@@ -177,6 +178,28 @@ beforeEach(() => {
   );
   hoisted.findActorByUri.mockResolvedValue(null);
   hoisted.findActorByAcct.mockResolvedValue(null);
+});
+
+describe('createReply — a pasted link to one of our posts', () => {
+  it('is stored as the quote it is', async () => {
+    const parent = await seedPost(scope, { oxyUserId: PARENT_AUTHOR_ID });
+    const linked = await seedPost(scope, { oxyUserId: PARENT_AUTHOR_ID });
+    const { res, captured } = buildResponse();
+    await feedController.createReply(
+      {
+        accessToken: 'test-viewer-session',
+        body: {
+          postId: parent.id,
+          content: { text: `see https://${OWN_POST_HOSTS[0]}/p/${linked.id}` },
+        },
+        user: { id: USER_ID },
+      } as never,
+      res as never,
+    );
+    expect(captured.status).toBe(201);
+    const [reply] = (await readScopePosts(scope)).filter((row) => row.parentPostId === parent.id);
+    expect(reply.quoteOf).toBe(linked.id);
+  });
 });
 
 describe('createReply — a pasted profile link becomes a real mention', () => {

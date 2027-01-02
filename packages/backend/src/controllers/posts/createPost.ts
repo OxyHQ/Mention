@@ -613,8 +613,7 @@ export const createPost = async (req: AuthRequest, res: Response) => {
     if (postStatus === 'published') {
       const parentIdForAffinity = parentPostId || in_reply_to_status_id;
       const affinityTargets: Array<{ targetPostId: string; type: 'quote' | 'reply' }> = [];
-      if (quoted_post_id)
-        affinityTargets.push({ targetPostId: String(quoted_post_id), type: 'quote' });
+      if (post.quoteOf) affinityTargets.push({ targetPostId: post.quoteOf, type: 'quote' });
       if (parentIdForAffinity)
         affinityTargets.push({ targetPostId: String(parentIdForAffinity), type: 'reply' });
 

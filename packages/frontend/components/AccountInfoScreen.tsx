@@ -175,7 +175,7 @@ function AccountInfoContent({
   const pronouns = profileData.pronouns ? PRONOUN_LABELS[profileData.pronouns] : undefined;
   const hasAccountDetails =
     Boolean(joinDate) ||
-    Boolean(profileData.primaryLocation) ||
+    Boolean(profileData.locationsLabel) ||
     Boolean(websiteUrl) ||
     hasUsernameChanges ||
     Boolean(profileData.connectedVia);
@@ -288,11 +288,11 @@ function AccountInfoContent({
             />
           )}
 
-          {profileData.primaryLocation && (
+          {profileData.locationsLabel && (
             <GroupedSectionItem
               icon={<RowIcon icon={RiMapPinLine} />}
               title={t('profile.about.basedIn', { defaultValue: 'Account based in' })}
-              value={profileData.primaryLocation}
+              value={profileData.locationsLabel}
             />
           )}
 

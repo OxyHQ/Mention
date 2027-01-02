@@ -1993,7 +1993,35 @@
     "leftRoom": "Tu as quitté le salon",
     "leaveRoomFailed": "Impossible de quitter le salon",
     "reportThankYou": "Merci de nous aider à garder la communauté sûre.",
-    "reportFailed": "Impossible d'envoyer le signalement."
+    "reportFailed": "Impossible d'envoyer le signalement.",
+    "category": {
+      "label": "Catégorie",
+      "news": "Actualités",
+      "music": "Musique",
+      "talk": "Discussion",
+      "sports": "Sport",
+      "culture": "Culture",
+      "education": "Éducation",
+      "technology": "Technologie",
+      "business": "Économie",
+      "entertainment": "Divertissement",
+      "lifestyle": "Style de vie",
+      "other": "Autre"
+    },
+    "language": {
+      "label": "Langue",
+      "hint": "Laissées vides, la langue et la catégorie viennent de votre profil."
+    },
+    "filter": {
+      "noMatchTitle": "Aucune salle ne correspond",
+      "noMatchSubtitle": "Essayez une autre catégorie ou une autre langue.",
+      "clear": "Effacer les filtres"
+    },
+    "radio": {
+      "label": "Diffusion officielle de {{station}}, lue depuis son site web",
+      "officialSite": "Site officiel",
+      "licence": "Licence : {{licence}}"
+    }
   },
   "screens": {
     "saved": {

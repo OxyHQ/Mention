@@ -1993,7 +1993,35 @@
     "leftRoom": "Has salido de la sala",
     "leaveRoomFailed": "No se pudo salir de la sala",
     "reportThankYou": "Gracias por ayudar a mantener nuestra comunidad segura.",
-    "reportFailed": "No se pudo enviar el reporte."
+    "reportFailed": "No se pudo enviar el reporte.",
+    "category": {
+      "label": "Categoría",
+      "news": "Noticias",
+      "music": "Música",
+      "talk": "Charla",
+      "sports": "Deportes",
+      "culture": "Cultura",
+      "education": "Educación",
+      "technology": "Tecnología",
+      "business": "Negocios",
+      "entertainment": "Entretenimiento",
+      "lifestyle": "Estilo de vida",
+      "other": "Otros"
+    },
+    "language": {
+      "label": "Idioma",
+      "hint": "Si lo dejas vacío, el idioma y la categoría se toman de tu perfil."
+    },
+    "filter": {
+      "noMatchTitle": "Ninguna sala coincide",
+      "noMatchSubtitle": "Prueba con otra categoría u otro idioma.",
+      "clear": "Quitar filtros"
+    },
+    "radio": {
+      "label": "Emisión oficial de {{station}}, reproducida desde su web",
+      "officialSite": "Sitio oficial",
+      "licence": "Licencia: {{licence}}"
+    }
   },
   "screens": {
     "saved": {

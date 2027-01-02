@@ -122,6 +122,10 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     scope: 'whole-table',
     reason: 'Every federated post with a null quote_of whose body renders as `RE: <url>`.',
   },
+  backfillLinkedPostQuotes: {
+    scope: 'whole-table',
+    reason: 'Every post without a quote whose body or link card names one of our hosts.',
+  },
   stripRenderedQuoteMarkers: {
     scope: 'whole-table',
     reason:

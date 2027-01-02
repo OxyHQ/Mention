@@ -1969,7 +1969,35 @@
     "leftRoom": "आपने रूम छोड़ दिया है",
     "leaveRoomFailed": "रूम छोड़ने में विफल",
     "reportThankYou": "हमारे समुदाय को सुरक्षित रखने में मदद के लिए धन्यवाद।",
-    "reportFailed": "रिपोर्ट भेजने में विफल।"
+    "reportFailed": "रिपोर्ट भेजने में विफल।",
+    "category": {
+      "label": "श्रेणी",
+      "news": "समाचार",
+      "music": "संगीत",
+      "talk": "बातचीत",
+      "sports": "खेल",
+      "culture": "संस्कृति",
+      "education": "शिक्षा",
+      "technology": "प्रौद्योगिकी",
+      "business": "व्यापार",
+      "entertainment": "मनोरंजन",
+      "lifestyle": "जीवनशैली",
+      "other": "अन्य"
+    },
+    "language": {
+      "label": "भाषा",
+      "hint": "खाली छोड़ने पर भाषा और श्रेणी आपकी प्रोफ़ाइल से ली जाती हैं।"
+    },
+    "filter": {
+      "noMatchTitle": "कोई रूम मेल नहीं खाता",
+      "noMatchSubtitle": "कोई दूसरी श्रेणी या भाषा आज़माएँ।",
+      "clear": "फ़िल्टर हटाएँ"
+    },
+    "radio": {
+      "label": "{{station}} का आधिकारिक प्रसारण, उसकी वेबसाइट से चलाया जा रहा है",
+      "officialSite": "आधिकारिक साइट",
+      "licence": "लाइसेंस: {{licence}}"
+    }
   },
   "screens": {
     "saved": {

@@ -40,6 +40,7 @@ import {
   quotedPostUrlMatcher,
   postPreviewableUrls,
 } from '../../utils/clarityDocuments';
+import { OWN_POST_HOSTS } from '../../utils/ownPostLinks';
 
 function document(url: string) {
   return {
@@ -481,5 +482,13 @@ describe('quoted post links', () => {
       'https://c.example',
       'https://d.example',
     ]);
+  });
+
+  it('name the link the quoting post carries, as its author wrote it', () => {
+    const pasted = `https://${OWN_POST_HOSTS[0]}/p/q1?utm_source=x`;
+    const other = `https://${OWN_POST_HOSTS[0]}/p/q2`;
+    const quoted = quotedPostUrls({ id: 'q1' }, `see ${pasted} and ${other}`);
+    expect(quoted).toContain(pasted);
+    expect(quoted).not.toContain(other);
   });
 });

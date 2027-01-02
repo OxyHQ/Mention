@@ -10,7 +10,7 @@ import type { ProfileMetaProps } from './types';
 
 /**
  * Profile metadata component
- * Displays location and join date
+ * Displays the saved locations and join date
  */
 export const ProfileMeta = memo(function ProfileMeta({
   location,
@@ -42,9 +42,9 @@ export const ProfileMeta = memo(function ProfileMeta({
   return (
     <View className="flex-row flex-wrap mb-3 gap-x-4 gap-y-1">
       {hasLocation && (
-        <View className="flex-row items-center gap-1">
+        <View className="flex-row items-center gap-1 max-w-full">
           <RiMapPinLine width={16} height={16} fill={colors.textSecondary} />
-          <Text className="text-muted-foreground text-[15px]">{location}</Text>
+          <Text className="text-muted-foreground text-[15px] shrink">{location}</Text>
         </View>
       )}
 

@@ -1969,7 +1969,35 @@
     "leftRoom": "You have left the room",
     "leaveRoomFailed": "Failed to leave room",
     "reportThankYou": "Thank you for helping keep our community safe.",
-    "reportFailed": "Failed to submit report."
+    "reportFailed": "Failed to submit report.",
+    "category": {
+      "label": "Category",
+      "news": "News",
+      "music": "Music",
+      "talk": "Talk",
+      "sports": "Sports",
+      "culture": "Culture",
+      "education": "Education",
+      "technology": "Technology",
+      "business": "Business",
+      "entertainment": "Entertainment",
+      "lifestyle": "Lifestyle",
+      "other": "Other"
+    },
+    "language": {
+      "label": "Language",
+      "hint": "Left empty, the language and category come from your profile."
+    },
+    "filter": {
+      "noMatchTitle": "No rooms match",
+      "noMatchSubtitle": "Try another category or language.",
+      "clear": "Clear filters"
+    },
+    "radio": {
+      "label": "Official broadcast from {{station}}, played from its website",
+      "officialSite": "Official site",
+      "licence": "Licence: {{licence}}"
+    }
   },
   "screens": {
     "saved": {

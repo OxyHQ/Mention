@@ -10,6 +10,44 @@ export const syraLinkedClient: LinkedHttpClient['client'] = oxyServices.createLi
 
 const logger = createLogger('SyraApi');
 
+/** What a room is about: the set Syra's `rooms.category` holds. */
+export const ROOM_CATEGORIES = [
+  'news',
+  'music',
+  'talk',
+  'sports',
+  'culture',
+  'education',
+  'technology',
+  'business',
+  'entertainment',
+  'lifestyle',
+  'other',
+] as const;
+export type RoomCategory = (typeof ROOM_CATEGORIES)[number];
+
+/**
+ * The radio a room broadcasts: whose stream it is and where its own site is. Syra
+ * sends it only on an official radio room, and never with the stream URL.
+ */
+export interface RoomRadio {
+  id: string;
+  stationName: string;
+  officialSiteUrl: string;
+  /** The licence the station broadcasts under, for one that asks to be credited. */
+  licence?: { name: string; url: string };
+}
+
+/** The server-side filters and ranking hint of a room listing. */
+export interface RoomListFilters {
+  category?: RoomCategory;
+  /** Only rooms in this language (a primary subtag such as `es`). */
+  language?: string;
+  /** Rank rooms in this language higher; never hides the others. */
+  preferLanguage?: string;
+  sort?: 'trending';
+}
+
 export interface Room {
   _id: string;
   id?: string;
@@ -27,6 +65,9 @@ export interface Room {
   speakers: string[];
   maxParticipants?: number;
   topic?: string | null;
+  category?: RoomCategory | null;
+  language?: string | null;
+  radio?: RoomRadio | null;
   stats?: {
     peakListeners: number;
     totalJoined: number;
@@ -45,6 +86,34 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : undefined;
 }
 
+function parseCategory(value: unknown): RoomCategory | null {
+  return typeof value === 'string' && (ROOM_CATEGORIES as readonly string[]).includes(value)
+    ? (value as RoomCategory)
+    : null;
+}
+
+/** A radio needs all three fields; anything less is no radio, not a half-labelled one. */
+function parseRadio(value: unknown): RoomRadio | null {
+  const radio = asRecord(value);
+  if (
+    !radio ||
+    typeof radio.id !== 'string' ||
+    typeof radio.stationName !== 'string' ||
+    typeof radio.officialSiteUrl !== 'string'
+  ) {
+    return null;
+  }
+  const licence = asRecord(radio.licence);
+  return {
+    id: radio.id,
+    stationName: radio.stationName,
+    officialSiteUrl: radio.officialSiteUrl,
+    ...(typeof licence?.name === 'string' && typeof licence.url === 'string'
+      ? { licence: { name: licence.name, url: licence.url } }
+      : {}),
+  };
+}
+
 function parseRoom(value: unknown): Room | null {
   const room = asRecord(value);
   if (
@@ -57,8 +126,15 @@ function parseRoom(value: unknown): Room | null {
     return null;
   }
 
+  // A category outside the known set, or a half-described radio, is dropped rather
+  // than passed through: the screens key translations and links off them.
+  const { category: rawCategory, radio: rawRadio, ...rest } = room;
+  const category = parseCategory(rawCategory);
+  const radio = parseRadio(rawRadio);
   return {
-    ...(room as unknown as Room),
+    ...(rest as unknown as Room),
+    ...(category ? { category } : {}),
+    ...(radio ? { radio } : {}),
     type: room.type === 'stage' || room.type === 'broadcast' ? room.type : 'talk',
     participants: Array.isArray(room.participants)
       ? room.participants.filter((id): id is string => typeof id === 'string')
@@ -69,10 +145,16 @@ function parseRoom(value: unknown): Room | null {
   };
 }
 
-async function getRooms(status?: string): Promise<Room[]> {
+async function getRooms(status?: string, filters: RoomListFilters = {}): Promise<Room[]> {
+  const params: Record<string, string> = {};
+  if (status) params.status = status;
+  if (filters.category) params.category = filters.category;
+  if (filters.language) params.language = filters.language;
+  if (filters.preferLanguage) params.preferLanguage = filters.preferLanguage;
+  if (filters.sort) params.sort = filters.sort;
   try {
     const response = await syraLinkedClient.get<unknown>('/rooms', {
-      params: status ? { status } : undefined,
+      params: Object.keys(params).length > 0 ? params : undefined,
     });
     const envelope = asRecord(response);
     const raw = envelope?.rooms ?? envelope?.data ?? response;
@@ -116,8 +198,8 @@ export const roomsService = {
   leaveRoom: (id: string) => runRoomCommand(id, 'leave'),
 };
 
-export async function getLiveRooms(status = 'live'): Promise<Room[]> {
-  return getRooms(status);
+export async function getLiveRooms(status = 'live', filters?: RoomListFilters): Promise<Room[]> {
+  return getRooms(status, filters);
 }
 
 export async function getLiveUsers(): Promise<LiveUserEntry[]> {

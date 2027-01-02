@@ -945,7 +945,7 @@ export function attachNestedContext(
   }
 
   const context = buildContext(post);
-  const quotedUrls = quoteOf ? quotedPostUrls(recordsById.get(quoteOf)) : [];
+  const quotedUrls = quoteOf ? quotedPostUrls(recordsById.get(quoteOf), summary.content?.text) : [];
 
   return {
     ...summary,

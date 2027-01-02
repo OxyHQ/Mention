@@ -8,6 +8,7 @@ import { createCache } from './cache';
 import { getClarityClient } from './clarityClient';
 import { extractUrls } from './extractUrls';
 import { logger } from './logger';
+import { OWN_WEB_HOSTS, ownPostLinks } from './ownPostLinks';
 import { networkUrlOf } from './federation/mirrorTransports';
 
 /**
@@ -19,38 +20,6 @@ import { networkUrlOf } from './federation/mirrorTransports';
  */
 
 /**
- * The hosts whose `/@alice` URLs name a user in OUR namespace.
- *
- * These must be the same hosts the app recognises
- * (`main:packages/frontend/utils/ownProfileLinks.ts`, which derives its list from the
- * app's `WEB_BASE_URL` and is shared by the reader's linkifier and the composer's
- * mention summary), because the decisions are halves of one behaviour: the
- * renderer turns such a URL into a mention, and {@link previewableUrls} withholds
- * the preview card that would otherwise sit under it. If the lists disagree the
- * reader sees the mismatch — a mention with a redundant card, or a link that lost
- * its card for no visible reason.
- *
- * The federation domain rather than `FRONTEND_URL`: they agree in production,
- * but `FRONTEND_URL` is a CORS origin and is `http://localhost:8110` in
- * development, where the app's own base URL is not. `ACTOR_DOMAIN` defaults to
- * the same value and is only distinct when actor URIs are served elsewhere. Read
- * from `config` (the same values `connectors/activitypub/constants` exports) so a
- * link-card helper does not reach into the ActivityPub connector.
- *
- * Plus every web host (`config.web.hosts`: `MENTION_WEB_ORIGIN` and its aliases,
- * mention.earth and mention.org on the public instance), the same hosts the app
- * adds from `WEB_ALIAS_HOSTS`: a profile served on mention.org is ours too
- * (docs/mention-org-domain-move.md).
- */
-const OWN_PROFILE_HOSTS: readonly string[] = [
-  ...new Set(
-    [config.federation.domain, config.federation.actorDomain, ...config.web.hosts].filter(
-      (host): host is string => Boolean(host),
-    ),
-  ),
-];
-
-/**
  * True when a URL names a profile on this instance — the URLs the reader is
  * shown a MENTION for rather than a link.
  *
@@ -59,7 +28,7 @@ const OWN_PROFILE_HOSTS: readonly string[] = [
  * parse per extracted link and no I/O.
  */
 export function isOwnProfileLink(url: string): boolean {
-  return ownProfileUrlHandle(url, OWN_PROFILE_HOSTS) !== undefined;
+  return ownProfileUrlHandle(url, OWN_WEB_HOSTS) !== undefined;
 }
 
 /**
@@ -101,12 +70,17 @@ export function postPreviewableUrls(
  * spelling of each when it is a mirror's, and our own `/p/<id>` page. A quote
  * embed already shows that post, so a link to it in the body must not also get a
  * card. A federated note often ends with exactly that link (X, Mastodon `RE:`).
+ *
+ * `body` adds the link the quoting post itself carries, in whatever spelling its
+ * author pasted (an alias host, a `?utm` query, the ActivityPub object): a quote
+ * made from a link (`services/posts/linkedPostQuote`) keeps it in its body.
  */
 export function quotedPostUrls(
   quoted:
     | { id?: string; federation?: { url?: string; activityId?: string } | null }
     | null
     | undefined,
+  body?: string | null,
 ): string[] {
   if (!quoted) return [];
   const urls = [quoted.federation?.url, quoted.federation?.activityId].filter(
@@ -119,6 +93,7 @@ export function quotedPostUrls(
     if (upstream) out.add(upstream);
   }
   if (quoted.id && config.frontendUrl) out.add(`${config.frontendUrl}/p/${quoted.id}`);
+  for (const { url, postId } of ownPostLinks(body ?? '')) if (postId === quoted.id) out.add(url);
   return [...out];
 }
 

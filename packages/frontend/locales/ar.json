@@ -2065,7 +2065,35 @@
     "leftRoom": "لقد غادرت الغرفة",
     "leaveRoomFailed": "فشلت مغادرة الغرفة",
     "reportThankYou": "شكرًا لمساعدتك في الحفاظ على أمان مجتمعنا.",
-    "reportFailed": "فشل إرسال البلاغ."
+    "reportFailed": "فشل إرسال البلاغ.",
+    "category": {
+      "label": "الفئة",
+      "news": "أخبار",
+      "music": "موسيقى",
+      "talk": "حوار",
+      "sports": "رياضة",
+      "culture": "ثقافة",
+      "education": "تعليم",
+      "technology": "تقنية",
+      "business": "أعمال",
+      "entertainment": "ترفيه",
+      "lifestyle": "نمط الحياة",
+      "other": "أخرى"
+    },
+    "language": {
+      "label": "اللغة",
+      "hint": "إذا تركتها فارغة، تؤخذ اللغة والفئة من ملفك الشخصي."
+    },
+    "filter": {
+      "noMatchTitle": "لا توجد غرف مطابقة",
+      "noMatchSubtitle": "جرّب فئة أو لغة أخرى.",
+      "clear": "مسح عوامل التصفية"
+    },
+    "radio": {
+      "label": "بث رسمي من {{station}}، يُشغَّل من موقعه الإلكتروني",
+      "officialSite": "الموقع الرسمي",
+      "licence": "الترخيص: {{licence}}"
+    }
   },
   "screens": {
     "saved": {
