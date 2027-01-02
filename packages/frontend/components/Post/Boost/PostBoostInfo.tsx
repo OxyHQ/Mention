@@ -18,7 +18,7 @@ export function openPostBoostInfo(promotion: PaidPromotion): void {
   const title = i18n.t('promotion.postInfo');
   void presentSheet(
     (surface) => <PostBoostInfo promotion={promotion} onClose={() => surface.dismiss()} />,
-    { label: title, header: { title, largeTitle: false }, contentPadding: 16 },
+    { label: title, header: { title, largeTitle: false } },
   );
 }
 
@@ -36,7 +36,7 @@ export function PostBoostInfo({
   const name = payer?.displayName ? `${payer.displayName} (${handle})` : handle;
 
   return (
-    <View className="gap-3 pb-3">
+    <View className="gap-3 px-4 pb-6">
       <Text className="font-semibold">{t('promotion.boosted')}</Text>
       {payer ? <Text>{t('promotion.paidBy', { payer: name })}</Text> : null}
       {promotion.isDonation && <Text>{t('promotion.donation')}</Text>}
