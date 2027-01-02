@@ -2381,6 +2381,11 @@
       "noContentWarning": {
         "label": "İçerik uyarısı yok",
         "description": "İçerik uyarısının ardındaki gönderileri önerilerinden uzak tutar; yazarını takip ediyorsan hariç."
+      },
+      "lessLikeThis": {
+        "title": "Daha az görmek istediğin gönderiler",
+        "unavailable": "Bu gönderi artık kullanılamıyor",
+        "loadFailed": "Yüklenemediler"
       }
     },
     "interstitial": {
@@ -2583,7 +2588,13 @@
     "userMuted": "@{{username}} susturuldu",
     "thankYouReport": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler.",
     "failedToSubmitReport": "Bildirim gönderilemedi. Lütfen tekrar dene.",
-    "readInAnotherLanguage": "Başka bir dilde oku"
+    "readInAnotherLanguage": "Başka bir dilde oku",
+    "lessLikeThis": "Bunun gibilerini daha az göster",
+    "lessLikeThisDone": "Anlaşıldı. Bildirdiğin için teşekkürler.",
+    "lessLikeThisUndo": "Geri al",
+    "lessLikeThisUndone": "Geri alındı. Akış yenilendiğinde gönderi geri gelir.",
+    "lessLikeThisFailed": "Kaydedilemedi. Tekrar dene.",
+    "lessLikeThisUndoFailed": "Geri alınamadı. Tekrar dene."
   },
   "replyPreferences": {
     "linear": "Düz",

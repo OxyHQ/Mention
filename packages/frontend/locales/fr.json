@@ -2406,6 +2406,11 @@
       "noContentWarning": {
         "label": "Aucun avertissement de contenu",
         "description": "Exclut de vos recommandations les publications masquées par un avertissement de contenu, sauf si vous suivez leur auteur."
+      },
+      "lessLikeThis": {
+        "title": "Publications que vous avez demandé à moins voir",
+        "unavailable": "Cette publication n'est plus disponible",
+        "loadFailed": "Impossible de les charger"
       }
     },
     "interstitial": {
@@ -2608,7 +2613,13 @@
     "userMuted": "@{{username}} a été masqué",
     "thankYouReport": "Merci de nous aider à garder la communauté sûre.",
     "failedToSubmitReport": "Impossible d'envoyer le signalement. Réessaie.",
-    "readInAnotherLanguage": "Lire dans une autre langue"
+    "readInAnotherLanguage": "Lire dans une autre langue",
+    "lessLikeThis": "Voir moins de contenus de ce type",
+    "lessLikeThisDone": "C'est noté. Merci de nous l'avoir dit.",
+    "lessLikeThisUndo": "Annuler",
+    "lessLikeThisUndone": "Annulé. La publication réapparaît à l'actualisation du fil.",
+    "lessLikeThisFailed": "Impossible d'enregistrer. Réessayez.",
+    "lessLikeThisUndoFailed": "Impossible d'annuler. Réessayez."
   },
   "replyPreferences": {
     "linear": "Linéaire",

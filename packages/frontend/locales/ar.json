@@ -2481,6 +2481,11 @@
       "noContentWarning": {
         "label": "بلا تحذيرات محتوى",
         "description": "يُبقي المنشورات المخفية خلف تحذير محتوى خارج توصياتك، إلا إذا كنت تتابع صاحبها."
+      },
+      "lessLikeThis": {
+        "title": "منشورات طلبت رؤية أقل منها",
+        "unavailable": "لم يعد هذا المنشور متاحًا",
+        "loadFailed": "تعذّر تحميلها"
       }
     },
     "interstitial": {
@@ -2683,7 +2688,13 @@
     "userMuted": "تم كتم @{{username}}",
     "thankYouReport": "شكرًا لمساعدتك في الحفاظ على أمان مجتمعنا.",
     "failedToSubmitReport": "فشل إرسال البلاغ. يرجى إعادة المحاولة.",
-    "readInAnotherLanguage": "القراءة بلغة أخرى"
+    "readInAnotherLanguage": "القراءة بلغة أخرى",
+    "lessLikeThis": "عرض أقل من هذا النوع",
+    "lessLikeThisDone": "تم. شكرًا لإخبارنا.",
+    "lessLikeThisUndo": "تراجع",
+    "lessLikeThisUndone": "تم التراجع. سيعود المنشور عند تحديث الموجز.",
+    "lessLikeThisFailed": "تعذّر الحفظ. حاول مرة أخرى.",
+    "lessLikeThisUndoFailed": "تعذّر التراجع. حاول مرة أخرى."
   },
   "replyPreferences": {
     "linear": "خطّي",

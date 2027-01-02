@@ -2381,6 +2381,11 @@
       "noContentWarning": {
         "label": "No content warnings",
         "description": "Keep posts behind a content warning out of your recommendations, unless you follow the author."
+      },
+      "lessLikeThis": {
+        "title": "Posts you asked to see less of",
+        "unavailable": "This post is no longer available",
+        "loadFailed": "Could not load them"
       }
     },
     "interstitial": {
@@ -2583,7 +2588,13 @@
     "userMuted": "@{{username}} has been muted",
     "thankYouReport": "Thank you for helping keep our community safe.",
     "failedToSubmitReport": "Failed to submit report. Please try again.",
-    "readInAnotherLanguage": "Read in another language"
+    "readInAnotherLanguage": "Read in another language",
+    "lessLikeThis": "Show less like this",
+    "lessLikeThisDone": "Got it. Thanks for telling us.",
+    "lessLikeThisUndo": "Undo",
+    "lessLikeThisUndone": "Undone. The post returns when the feed refreshes.",
+    "lessLikeThisFailed": "Could not save that. Try again.",
+    "lessLikeThisUndoFailed": "Could not undo that. Try again."
   },
   "replyPreferences": {
     "linear": "Linear",

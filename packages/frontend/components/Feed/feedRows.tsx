@@ -120,6 +120,7 @@ export interface BuildFeedRowsParams {
   type: FeedType;
   currentUserId?: string;
   blockedSet: ReadonlySet<string>;
+  hiddenRecommendations?: ReadonlySet<string>;
   threaded?: boolean;
   threadPostId?: string;
   /** Server-decided recommendation-card placements for the accumulated feed. */
@@ -233,6 +234,7 @@ export function buildFeedRows({
   type,
   currentUserId,
   blockedSet,
+  hiddenRecommendations,
   threaded,
   threadPostId,
   interstitials,
@@ -250,6 +252,8 @@ export function buildFeedRows({
       const uniqueSliceItems = slice.items.filter((sliceItem) => {
         const post = sliceItem.post as FeedItem;
         if (!post?.id) return false;
+        if (hiddenRecommendations?.size && hiddenRecommendations.has(displayedPostId(post)))
+          return false;
         if (leadingPostId && displayedPostId(post) === leadingPostId) return false;
         if (blockedSet.size > 0) {
           const authorId = post.user?.id;
@@ -308,8 +312,9 @@ export function buildFeedRows({
 
   const deduped = deduplicateItems(src, getItemKey);
   const visible =
-    blockedSet.size > 0
+    blockedSet.size > 0 || hiddenRecommendations?.size
       ? deduped.filter((item) => {
+          if (hiddenRecommendations?.has(displayedPostId(item))) return false;
           const authorId = item.user?.id;
           return authorId ? !blockedSet.has(authorId) : true;
         })

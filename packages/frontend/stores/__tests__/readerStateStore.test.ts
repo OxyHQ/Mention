@@ -4,6 +4,7 @@ import {
   patchPostTranslation,
   resetReaderState,
   setReaderFlag,
+  setRecommendationFeedback,
   useReaderStateStore,
 } from '../readerStateStore';
 
@@ -36,4 +37,20 @@ it('forgets everything on a viewer switch and drops writes started before it', (
 
   expect(posts().size).toBe(0);
   expect(useReaderStateStore.getState().flags.size).toBe(0);
+});
+
+it('bounds recommendation removals, preserves unaffected sets and clears each surface on undo', () => {
+  const hidden = () => useReaderStateStore.getState().hiddenRecommendations;
+  setRecommendationFeedback('keep', 'photos');
+  const photos = hidden().get('photos');
+  for (let i = 0; i <= MAX_READER_ENTRIES; i++) setRecommendationFeedback(String(i), 'videos');
+  expect(hidden().get('videos')?.size).toBe(MAX_READER_ENTRIES);
+  expect(hidden().get('videos')?.has('0')).toBe(false);
+  setRecommendationFeedback('1', 'for_you');
+  setRecommendationFeedback('1', null);
+  expect(hidden().has('for_you')).toBe(false);
+  expect(hidden().get('videos')?.has('1')).toBe(false);
+  expect(hidden().get('photos')).toBe(photos);
+  resetReaderState();
+  expect(hidden().size).toBe(0);
 });

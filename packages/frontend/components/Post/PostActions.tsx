@@ -7,6 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
+import { OxyEyeOff } from '@oxy.so/bloom/icons/OxyEyeOff';
 import { OxyDotsHorizontal } from '@oxy.so/bloom/icons/OxyDotsHorizontal';
 import type { TFunction } from 'i18next';
 import type { AccessibilityActionEvent } from 'react-native';
@@ -57,6 +58,7 @@ interface Props {
   onLike: () => boolean | undefined;
   onSave: () => void;
   onShare: () => void;
+  onShowLess?: () => void;
   /** A screen may anchor a share menu in place of the default one-tap action. */
   shareAction?: React.ReactElement;
   /**
@@ -97,6 +99,7 @@ const PostActions: React.FC<Props> = ({
   onLike,
   onSave,
   onShare,
+  onShowLess,
   shareAction,
   onSendInAllo,
   postId,
@@ -150,6 +153,14 @@ const PostActions: React.FC<Props> = ({
               <DropdownMenuItem leading={<ShareIcon size="sm" />} onPress={onShare}>
                 {t('videos.share')}
               </DropdownMenuItem>
+              {onShowLess ? (
+                <DropdownMenuItem
+                  leading={<OxyEyeOff width={20} height={20} />}
+                  onPress={onShowLess}
+                >
+                  {t('postActions.lessLikeThis')}
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : watch ? undefined : (

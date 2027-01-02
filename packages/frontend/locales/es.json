@@ -2406,6 +2406,11 @@
       "noContentWarning": {
         "label": "Sin avisos de contenido",
         "description": "Mantiene fuera de tus recomendaciones los posts tras un aviso de contenido, salvo si sigues a quien los publica."
+      },
+      "lessLikeThis": {
+        "title": "Publicaciones de las que pediste ver menos",
+        "unavailable": "Esta publicación ya no está disponible",
+        "loadFailed": "No se pudieron cargar"
       }
     },
     "interstitial": {
@@ -2608,7 +2613,13 @@
     "userMuted": "@{{username}} ha sido silenciado",
     "thankYouReport": "Gracias por ayudar a mantener nuestra comunidad segura.",
     "failedToSubmitReport": "Error al enviar el reporte. Por favor, inténtalo de nuevo.",
-    "readInAnotherLanguage": "Leer en otro idioma"
+    "readInAnotherLanguage": "Leer en otro idioma",
+    "lessLikeThis": "Mostrar menos como esto",
+    "lessLikeThisDone": "Entendido. Gracias por decírnoslo.",
+    "lessLikeThisUndo": "Deshacer",
+    "lessLikeThisUndone": "Deshecho. La publicación vuelve al actualizar el feed.",
+    "lessLikeThisFailed": "No se pudo guardar. Inténtalo de nuevo.",
+    "lessLikeThisUndoFailed": "No se pudo deshacer. Inténtalo de nuevo."
   },
   "replyPreferences": {
     "linear": "Lineal",

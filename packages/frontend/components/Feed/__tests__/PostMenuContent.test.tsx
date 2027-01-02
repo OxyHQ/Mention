@@ -30,6 +30,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useQueryClient: () => ({}),
+  useQuery: () => ({ isSuccess: true, data: true }),
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({

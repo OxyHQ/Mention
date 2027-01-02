@@ -44,6 +44,8 @@ export interface PostReaderEntry {
 }
 
 interface ReaderState {
+  /** Only the recommendation surface where the reader gave feedback. */
+  hiddenRecommendations: ReadonlyMap<string, ReadonlySet<string>>;
   posts: ReadonlyMap<string, PostReaderEntry>;
   /** On/off answers about things that are not posts — see {@link readerKeys}. */
   flags: ReadonlyMap<string, true>;
@@ -78,6 +80,7 @@ export const readerKeys = {
 let readerEpoch = 0;
 
 const emptyReaderState = (): ReaderState => ({
+  hiddenRecommendations: new Map(),
   posts: new Map(),
   flags: new Map(),
   dismissedInterstitialItems: new Map(),
@@ -220,5 +223,36 @@ export function dismissInterstitialItem(kind: FeedInterstitialKind, itemId: stri
     const next = new Map(state.dismissedInterstitialItems);
     next.set(kind, new Set(next.get(kind)).add(itemId));
     return { dismissedInterstitialItems: next };
+  });
+}
+
+export function useHiddenRecommendations(source: string): ReadonlySet<string> {
+  return useReaderSelect((state) => state.hiddenRecommendations.get(source) ?? NO_DISMISSED_ITEMS);
+}
+
+/** Keep the post available in profile, search and direct links. An undo
+ * from settings or the toast releases the post on every affected surface. */
+export function setRecommendationFeedback(postId: string, source: string | null): void {
+  useReaderStateStore.setState((state) => {
+    const hidden = state.hiddenRecommendations;
+    if (source) {
+      const ids = new Set(hidden.get(source));
+      ids.delete(postId);
+      ids.add(postId);
+      if (ids.size > MAX_READER_ENTRIES) {
+        const oldest = ids.values().next().value;
+        if (oldest !== undefined) ids.delete(oldest);
+      }
+      return { hiddenRecommendations: withEntry(hidden, source, ids) };
+    }
+    const next = new Map(hidden);
+    for (const [feed, ids] of hidden) {
+      if (!ids.has(postId)) continue;
+      const remaining = new Set(ids);
+      remaining.delete(postId);
+      if (remaining.size) next.set(feed, remaining);
+      else next.delete(feed);
+    }
+    return { hiddenRecommendations: next };
   });
 }

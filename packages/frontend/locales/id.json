@@ -2381,6 +2381,11 @@
       "noContentWarning": {
         "label": "Tanpa peringatan konten",
         "description": "Menjauhkan kiriman di balik peringatan konten dari rekomendasimu, kecuali kamu mengikuti penulisnya."
+      },
+      "lessLikeThis": {
+        "title": "Postingan yang ingin Anda lihat lebih sedikit",
+        "unavailable": "Postingan ini sudah tidak tersedia",
+        "loadFailed": "Tidak dapat memuatnya"
       }
     },
     "interstitial": {
@@ -2583,7 +2588,13 @@
     "userMuted": "@{{username}} telah dibisukan",
     "thankYouReport": "Terima kasih sudah membantu menjaga komunitas kita tetap aman.",
     "failedToSubmitReport": "Gagal mengirim laporan. Coba lagi.",
-    "readInAnotherLanguage": "Baca dalam bahasa lain"
+    "readInAnotherLanguage": "Baca dalam bahasa lain",
+    "lessLikeThis": "Tampilkan lebih sedikit yang seperti ini",
+    "lessLikeThisDone": "Dimengerti. Terima kasih sudah memberi tahu kami.",
+    "lessLikeThisUndo": "Urungkan",
+    "lessLikeThisUndone": "Diurungkan. Postingan kembali saat feed disegarkan.",
+    "lessLikeThisFailed": "Tidak dapat menyimpan. Coba lagi.",
+    "lessLikeThisUndoFailed": "Tidak dapat mengurungkan. Coba lagi."
   },
   "replyPreferences": {
     "linear": "Linear",

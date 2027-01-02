@@ -12,6 +12,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
+import { useRecommendationFeedback } from '@/hooks/useRecommendationFeedback';
+import { OxyEyeOff } from '@oxy.so/bloom/icons/OxyEyeOff';
 import { OxyGroup } from '@oxy.so/bloom/icons/OxyGroup';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { isMentionCommunity } from '@mention/shared-types/profileUrls';
@@ -117,6 +119,20 @@ export function PostMenuContent({
         ]
       : [];
 
+  const { showLess } = useRecommendationFeedback(
+    canUsePrivateApi ? user?.id : undefined,
+    post,
+    isPostDetail ? undefined : source,
+  );
+  const feedback = showLess
+    ? [
+        {
+          label: t('postActions.lessLikeThis'),
+          icon: <OxyEyeOff width={20} height={20} fill={theme.colors.textSecondary} />,
+          onPress: showLess,
+        },
+      ]
+    : [];
   const groups: PostMenuEntry[][] = [
     actions.insightsAction,
     replyHighlightActions({
@@ -135,7 +151,7 @@ export function PostMenuContent({
     actions.addToListAction,
     communityNoteAction,
     actions.communityModerationAction,
-    actions.muteReportAction,
+    [...feedback, ...actions.muteReportAction],
     actions.copyLinkAction,
   ].filter((group) => group.length > 0);
 

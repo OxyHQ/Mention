@@ -2381,6 +2381,11 @@
       "noContentWarning": {
         "label": "Keine Inhaltswarnungen",
         "description": "Hält Beiträge hinter einer Inhaltswarnung aus deinen Empfehlungen heraus, außer du folgst dem Autor."
+      },
+      "lessLikeThis": {
+        "title": "Beiträge, von denen du weniger sehen wolltest",
+        "unavailable": "Dieser Beitrag ist nicht mehr verfügbar",
+        "loadFailed": "Konnten nicht geladen werden"
       }
     },
     "interstitial": {
@@ -2583,7 +2588,13 @@
     "userMuted": "@{{username}} wurde stummgeschaltet",
     "thankYouReport": "Danke, dass du unsere Community sicher hältst.",
     "failedToSubmitReport": "Meldung konnte nicht gesendet werden. Bitte versuche es erneut.",
-    "readInAnotherLanguage": "In einer anderen Sprache lesen"
+    "readInAnotherLanguage": "In einer anderen Sprache lesen",
+    "lessLikeThis": "Weniger davon anzeigen",
+    "lessLikeThisDone": "Verstanden. Danke für den Hinweis.",
+    "lessLikeThisUndo": "Rückgängig",
+    "lessLikeThisUndone": "Rückgängig gemacht. Der Beitrag erscheint beim Aktualisieren des Feeds wieder.",
+    "lessLikeThisFailed": "Konnte nicht gespeichert werden. Versuche es erneut.",
+    "lessLikeThisUndoFailed": "Konnte nicht rückgängig gemacht werden. Versuche es erneut."
   },
   "replyPreferences": {
     "linear": "Linear",

@@ -2406,6 +2406,11 @@
       "noContentWarning": {
         "label": "Nessun avviso sui contenuti",
         "description": "Tiene fuori dai consigli i post dietro un avviso sui contenuti, a meno che tu non segua l’autore."
+      },
+      "lessLikeThis": {
+        "title": "Post di cui hai chiesto di vedere meno",
+        "unavailable": "Questo post non è più disponibile",
+        "loadFailed": "Impossibile caricarli"
       }
     },
     "interstitial": {
@@ -2608,7 +2613,13 @@
     "userMuted": "@{{username}} è stato silenziato",
     "thankYouReport": "Grazie per aver contribuito a mantenere sicura la nostra comunità.",
     "failedToSubmitReport": "Impossibile inviare la segnalazione. Riprova.",
-    "readInAnotherLanguage": "Leggi in un’altra lingua"
+    "readInAnotherLanguage": "Leggi in un’altra lingua",
+    "lessLikeThis": "Mostra meno contenuti simili",
+    "lessLikeThisDone": "Ricevuto. Grazie per avercelo detto.",
+    "lessLikeThisUndo": "Annulla",
+    "lessLikeThisUndone": "Annullato. Il post ritorna quando il feed si aggiorna.",
+    "lessLikeThisFailed": "Impossibile salvare. Riprova.",
+    "lessLikeThisUndoFailed": "Impossibile annullare. Riprova."
   },
   "replyPreferences": {
     "linear": "Lineare",

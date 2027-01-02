@@ -23,6 +23,8 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.pinnedPost(viewerId, 'profile-1'),
       viewerQueryKeys.scheduledPosts(viewerId),
       viewerQueryKeys.privateMentions(viewerId),
+      viewerQueryKeys.recommendationFeedback(viewerId, 'mine'),
+      viewerQueryKeys.recommendationFeedback(viewerId, 'availability'),
       viewerQueryKeys.privateMentionParticipants(viewerId, ['user-1']),
       viewerQueryKeys.feedsRoot(viewerId),
       viewerQueryKeys.feed(viewerId, 'custom', undefined, { customFeedId: 'feed-1' }),

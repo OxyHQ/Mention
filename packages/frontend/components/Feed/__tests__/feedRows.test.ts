@@ -100,6 +100,7 @@ function build(params: {
   items?: HydratedPost[];
   interstitials?: FeedInterstitialSlot[];
   blockedSet?: Set<string>;
+  hiddenRecommendations?: Set<string>;
 }): FeedRow[] {
   return buildFeedRows({
     leadingPostId: params.leadingPostId,
@@ -109,6 +110,7 @@ function build(params: {
     interstitials: params.interstitials,
     type: 'for_you',
     blockedSet: params.blockedSet ?? NO_BLOCKS,
+    hiddenRecommendations: params.hiddenRecommendations,
   });
 }
 
@@ -686,4 +688,16 @@ describe('social recommendation evidence', () => {
       expect(rows[0].kind === 'post' && rows[0].socialContext).toBeUndefined();
     }
   });
+});
+
+it('omits recommendations from flat pages and from slices before deriving thread connectors', () => {
+  const hiddenRecommendations = new Set(['a']);
+  const items = [post('a'), post('b')];
+  const slices = [threadSlice(['a', 'b'])];
+  expect(layout(build({ items, hiddenRecommendations }))).toEqual(['b']);
+  const rows = build({ slices, hiddenRecommendations });
+  expect(layout(rows)).toEqual(['b']);
+  expect(asPost(rows[0]).isThreadChild).toBeFalsy();
+  expect(layout(build({ slices }))).toEqual(['a', 'b']);
+  expect(layout(build({ items }))).toEqual(['a', 'b']);
 });

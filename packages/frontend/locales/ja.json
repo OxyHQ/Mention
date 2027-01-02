@@ -2381,6 +2381,11 @@
       "noContentWarning": {
         "label": "コンテンツ警告を表示しない",
         "description": "コンテンツ警告の付いた投稿をおすすめから除きます。フォロー中の相手の投稿は除きません。"
+      },
+      "lessLikeThis": {
+        "title": "表示を減らすよう指定した投稿",
+        "unavailable": "この投稿は表示できなくなりました",
+        "loadFailed": "読み込めませんでした"
       }
     },
     "interstitial": {
@@ -2583,7 +2588,13 @@
     "userMuted": "@{{username}}をミュートしました",
     "thankYouReport": "コミュニティの安全を守るためのご協力ありがとうございます。",
     "failedToSubmitReport": "報告を送信できませんでした。もう一度お試しください。",
-    "readInAnotherLanguage": "別の言語で読む"
+    "readInAnotherLanguage": "別の言語で読む",
+    "lessLikeThis": "このような投稿を減らす",
+    "lessLikeThisDone": "承知しました。ご意見ありがとうございます。",
+    "lessLikeThisUndo": "元に戻す",
+    "lessLikeThisUndone": "元に戻しました。フィードを更新すると投稿が再び表示されます。",
+    "lessLikeThisFailed": "保存できませんでした。もう一度お試しください。",
+    "lessLikeThisUndoFailed": "元に戻せませんでした。もう一度お試しください。"
   },
   "replyPreferences": {
     "linear": "時系列",

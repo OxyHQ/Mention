@@ -295,6 +295,8 @@ export const viewerQueryKeys = {
    * The viewer's private-mention conversations (`GET /posts/private-mentions`).
    * Only their participants may read them, so the key is never shared.
    */
+  recommendationFeedback: (viewerId: ViewerId, scope: 'mine' | 'availability') =>
+    [...viewerQueryKeys.postsRoot(viewerId), 'less-like-this', scope] as const,
   privateMentions: (viewerId: ViewerId) =>
     [...viewerQueryKeys.postsRoot(viewerId), 'private-mentions'] as const,
   /** The batched profile warm-up for the participants those conversations name. */

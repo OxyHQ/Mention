@@ -2381,6 +2381,11 @@
       "noContentWarning": {
         "label": "不推荐内容警告",
         "description": "将带有内容警告的帖子排除在推荐之外，除非你已关注作者。"
+      },
+      "lessLikeThis": {
+        "title": "你要求减少显示的帖子",
+        "unavailable": "该帖子已无法查看",
+        "loadFailed": "无法加载"
       }
     },
     "interstitial": {
@@ -2583,7 +2588,13 @@
     "userMuted": "已屏蔽 @{{username}}",
     "thankYouReport": "感谢你帮助维护社区安全。",
     "failedToSubmitReport": "提交举报失败，请重试。",
-    "readInAnotherLanguage": "用其他语言阅读"
+    "readInAnotherLanguage": "用其他语言阅读",
+    "lessLikeThis": "减少此类内容",
+    "lessLikeThisDone": "好的，感谢你的反馈。",
+    "lessLikeThisUndo": "撤销",
+    "lessLikeThisUndone": "已撤销。刷新信息流后该帖子会重新出现。",
+    "lessLikeThisFailed": "保存失败，请重试。",
+    "lessLikeThisUndoFailed": "撤销失败，请重试。"
   },
   "replyPreferences": {
     "linear": "平铺",

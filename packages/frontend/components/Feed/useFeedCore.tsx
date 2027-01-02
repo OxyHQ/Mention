@@ -15,6 +15,7 @@ import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '@oxy.so/core/logger';
 import { useFeedState } from '@/hooks/useFeedState';
+import { useHiddenRecommendations } from '@/stores/readerStateStore';
 import { useDeepCompareMemo } from '@/hooks/useDeepCompare';
 import { usePrivacyControls } from '@/hooks/usePrivacyControls';
 import { type FeedFilters, feedReceivesOwnNewPost, shallowFiltersEqual } from '@/utils/feedUtils';
@@ -150,6 +151,9 @@ export function useFeedCore(props: FeedProps) {
   }, [feedRefresh]);
   useFeedLiveUpdates(type, refreshSession, canUsePrivateApi);
 
+  const feedDescriptor = resolveFeedDescriptor(type, userId, filters);
+  const hiddenRecommendations = useHiddenRecommendations(feedDescriptor);
+
   // Slices (or items) into rows with thread state, the server's recommendation
   // cards spliced in, and a preview's bound applied.
   const allFeedRows = useDeepCompareMemo(
@@ -162,6 +166,7 @@ export function useFeedCore(props: FeedProps) {
         type,
         currentUserId,
         blockedSet,
+        hiddenRecommendations,
         threaded,
         threadPostId,
         leadingPostId: merged.leadingPostId,
@@ -174,6 +179,7 @@ export function useFeedCore(props: FeedProps) {
       type,
       currentUserId,
       blockedSet,
+      hiddenRecommendations,
       threaded,
       threadPostId,
       merged.leadingPostId,
@@ -249,7 +255,6 @@ export function useFeedCore(props: FeedProps) {
   // the feed is reloaded, so impressions count once per post per session.
   // `canUsePrivateApi` keeps an anonymous (or still-resolving) viewer from ever
   // POSTing, which would 401 `/feed/mtn/interactions` in a loop.
-  const feedDescriptor = resolveFeedDescriptor(type, userId, filters);
   const impressionTracker = useFeedImpressionTracker(
     feedDescriptor,
     JSON.stringify([currentUserId, reloadKey, impressionRefresh]),

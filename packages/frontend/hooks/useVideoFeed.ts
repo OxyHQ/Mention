@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react';
+import { useHiddenRecommendations } from '@/stores/readerStateStore';
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import { logger } from '@oxy.so/core/logger';
 import { loadVideoPagesUntilProgress } from '@/utils/video-feed-pagination';
 
@@ -103,11 +104,11 @@ export function useVideoFeed<T extends VideoIdentity>(options: Options<T>) {
       landing: navigation.target,
     }),
   );
-  if (
+  const resetting =
     state.owner.entry !== navigation.entry ||
     state.owner.viewerId !== options.viewerId ||
-    state.owner.reload !== reload
-  ) {
+    state.owner.reload !== reload;
+  if (resetting) {
     const selected = state.posts.find((post) => identity(post) === state.selectedKey);
     const viewerChanged =
       state.owner.entry === navigation.entry && state.owner.viewerId !== options.viewerId;
@@ -242,13 +243,52 @@ export function useVideoFeed<T extends VideoIdentity>(options: Options<T>) {
     },
     [state.owner, updateSession],
   );
+  // Preserve the underlying session so undo can restore a dismissed clip.
+  // Direct landings and Following remain independent of the ranked reel.
+  const hidden = useHiddenRecommendations(state.owner.feed);
+  const posts = useMemo(() => {
+    if (!hidden.size) return state.posts;
+    return state.posts.filter(
+      (post) => post.id === state.owner.landing?.postId || !hidden.has(post.id),
+    );
+  }, [state.posts, state.owner, hidden]);
+  const selected = posts.findIndex((post) => identity(post) === state.selectedKey);
+  if (!resetting && selected < 0 && state.selectedKey && posts.length !== state.posts.length) {
+    const previous = state.posts.findIndex((post) => identity(post) === state.selectedKey);
+    const next =
+      state.posts.slice(previous + 1).find((post) => !hidden.has(post.id)) ?? posts.at(-1);
+    setState({ ...state, selectedKey: next ? identity(next) : null });
+  }
+  useEffect(() => {
+    if (
+      options.focused &&
+      hidden.size &&
+      !posts.length &&
+      state.posts.length &&
+      !state.isLoading &&
+      state.hasMore &&
+      !state.hasLoadError &&
+      !state.loadingMore
+    )
+      void loadMore();
+  }, [
+    options.focused,
+    hidden,
+    posts.length,
+    state.posts.length,
+    state.isLoading,
+    state.hasMore,
+    state.hasLoadError,
+    state.loadingMore,
+    loadMore,
+  ]);
   // A delayed pager callback belongs to the list it rendered, not a newer index.
   const selectIndex = useCallback(
     (index: number) => {
-      const post = state.posts[index];
+      const post = posts[index];
       if (post) selectPost(post);
     },
-    [state.posts, selectPost],
+    [posts, selectPost],
   );
   const setPosts = useCallback((update: SetStateAction<T[]>) => {
     setState((previous) => ({
@@ -271,6 +311,7 @@ export function useVideoFeed<T extends VideoIdentity>(options: Options<T>) {
   const refresh = useCallback(() => setReload((previous) => previous + 1), []);
   return {
     ...state,
+    posts,
     setPosts,
     selectPost,
     selectIndex,
@@ -280,9 +321,6 @@ export function useVideoFeed<T extends VideoIdentity>(options: Options<T>) {
     sessionId: state.owner.id,
     activeFeed: navigation.feed,
     target: navigation.target,
-    currentVisibleIndex: Math.max(
-      0,
-      state.posts.findIndex((post) => identity(post) === state.selectedKey),
-    ),
+    currentVisibleIndex: Math.max(0, selected),
   };
 }

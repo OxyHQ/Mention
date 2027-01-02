@@ -98,6 +98,7 @@ import {
   videoPlayerKey,
   type VideoPlayerKey,
 } from '@/stores/videoPlayerRegistry';
+import { useRecommendationFeedback } from '@/hooks/useRecommendationFeedback';
 import { useVideoFeed, type VideoFeedTab } from '@/hooks/useVideoFeed';
 import { resolveFeedDescriptor } from '@/utils/feedTelemetry';
 import { webUrl } from '@/utils/webUrl';
@@ -316,6 +317,7 @@ interface VideoItemProps {
   onRepost: (postId: string, isReposted: boolean) => void;
   onSave: (postId: string, isSaved: boolean) => void;
   onShare: (post: VideoPost) => void;
+  onShowLess?: () => void;
   onSendInAllo: (post: VideoPost, clipIndex: number) => void;
   muted: boolean;
   onMutedChange: (muted: boolean) => void;
@@ -773,6 +775,7 @@ const VideoItem = memo<VideoItemProps>(
     onRepost,
     onSave,
     onShare,
+    onShowLess,
     onSendInAllo,
     muted,
     onMutedChange,
@@ -1016,6 +1019,7 @@ const VideoItem = memo<VideoItemProps>(
               onRepost={() => onRepost(item.id, item.viewerState.isReposted)}
               onSave={() => onSave(item.id, item.viewerState.isSaved)}
               onShare={() => onShare(item)}
+              onShowLess={onShowLess}
               postId={item.id}
               clipIndex={item.mediaIndex}
               onSendInAllo={() => onSendInAllo(item, item.mediaIndex)}
@@ -1657,6 +1661,12 @@ export function ClipsReel() {
 
   const activeVideoPost = posts[currentVisibleIndex];
   const activeVideoPostId = activeVideoPost?.id;
+  // A link to a particular clip is a reader choice, not a recommendation.
+  const { showLess } = useRecommendationFeedback(
+    canUsePrivateApi && isFocused ? viewerId : undefined,
+    activeVideoPost,
+    target?.postId === activeVideoPostId ? undefined : activeFeed,
+  );
   const visibleMedia = activeVideoPost?.mediaIndex;
   useEffect(() => {
     if (
@@ -1796,6 +1806,7 @@ export function ClipsReel() {
         onRepost={handleRepost}
         onSave={handleSave}
         onShare={handleShare}
+        onShowLess={index === currentVisibleIndex ? showLess : undefined}
         onSendInAllo={interactions.sendInAllo}
         muted={globalMuted}
         onMutedChange={handleMuteChange}
@@ -1822,6 +1833,7 @@ export function ClipsReel() {
       handleRepost,
       handleSave,
       handleShare,
+      showLess,
       interactions.sendInAllo,
       globalMuted,
       handleMuteChange,
@@ -1932,6 +1944,7 @@ export function ClipsReel() {
                       onRepost={handleRepost}
                       onSave={handleSave}
                       onShare={handleShare}
+                      onShowLess={index === currentVisibleIndex ? showLess : undefined}
                       onSendInAllo={interactions.sendInAllo}
                       muted={globalMuted}
                       onMutedChange={handleMuteChange}
