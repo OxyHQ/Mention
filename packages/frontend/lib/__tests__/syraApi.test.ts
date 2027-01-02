@@ -115,14 +115,23 @@ describe('category, language and radio', () => {
         { ...room, _id: 'a', category: 'music', language: 'es', radio },
         { ...room, _id: 'b', category: 'gossip', radio: { id: 'x', stationName: 'No site' } },
         { ...room, _id: 'c', radio: { ...radio, streamUrl: 'https://never-sent' } },
+        {
+          ...room,
+          _id: 'd',
+          radio: { ...radio, licence: { name: 'CC BY-NC-SA 4.0', url: 'https://cc.example/' } },
+        },
+        { ...room, _id: 'e', radio: { ...radio, licence: { name: 'no url' } } },
       ],
     });
-    const [a, b, c] = await getLiveRooms();
+    const [a, b, c, d, e] = await getLiveRooms();
     expect(a).toMatchObject({ category: 'music', language: 'es', radio });
     expect(b).not.toHaveProperty('category');
     expect(b).not.toHaveProperty('radio');
     // Only the three documented radio fields survive.
     expect(c?.radio).toEqual(radio);
+    // A licence travels only whole.
+    expect(d?.radio?.licence).toEqual({ name: 'CC BY-NC-SA 4.0', url: 'https://cc.example/' });
+    expect(e?.radio).toEqual(radio);
   });
 
   it('sends the filters and the ranking hint as query params', async () => {

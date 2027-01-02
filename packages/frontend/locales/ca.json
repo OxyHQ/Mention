@@ -1845,7 +1845,8 @@
     },
     "radio": {
       "label": "Emissió oficial de {{station}}, reproduïda des del seu web",
-      "officialSite": "Lloc oficial"
+      "officialSite": "Lloc oficial",
+      "licence": "Llicència: {{licence}}"
     }
   },
   "screens": {

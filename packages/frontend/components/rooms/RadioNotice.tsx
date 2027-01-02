@@ -7,7 +7,8 @@ import { openExternalLink } from '@/utils/openExternalLink';
 /**
  * What a room says when it plays an official radio station: whose broadcast it
  * is, that it is played from the station's own website (it does not broadcast on
- * Mention), and a link to that website.
+ * Mention), a link to that website and, for a station that broadcasts under a licence
+ * that asks to be credited (CC BY-NC-SA), the licence, linked to the page that states it.
  *
  * `openExternalLink` opens the site in a new tab with `noopener,noreferrer` on the
  * web and in the in-app browser on a phone.
@@ -19,7 +20,7 @@ export function RadioNotice({ radio }: { radio: RoomRadio }) {
       <Text className="text-sm leading-5 text-foreground">
         {t('agora.radio.label', { station: radio.stationName })}
       </Text>
-      <View className="mt-2 flex-row">
+      <View className="mt-2 flex-row flex-wrap gap-2">
         <Button
           appearance="subtle"
           tone="accent"
@@ -29,6 +30,17 @@ export function RadioNotice({ radio }: { radio: RoomRadio }) {
         >
           {t('agora.radio.officialSite')}
         </Button>
+        {radio.licence ? (
+          <Button
+            appearance="subtle"
+            tone="neutral"
+            size="sm"
+            accessibilityRole="link"
+            onPress={() => void openExternalLink(radio.licence?.url ?? '')}
+          >
+            {t('agora.radio.licence', { licence: radio.licence.name })}
+          </Button>
+        ) : null}
       </View>
     </View>
   );

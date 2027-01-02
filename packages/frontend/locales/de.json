@@ -1822,7 +1822,8 @@
     },
     "radio": {
       "label": "Offizielle Übertragung von {{station}}, abgespielt von der Website des Senders",
-      "officialSite": "Offizielle Website"
+      "officialSite": "Offizielle Website",
+      "licence": "Lizenz: {{licence}}"
     }
   },
   "screens": {

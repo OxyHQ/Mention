@@ -1822,7 +1822,8 @@
     },
     "radio": {
       "label": "{{station}}官方广播，播放自其官方网站",
-      "officialSite": "官方网站"
+      "officialSite": "官方网站",
+      "licence": "许可协议：{{licence}}"
     }
   },
   "screens": {

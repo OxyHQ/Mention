@@ -1822,7 +1822,8 @@
     },
     "radio": {
       "label": "Siaran resmi dari {{station}}, diputar dari situs webnya",
-      "officialSite": "Situs resmi"
+      "officialSite": "Situs resmi",
+      "licence": "Lisensi: {{licence}}"
     }
   },
   "screens": {

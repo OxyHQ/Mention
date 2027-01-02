@@ -1822,7 +1822,8 @@
     },
     "radio": {
       "label": "{{station}}の公式放送（公式サイトから再生）",
-      "officialSite": "公式サイト"
+      "officialSite": "公式サイト",
+      "licence": "ライセンス: {{licence}}"
     }
   },
   "screens": {

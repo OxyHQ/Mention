@@ -1822,7 +1822,8 @@
     },
     "radio": {
       "label": "{{station}} का आधिकारिक प्रसारण, उसकी वेबसाइट से चलाया जा रहा है",
-      "officialSite": "आधिकारिक साइट"
+      "officialSite": "आधिकारिक साइट",
+      "licence": "लाइसेंस: {{licence}}"
     }
   },
   "screens": {

@@ -34,6 +34,8 @@ export interface RoomRadio {
   id: string;
   stationName: string;
   officialSiteUrl: string;
+  /** The licence the station broadcasts under, for one that asks to be credited. */
+  licence?: { name: string; url: string };
 }
 
 /** The server-side filters and ranking hint of a room listing. */
@@ -101,10 +103,14 @@ function parseRadio(value: unknown): RoomRadio | null {
   ) {
     return null;
   }
+  const licence = asRecord(radio.licence);
   return {
     id: radio.id,
     stationName: radio.stationName,
     officialSiteUrl: radio.officialSiteUrl,
+    ...(typeof licence?.name === 'string' && typeof licence.url === 'string'
+      ? { licence: { name: licence.name, url: licence.url } }
+      : {}),
   };
 }
 

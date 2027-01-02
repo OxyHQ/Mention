@@ -1914,7 +1914,8 @@
     },
     "radio": {
       "label": "بث رسمي من {{station}}، يُشغَّل من موقعه الإلكتروني",
-      "officialSite": "الموقع الرسمي"
+      "officialSite": "الموقع الرسمي",
+      "licence": "الترخيص: {{licence}}"
     }
   },
   "screens": {

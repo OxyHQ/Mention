@@ -1822,7 +1822,8 @@
     },
     "radio": {
       "label": "{{station}} resmi yayını, kendi web sitesinden oynatılıyor",
-      "officialSite": "Resmi site"
+      "officialSite": "Resmi site",
+      "licence": "Lisans: {{licence}}"
     }
   },
   "screens": {
