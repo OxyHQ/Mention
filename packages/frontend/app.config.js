@@ -73,6 +73,9 @@ module.exports = (_config) => {
       experiments: {
         typedRoutes: true,
         reactCompiler: true,
+        // Keep modules used by several lazy features (Allo, Ask and Stories)
+        // out of the web entry. Metro resolves shared chunks on the first visit.
+        chunking: { mode: 'granular' },
       },
       ios: {
         supportsTablet: true,

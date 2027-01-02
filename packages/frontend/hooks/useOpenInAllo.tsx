@@ -10,17 +10,20 @@ import { showActionMenu } from '@/components/common/ActionMenu';
 import { ALLO_APP_STORE_URL, ALLO_PLAY_STORE_URL } from '@/config';
 import { openExternalLink } from '@/utils/openExternalLink';
 
-/** A link tap may open a new tab. A handoff from /chat replaces the interstitial
- * in this tab so browser Back returns to the preceding Mention screen. */
+import { useRootRouter } from '@/lib/navigation/router';
+import { chatHandoff } from '@/lib/chatNavigation';
+
+/** Web keeps the conversation in Mention. Device links retain the store fallback. */
 export function useOpenInAllo() {
   const { t } = useTranslation();
+  const router = useRootRouter();
   const theme = useTheme();
   return useCallback(
     (links: AlloLinks | null, notInstalledLabel: string, navigation?: 'replace') => {
       if (!links) return;
       if (Platform.OS === 'web') {
-        if (navigation === 'replace') window.location.replace(links.web);
-        else void openExternalLink(links.web);
+        const href = chatHandoff(links);
+        if (href) router[navigation ?? 'push'](href);
         return;
       }
       // The OS is authoritative. canOpenURL may say no for a working app
@@ -59,6 +62,6 @@ export function useOpenInAllo() {
         });
       });
     },
-    [t, theme.colors.text],
+    [t, theme.colors.text, router],
   );
 }

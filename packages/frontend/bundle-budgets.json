@@ -12,6 +12,8 @@
     "initialJavascriptGzipBytes": 1677722
   },
   "deferredSources": {
+    "Private Allo screens load on opening chat": "/node_modules/@oxy\\.so/allo-sdk/dist/react/components/index\\.mjs$",
+    "The Allo host and session stay out of startup": "/packages/frontend/components/chat/AlloWorkspace\\.web\\.tsx$",
     "The common video player loads only when a player is mounted": "/packages/frontend/components/common/VideoPlayer\\.tsx$",
     "The experience history and editor load only when the profile Experience tab opens": "/packages/frontend/components/Profile/(ProfileExperience|ExperienceEditor)\\.tsx$",
     "The composer loads when /compose or /write opens (LazyComposeScreen)": "/packages/frontend/components/Compose/ComposeScreen\\.tsx$",

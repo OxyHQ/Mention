@@ -1,14 +1,7 @@
 /**
- * Optional runtimes load when they are used, never with the page (#1216).
- *
- * Expo's web export hoists any module two async chunks share into the eager
- * `__common` chunk, so a second import path quietly moves a whole feature back
- * into every page load. `analyze-bundle --ci` guards the bytes at build time
- * (`deferredSources`); this guards the behaviour in a browser: the landing
- * routes fetch none of these chunks, and opening each feature fetches its chunk
- * and works. A module hoisted into `__common` is not a chunk of its own, so the
- * first test cannot see that regression — the second one does (the feature's
- * chunk never loads), and the bundle guard names it.
+ * Guard both sides of route splitting. The bundle budget checks modules
+ * inside the entry. Browser tests check that screens request optional
+ * code only when needed, including through shared Metro chunks.
  */
 
 import type { Page } from '@playwright/test';
@@ -18,6 +11,7 @@ import { contractTest, expect, test } from '../fixtures';
 
 /** Chunk names (Metro names an async chunk after its entry module). */
 const DEFERRED = [
+  'AlloWorkspace',
   'ComposeScreen',
   'MentionSettingsModal',
   'LiveFeatureRuntime',
@@ -86,5 +80,21 @@ test('settings and live rooms fetch their chunk when opened, and work', async ({
   await expect(page).toHaveURL(/\/live-rooms$/);
   await expect.poll(() => loaded.has('LiveFeatureRuntime')).toBe(true);
 
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('the Allo workspace opens only on chat routes and returns guests to Mention', async ({
+  page,
+  candidate,
+}) => {
+  const loaded = recordScripts(page);
+  const workers: string[] = [];
+  page.on('worker', (worker) => workers.push(worker.url()));
+  await page.goto('/chat');
+  await expect(page.getByText('Chats only you can read', { exact: true })).toBeVisible();
+  expect(loaded.has('AlloWorkspace')).toBe(true);
+  expect(workers.filter((url) => url.includes('allo-engine'))).toEqual([]);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(new URL('/', page.url()).href);
   expect(candidate.scriptErrors).toEqual([]);
 });

@@ -77,6 +77,7 @@ export function checkExport(dist, budgets) {
     'sw.js',
     'oxy-sw-register.js',
     'oxy-sw-base.js',
+    'allo-engine.js',
     'favicon.ico',
     'og-image.jpg',
     'watch-og.png',
@@ -86,6 +87,11 @@ export function checkExport(dist, budgets) {
   for (const icon of manifest.icons) assert.ok(paths.has(icon.src), `Missing ${icon.src}`);
   for (const src of scripts) assert.ok(paths.has(src), `Missing script ${src}`);
   const headers = readFileSync(join(dist, '_headers'), 'utf8');
+  assert.ok(
+    headers.includes('/allo-engine.js\n  Cache-Control: no-store'),
+    'The chat worker must not enter the service worker cache',
+  );
+  assert.ok(!scripts.has('/allo-engine.js'), 'The chat worker cannot be a startup script');
   for (const prefix of ['/_expo/static/', '/assets/']) {
     assert.ok(
       headers.includes(`${prefix}*\n  Cache-Control: public, max-age=31536000, immutable`),
@@ -111,6 +117,13 @@ export function checkExport(dist, budgets) {
     if (!file.endsWith('.js')) continue;
     metrics.javascriptBytes += size;
     const bytes = readFileSync(path);
+    // The same marker the Allo production build checks. Chat stays on demand,
+    // and the engine must never execute in the page, even in a lazy chunk.
+    assert.equal(
+      bytes.includes('__wbg_alloengine_free'),
+      file === 'allo-engine.js',
+      `Expected the Allo engine only in its dedicated worker, checked ${file}`,
+    );
     assert.ok(
       !bytes.includes('localhost:4110') && !bytes.includes('api.mention.earth'),
       `Unexpected API host in ${file}`,

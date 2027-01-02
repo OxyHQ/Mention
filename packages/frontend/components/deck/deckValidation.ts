@@ -53,12 +53,19 @@ export function normalizeNavigation(value: PanelNavigationState): DeckPanelState
       value.entries.length - DECK_LIMITS.historyEntries,
     ),
   );
-  const entries = value.entries.slice(start, start + DECK_LIMITS.historyEntries);
-  if (entries.some((entry) => !object(entry) || !safeKey(entry.key) || !routeName(entry.name)))
+  const history = value.entries.slice(start, start + DECK_LIMITS.historyEntries);
+  if (history.some((entry) => !object(entry) || !safeKey(entry.key) || !routeName(entry.name)))
     return;
+  // Never save chat drafts into synchronized column history. Retain other
+  // entries and their active position when reading an older snapshot.
+  const inPanel = (entry: { name: string }) =>
+    !/^\/(?:\(app\)\/)?chat(?:[/?#]|$)/.test(decodeURIComponent(entry.name));
+  const entries = history.filter(inPanel);
+  if (!entries.length) return;
+  const index = Math.max(0, history.slice(0, value.index - start + 1).filter(inPanel).length - 1);
   if (new Set(entries.map((entry) => entry.key)).size !== entries.length) return;
   return {
-    index: value.index - start,
+    index,
     entries: entries.map((entry) => {
       const params: Record<string, DeckRouteParam> = {};
       let remainingBytes = Math.max(

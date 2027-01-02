@@ -121,3 +121,18 @@ it('accepts legacy workspaces and preserves only boolean home preferences', () =
   expect(normalizeDeckSnapshot({ ...state, homeScreen: true })?.homeScreen).toBe(true);
   expect(normalizeDeckSnapshot({ ...state, homeScreen: 'true' })?.homeScreen).toBeUndefined();
 });
+
+it('keeps chat handoffs and suggestions out of synchronized column history', () => {
+  const entries = [
+    { key: 'a', name: '/saved' },
+    { key: 'b', name: '/chat/id', params: { text: 'draft', to: 'person' } },
+    { key: 'c', name: '/%63hat?compose=1&text=other' },
+    { key: 'd', name: '/t/chat' },
+  ];
+  expect(normalizeNavigation({ entries, index: 3 })).toEqual({
+    entries: [entries[0], entries[3]],
+    index: 1,
+  });
+  expect(normalizeNavigation({ entries, index: 1 })?.index).toBe(0);
+  expect(normalizeNavigation({ entries: entries.slice(1, 3), index: 1 })).toBeUndefined();
+});
