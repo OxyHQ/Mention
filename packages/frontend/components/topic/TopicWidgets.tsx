@@ -165,7 +165,7 @@ export function TopicRailWidgets({ term }: { term: string }) {
   return <TopicWidgetStack term={term} />;
 }
 
-/** Stacked under the header, on native where there is no rail. */
+/** In the timeline when there is no sibling widget column. */
 export function TopicInlineWidgets({ term }: { term: string }) {
   return (
     <View className="px-4 pb-2">

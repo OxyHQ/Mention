@@ -1,3 +1,4 @@
+import { exploreListTabs } from '@/components/explore/ExploreTabs';
 import { StarterPacksTab } from '@/components/StarterPacksTab';
 
 /**
@@ -5,5 +6,5 @@ import { StarterPacksTab } from '@/components/StarterPacksTab';
  * accounts the viewer can follow one-by-one or all at once.
  */
 export default function ExploreStarterPacksScreen() {
-  return <StarterPacksTab />;
+  return <StarterPacksTab listHeaderComponent={exploreListTabs} />;
 }

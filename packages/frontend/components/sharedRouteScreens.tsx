@@ -103,17 +103,17 @@ export function LazyJobFormFields(props: ComponentProps<typeof JobFormFields>) {
 /** `/explore/who-to-follow` and `/welcome`. */
 export function LazyWhoToFollowTab(props: WhoToFollowTabProps) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<>{props.listHeaderComponent}<ListSkeleton /></>}>
       <WhoToFollowTab {...props} />
     </Suspense>
   );
 }
 
 /** `/explore/who-to-follow/new`. */
-export function LazyNewUsersTab() {
+export function LazyNewUsersTab({ listHeaderComponent }: Pick<WhoToFollowTabProps, 'listHeaderComponent'>) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
-      <NewUsersTab />
+    <Suspense fallback={<>{listHeaderComponent}<ListSkeleton /></>}>
+      <NewUsersTab listHeaderComponent={listHeaderComponent} />
     </Suspense>
   );
 }

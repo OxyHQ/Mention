@@ -263,6 +263,7 @@ const HomeScreen: React.FC = () => {
         <Screen
           reselect={{ refresh: reloadCurrentTab }}
           scroll="auto"
+          scrollRestorationKey={IS_WEB ? `home:${feedIdentity}:${activeTab}` : undefined}
           header={
             <MentionHomeHeader
               refreshing={refreshing}

@@ -1,4 +1,4 @@
-import { recoverChunkError } from '@/lib/chunkReload';
+import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { useFeedVisibility } from '@/hooks/useFeedVisibility';
 import { useFeedLiveUpdates, useHasFeedUpdatePolicy } from './FeedUpdatePolicy';
 import { useNewPosts } from '@/hooks/useNewPosts';
@@ -397,21 +397,9 @@ export function useFeedCore(props: FeedProps) {
 
 const EMPTY_ROWS: FeedRow[] = [];
 
-function logBoundaryError(error: Error, errorInfo: React.ErrorInfo): void {
-  recoverChunkError(error);
-  logger.error('Error caught by boundary', error, { errorInfo });
-}
-
-/** The error boundary every feed renders inside, with the same copy on both platforms. */
-export function FeedErrorBoundary({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
+export function FeedErrorBoundary({ children, resetKey }: { children: React.ReactNode; resetKey: string }) {
   return (
-    <ErrorBoundary
-      title={t('error.boundary.title')}
-      message={t('error.boundary.message')}
-      retryLabel={t('error.boundary.retry')}
-      onError={logBoundaryError}
-    >
+    <ErrorBoundary resetKey={resetKey} onError={reportBoundaryError}>
       {children}
     </ErrorBoundary>
   );

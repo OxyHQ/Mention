@@ -1,3 +1,4 @@
+import { exploreListTabs } from '@/components/explore/ExploreTabs';
 import { LazyWhoToFollowTab } from '@/components/sharedRouteScreens';
 
 /**
@@ -5,5 +6,5 @@ import { LazyWhoToFollowTab } from '@/components/sharedRouteScreens';
  * for the viewer to follow, backed by the shared `useRecommendations` cache.
  */
 export default function ExploreWhoToFollowScreen() {
-  return <LazyWhoToFollowTab />;
+  return <LazyWhoToFollowTab listHeaderComponent={exploreListTabs} />;
 }

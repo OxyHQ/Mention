@@ -23,6 +23,10 @@ import Feed from '@/components/Feed/Feed';
 import type { FeedType } from '@mention/shared-types';
 import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 import { SEO } from '@/components/SEO';
+import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
+import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
+import { useDeckSettings } from '@/components/deck/deckSettings';
+import { useContextColumnAvailable } from '@/components/shell/feedColumns';
 import { TopicInlineWidgets } from '@/components/topic/TopicWidgets';
 import { WEB_BASE_URL } from '@/config';
 import { useTrendItemMenu } from '@/hooks/useTrendItemMenu';
@@ -41,7 +45,7 @@ const useTextStyles = createTokenStyles((t) => ({
   category: {
     fontSize: 12,
     lineHeight: 16,
-    letterSpacing: 0.30000000000000004,
+    letterSpacing: 0.3,
     color: t.mutedForeground,
     fontWeight: '500',
     textTransform: 'uppercase',
@@ -113,11 +117,17 @@ export default function TrendScreen() {
 
   // Tell the right rail which topic is open, so its widgets sit above the
   // shared ones. Cleared on leave, so they cannot outlive this page.
+  const panel = useOptionalPanelRouter();
+  const contextAvailable = useContextColumnAvailable();
+  const deckAvailable = useDeckAvailable();
+  const deckEnabled = useDeckSettings((state) => state.deckEnabled);
+  const hasRail = Platform.OS === 'web' && contextAvailable && !panel && !(deckAvailable && deckEnabled);
   const setTopicRailTerm = useTopicRailStore((state) => state.setTerm);
   useEffect(() => {
+    if (!hasRail) return;
     setTopicRailTerm(term || null);
     return () => setTopicRailTerm(null);
-  }, [term, setTopicRailTerm]);
+  }, [hasRail, term, setTopicRailTerm]);
 
   const heading = topic?.displayName || listed?.displayName || detail?.displayName || term;
   const summary = detail?.description;
@@ -222,22 +232,23 @@ export default function TrendScreen() {
 
   const listHeader = useMemo(
     () => (
-      <View className="px-4 pb-2">
-        <Text style={textStyles.category}>
-          {categoryLabel || t('trend.trendingLabel', { defaultValue: 'Trending' })}
-        </Text>
-        <Text style={textStyles.heading}>{heading}</Text>
-        <TopicContextNotices surface="trend" query={term} />
-        {updatedLabel ? <Text style={textStyles.updated}>{updatedLabel}</Text> : null}
-        {statsLabel ? <Text style={textStyles.stats}>{statsLabel}</Text> : null}
-        {summary ? <Text style={textStyles.summary}>{summary}</Text> : null}
-        {/* Native has no right rail: the same widgets sit under the header. */}
-        {Platform.OS !== 'web' && term ? <TopicInlineWidgets term={term} /> : null}
+      <>
+        <View className="px-4 pb-2">
+          <Text style={textStyles.category}>
+            {categoryLabel || t('trend.trendingLabel', { defaultValue: 'Trending' })}
+          </Text>
+          <Text style={textStyles.heading}>{heading}</Text>
+          <TopicContextNotices surface="trend" query={term} />
+          {updatedLabel ? <Text style={textStyles.updated}>{updatedLabel}</Text> : null}
+          {statsLabel ? <Text style={textStyles.stats}>{statsLabel}</Text> : null}
+          {summary ? <Text style={textStyles.summary}>{summary}</Text> : null}
+        </View>
+        {!hasRail && term ? <TopicInlineWidgets term={term} /> : null}
         <Tabs
+          testID="topic-tabs"
           value={sort}
           onValueChange={(value) => setSort(value as TopicSort)}
           variant="underline"
-          fullWidth
           // Pressing the sort you are on reselects the screen: back to the top, then a reload.
           pressOpenTab="reselect"
           label={t('trend.topic.order', { defaultValue: 'Orden' })}
@@ -248,9 +259,9 @@ export default function TrendScreen() {
             label={t('trend.topic.sortLatest', { defaultValue: 'Latest' })}
           />
         </Tabs>
-      </View>
+      </>
     ),
-    [heading, summary, categoryLabel, updatedLabel, statsLabel, term, sort, t, textStyles],
+    [hasRail, heading, summary, categoryLabel, updatedLabel, statsLabel, term, sort, t, textStyles],
   );
 
   return (

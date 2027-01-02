@@ -1,5 +1,4 @@
 import { webUrl } from '@/utils/webUrl';
-import { useWindowWidthClass } from '@oxy.so/bloom/hooks';
 import { useBottomPromoFits } from '@oxy.so/bloom/bottom-promo';
 import { GetTheAppQR, useGetTheAppRoom } from '@oxy.so/bloom/get-the-app';
 import { PostReplyNavigationContext } from '@/components/Post/PostReplyNavigationContext';
@@ -61,9 +60,6 @@ function KeyboardShortcutsHost() {
   const { showHelpModal, setShowHelpModal } = useKeyboardShortcuts();
   return <KeyboardShortcutsModal visible={showHelpModal} onClose={() => setShowHelpModal(false)} />;
 }
-
-/** From this window width the corner clears the context panel: one threshold, `useWindowWidthClass`. */
-const QR_BESIDE_RAIL = [1640];
 
 export default function AppLayout() {
   const { t } = useTranslation();
@@ -241,10 +237,6 @@ export default function AppLayout() {
   const appRoom = useGetTheAppRoom(true);
   const showDownload =
     appRoom > 0 && bottomContent === 'sign-in' && !wideWatch && !deckOpen && !onInsightsRoute;
-  // Bloom floats the code in the window's corner. Only a window with a margin
-  // beside the context panel has room for it there; in a narrower one it covered
-  // the panel's own names, so it takes its place at the panel's end instead.
-  const downloadFloats = useWindowWidthClass(QR_BESIDE_RAIL) > 0;
   const download = (
     <GetTheAppQR
       link={webUrl('/app')}
@@ -299,7 +291,7 @@ export default function AppLayout() {
       <VideoSuggestions watch={onWatchRoute} />
     ) : (
       <WatchBrowseRail>
-        <RightBar footer={showDownload && !downloadFloats ? download : undefined} />
+        <RightBar />
       </WatchBrowseRail>
     ),
   };
@@ -332,9 +324,7 @@ export default function AppLayout() {
           drawer="reveal"
           drawerPreload
           sidebar={wideWatch ? { ...sidebar, selected: 'watch' } : sidebar}
-          corner={
-            showDownload && downloadFloats ? { reserve: appRoom, content: download } : undefined
-          }
+          corner={showDownload ? { reserve: appRoom, content: download } : undefined}
           // The sidebar's compose row and the bar's FAB: the composer page.
           primaryAction={
             canPost

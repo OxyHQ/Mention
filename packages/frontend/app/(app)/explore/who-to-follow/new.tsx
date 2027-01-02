@@ -1,3 +1,4 @@
+import { exploreListTabs } from '@/components/explore/ExploreTabs';
 import { LazyNewUsersTab } from '@/components/sharedRouteScreens';
 
 /**
@@ -5,5 +6,5 @@ import { LazyNewUsersTab } from '@/components/sharedRouteScreens';
  * newest people on Oxy, in sign-up order. Not linked from the tab strip.
  */
 export default function ExploreNewUsersScreen() {
-  return <LazyNewUsersTab />;
+  return <LazyNewUsersTab listHeaderComponent={exploreListTabs} />;
 }
