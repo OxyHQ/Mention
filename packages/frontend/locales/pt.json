@@ -2559,6 +2559,7 @@
     "newPostsOverflow": "{{count}}+ novas publicações",
     "empty": {
       "title": "Não foi possível carregar as publicações",
+      "rateLimited": "Aguarde um momento antes de atualizar o feed.",
       "message": "Algo correu mal ao carregar o teu feed. Puxa para atualizar ou toca no botão abaixo para tentares novamente."
     },
     "loadingPosts": "A carregar publicações…",

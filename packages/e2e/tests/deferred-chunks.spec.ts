@@ -7,7 +7,8 @@
 import type { Page } from '@playwright/test';
 
 import { PROFILE_HANDLE } from '../environment';
-import { contractTest, expect, test } from '../fixtures';
+import { contractTest as test, expect } from '../fixtures';
+import { serveScrollableFeed } from '../fixtures/scrollableFeed';
 
 /** Chunk names (Metro names an async chunk after its entry module). */
 const DEFERRED = [
@@ -28,6 +29,35 @@ function recordScripts(page: Page): Set<string> {
   });
   return loaded;
 }
+
+// Check the candidate's actual scripts with stable data. The live navigation
+// suite owns backend availability and the anonymous API quota.
+test.beforeEach(async ({ page }) => {
+  const author = {
+    id: '019e23ee-2d68-7000-8001-000000000078',
+    username: PROFILE_HANDLE,
+    kind: 'personal',
+    name: { displayName: 'Profile author' },
+  };
+  await serveScrollableFeed(page, author);
+  await page.route(`https://api.oxy.so/profiles/username/${PROFILE_HANDLE}**`, (route) =>
+    route.fulfill({ json: author }),
+  );
+  await page.route('**/api/rooms?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const broadcast = {
+      id: '019e23ee-2d68-7000-8001-000000000080',
+      title: 'Studio FM',
+      host: author.id,
+      status: 'live',
+      type: 'broadcast',
+      participants: [],
+      speakers: [],
+    };
+    const live = params.get('type') === 'broadcast' && params.get('status') === 'live';
+    return route.fulfill({ json: { rooms: live ? [broadcast] : [] } });
+  });
+});
 
 test('home and a profile fetch no optional runtime', async ({ page, candidate }) => {
   const loaded = recordScripts(page);
@@ -50,16 +80,13 @@ test('the feed builder loads on its create route', async ({ page, candidate }) =
   expect(candidate.scriptErrors).toEqual([]);
 });
 
-contractTest(
-  'the live rooms runtime loads and initializes on its route',
-  async ({ page, candidate }) => {
-    const loaded = recordScripts(page);
-    await page.goto('/live-rooms');
-    await expect.poll(() => loaded.has('LiveFeatureRuntime')).toBe(true);
-    await expect(page.getByText('Sign in to join live rooms', { exact: true })).toBeVisible();
-    expect(candidate.scriptErrors).toEqual([]);
-  },
-);
+test('guests can discover live broadcasts after the route loads', async ({ page, candidate }) => {
+  const loaded = recordScripts(page);
+  await page.goto('/live-rooms');
+  await expect.poll(() => loaded.has('LiveFeatureRuntime')).toBe(true);
+  await expect(page.getByRole('button', { name: 'Studio FM, live', exact: true })).toBeVisible();
+  expect(candidate.scriptErrors).toEqual([]);
+});
 
 test('settings and live rooms fetch their chunk when opened, and work', async ({
   page,

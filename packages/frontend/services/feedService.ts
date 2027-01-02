@@ -480,8 +480,9 @@ class FeedService {
         const failure = classifyFeedFailure(error);
         logFeedFailure(logger, 'Feed read failed', failure, { feedType: request.type });
 
-        // Preserve the original error (status, server payload, stack) via
-        // `cause` so callers can recover context with `normalizeApiError`.
+        // A public read already carries its HTTP response on error.cause. Wrapping
+        // it a second time would hide both rate limits and expired page cursors.
+        if (error instanceof Error) throw error;
         throw new Error(failure.message || 'Failed to fetch feed', { cause: error });
       }
     })();

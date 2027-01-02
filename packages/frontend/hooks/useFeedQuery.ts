@@ -160,6 +160,9 @@ function feedQueryOptions(feed: FeedReadIdentity) {
     gcTime: Infinity,
     // One retry policy, owned by `feedService`.
     retry: false,
+    // A fast 429 can settle between prefetch and subscription. Mounting
+    // an observer must not spend a second request before the reader retries.
+    retryOnMount: ({ state }) => classifyFeedFailure(state.error).kind !== 'rateLimited',
   });
 }
 

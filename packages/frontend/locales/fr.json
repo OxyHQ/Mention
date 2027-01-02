@@ -2559,6 +2559,7 @@
     "newPostsOverflow": "{{count}}+ nouveaux posts",
     "empty": {
       "title": "Impossible de charger les posts",
+      "rateLimited": "Patientez un instant avant d’actualiser votre fil.",
       "message": "Une erreur est survenue pendant le chargement de ton fil. Tire vers le bas pour actualiser ou appuie sur le bouton ci-dessous pour réessayer."
     },
     "loadingPosts": "Chargement des posts…",

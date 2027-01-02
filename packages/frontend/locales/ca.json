@@ -2559,6 +2559,7 @@
     "newPostsOverflow": "{{count}}+ publicacions noves",
     "empty": {
       "title": "No s'han pogut carregar les publicacions",
+      "rateLimited": "Espera un moment abans de tornar a carregar les publicacions.",
       "message": "Hi ha hagut un problema en carregar el teu flux. Estira cap avall per actualitzar-lo o toca el botó de sota per tornar-ho a provar."
     },
     "loadingPosts": "S'estan carregant les publicacions…",

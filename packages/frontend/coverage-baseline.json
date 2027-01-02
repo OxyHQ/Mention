@@ -674,6 +674,12 @@
       "functions": [0, 7],
       "lines": [0, 36]
     },
+    "hooks/useRadioPlayback.ts": {
+      "statements": [11, 11],
+      "branches": [0, 0],
+      "functions": [4, 4],
+      "lines": [11, 11]
+    },
     "hooks/useRealtimeNotifications.ts": {
       "statements": [90, 104],
       "branches": [49, 69],
@@ -907,6 +913,12 @@
       "branches": [4, 6],
       "functions": [10, 10],
       "lines": [23, 28]
+    },
+    "lib/audioUrlPlayback.ts": {
+      "statements": [34, 34],
+      "branches": [22, 22],
+      "functions": [5, 5],
+      "lines": [33, 33]
     },
     "lib/bootFeedRead.ts": {
       "statements": [0, 0],
@@ -1207,6 +1219,24 @@
       "branches": [0, 0],
       "functions": [0, 0],
       "lines": [1, 1]
+    },
+    "lib/radioStream.native.ts": {
+      "statements": [1, 1],
+      "branches": [0, 0],
+      "functions": [0, 0],
+      "lines": [1, 1]
+    },
+    "lib/radioStream.ts": {
+      "statements": [0, 0],
+      "branches": [0, 0],
+      "functions": [0, 0],
+      "lines": [0, 0]
+    },
+    "lib/radioStream.web.ts": {
+      "statements": [40, 40],
+      "branches": [14, 14],
+      "functions": [11, 11],
+      "lines": [31, 31]
     },
     "lib/recommendationFilters.ts": {
       "statements": [33, 39],

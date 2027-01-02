@@ -2532,6 +2532,7 @@
     "newPostsOverflow": "{{count}}+ yeni gönderi",
     "empty": {
       "title": "Gönderiler yüklenemedi",
+      "rateLimited": "Akışı yenilemeden önce biraz bekle.",
       "message": "Akışın yüklenirken bir şeyler ters gitti. Yenilemek için aşağı çek veya tekrar denemek için aşağıdaki düğmeye dokun."
     },
     "loadingPosts": "Gönderiler yükleniyor…",

@@ -126,6 +126,13 @@ describe('FeedEmptyState', () => {
     expect(textContent(tree)).toContain('feed.empty.title');
   });
 
+  it('explains a rate limit without asking the reader to check their connection', () => {
+    const tree = render({ error: 'Failed to load', errorKind: 'rateLimited' });
+    expect(textContent(tree)).toContain('feed.empty.rateLimited');
+    expect(stickerNames(tree)).not.toContain('offline');
+    expect(retryButtons(tree)).toHaveLength(1);
+  });
+
   it('draws the no-connection sticker and copy for a device with no network', () => {
     const tree = render({ error: 'Failed to load', errorKind: 'offline' });
     expect(iconNames(tree)).toEqual([]);

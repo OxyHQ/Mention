@@ -242,6 +242,36 @@ describe('useFeedState memory mode: one feed query', () => {
       expect(ids()).toEqual([]);
     });
 
+    it('hands a rate limit from boot to the matching feed without a second request', async () => {
+      __feedPageReadForTests.reset();
+      getFeedMock.mockRejectedValueOnce({ status: 429, message: 'Too many requests' });
+      startBootFeedRead('viewer-a');
+      await mount({ ...explore, type: 'for_you' });
+
+      expect(getFeedMock).toHaveBeenCalledTimes(1);
+      expect(latest?.errorKind).toBe('rateLimited');
+      expect(latest?.isLoading).toBe(false);
+    });
+
+    it('keeps a settled prefetch limit when its observer mounts', async () => {
+      getFeedMock
+        .mockRejectedValueOnce({ status: 429, message: 'Too many requests' })
+        .mockResolvedValueOnce(page(['fresh'], undefined));
+      prefetchFeed(queryClient, { type: 'explore', viewerId: 'viewer-a' });
+      await flush();
+      await mount(explore);
+
+      expect(getFeedMock).toHaveBeenCalledTimes(1);
+      expect(latest?.errorKind).toBe('rateLimited');
+      await act(async () => {
+        await latest!.refresh();
+      });
+      await flush();
+      expect(ids()).toEqual(['fresh']);
+      expect(latest?.errorKind).toBeNull();
+      expect(getFeedMock).toHaveBeenCalledTimes(2);
+    });
+
     it('reads for itself when the boot read failed', async () => {
       __feedPageReadForTests.reset();
       getFeedMock

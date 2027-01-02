@@ -1,4 +1,3 @@
-import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { RadioPlayer } from '../RadioPlayer';
 
@@ -80,6 +79,11 @@ const levelLabel = () =>
 beforeEach(() => {
   mockToggle.mockReset();
   mockState = { isPlaying: false, isLoading: false, failed: false };
+});
+
+afterEach(() => {
+  // LevelBars owns animation frames even while settling to its idle level.
+  act(() => renderer?.unmount());
 });
 
 describe('RadioPlayer', () => {
