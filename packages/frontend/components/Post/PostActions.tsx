@@ -1,5 +1,6 @@
 import React from 'react';
 import { usePostQuickSend } from './postQuickSend';
+import { MenuPressBoundary } from '@/components/ui/MenuPressBoundary';
 import { Button } from '@oxy.so/bloom/button';
 import {
   DropdownMenu,
@@ -146,11 +147,13 @@ const PostActions: React.FC<Props> = ({
                 accessibilityLabel={t('videos.more')}
               />
             </DropdownMenuTrigger>
-            <DropdownMenuContent label={t('videos.more')}>
-              <DropdownMenuItem leading={<ShareIcon size="sm" />} onPress={onShare}>
-                {t('videos.share')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
+            <MenuPressBoundary>
+              <DropdownMenuContent label={t('videos.more')}>
+                <DropdownMenuItem leading={<ShareIcon size="sm" />} onPress={onShare}>
+                  {t('videos.share')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </MenuPressBoundary>
           </DropdownMenu>
         ) : watch ? undefined : (
           <>

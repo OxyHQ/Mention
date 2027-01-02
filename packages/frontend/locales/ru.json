@@ -942,7 +942,11 @@
     "joined": "Дата регистрации:",
     "links": {
       "title": "Ссылки",
-      "supportOn": "Поддержать на {{provider}}"
+      "supportOn": "Поддержать на {{provider}}",
+      "showMore_one": "Показать ещё {{count}} ссылку",
+      "showMore_few": "Показать ещё {{count}} ссылки",
+      "showMore_many": "Показать ещё {{count}} ссылок",
+      "showMore_other": "Показать ещё {{count}} ссылки"
     },
     "media": {
       "title": "Медиа профиля",
@@ -1416,7 +1420,10 @@
       "look": "Внешний вид",
       "oxyAccount": "Аккаунт Oxy",
       "notSet": "Не указано",
-      "linksCount": "Ссылок: {{count}}",
+      "linksCount_one": "{{count}} ссылка",
+      "linksCount_few": "{{count}} ссылки",
+      "linksCount_many": "{{count}} ссылок",
+      "linksCount_other": "{{count}} ссылки",
       "signInRequired": "Войдите, чтобы настроить профиль",
       "signInRequiredDesc": "Выберите оформление профиля и акцентный цвет.",
       "layout": "Оформление профиля",

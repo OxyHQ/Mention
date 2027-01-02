@@ -10,17 +10,15 @@
  * per rendered row" — and without it a grid of twenty chips opens with twenty
  * status requests.
  *
- * `useTopicFollowTarget` resolves ONE topic's target id, because following
- * takes a target id and never a URI: registration is the moment an application
- * vouches that a thing exists, and if following created targets a typo would
- * become a permanent row one person follows and nobody else can reach.
+ * `useFollowTopic` follows one more, asking for its target id only when it is
+ * pressed: following takes a target id and never a URI, and registration is the
+ * moment Oxy vouches that a thing exists.
  *
- * Neither caches follow STATUS. React Query holds the URI→id mapping and the
- * seed; the SDK's store owns status from the moment it is seeded, which is what
+ * Neither caches follow STATUS. React Query holds the seed; the SDK's store owns status from the moment it is seeded, which is what
  * keeps one authority for a value that is written and read in the same session.
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FollowStatus } from '@oxy.so/contracts';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { logger } from '@oxy.so/core/logger';
@@ -50,6 +48,8 @@ export interface FollowedTopicsResult {
    * already followed.
    */
   isReady: boolean;
+  /** The sweep was refused or failed: no chip can be pressed, and the grid says why. */
+  isError: boolean;
 }
 
 export function useFollowedTopics(): FollowedTopicsResult {
@@ -99,64 +99,37 @@ export function useFollowedTopics(): FollowedTopicsResult {
     staleTime: 60 * 1000,
   });
 
-  return { byUri: query.data ?? new Map(), isReady: query.isSuccess };
+  return { byUri: query.data ?? new Map(), isReady: query.isSuccess, isError: query.isError };
 }
 
 /**
- * One topic's target id, registering the target the first time anyone asks.
+ * Follows a topic the sweep did not name.
  *
- * `seededTargetId` short-circuits the request entirely for a topic the sweep
- * above already named — the id is right there on the record, so a chip the
- * viewer follows costs nothing.
+ * Nothing is asked until the press: a follow takes a target id, and resolving one
+ * per chip on mount sent a write for every topic on screen, each refused again on
+ * every visit for an account the server refuses. `topics.followTarget` is the
+ * person's route to a topic's id; `follows.ensureTarget` is the registry, which
+ * only answers applications.
+ *
+ * The result joins the sweep's map, so from then on the chip is an
+ * already-followed one and the SDK's store owns its status.
  */
-export function useTopicFollowTarget(input: {
-  slug: string | undefined;
-  displayName?: string;
-  icon?: string;
-  seededTargetId?: string;
-}): { targetId: string | undefined; error: unknown } {
-  const { user, oxyServices, canUsePrivateApi } = useAuth();
-  const uri = input.slug ? topicFollowUri(input.slug) : '';
+export function useFollowTopic(slug: string) {
+  const { user, oxyServices } = useAuth();
+  const queryClient = useQueryClient();
+  const viewerId = user?.id;
 
-  const query = useQuery({
-    queryKey: viewerQueryKeys.followGraphTarget(user?.id, uri),
-    queryFn: async () => {
-      try {
-        const resolved = await oxyServices.follows.ensureTarget({
-          uri,
-          kind: OXY_TOPIC_KIND,
-          /*
-           * The display snapshot a follow list elsewhere in the ecosystem
-           * renders without one lookup per row. Only sent once a real name is
-           * known — writing the bare slug in as a name would put
-           * "climate_change" into every other application's rendering of this
-           * topic.
-           */
-          ...(input.displayName
-            ? {
-                metadata: {
-                  name: input.displayName,
-                  slug: input.slug,
-                  ...(input.icon ? { icon: input.icon } : {}),
-                },
-              }
-            : {}),
-        });
-        return resolved.id;
-      } catch (error) {
-        logger.error('Failed to resolve a topic follow target', error, { uri });
-        throw error;
-      }
+  return useMutation({
+    mutationFn: async () => {
+      const target = await oxyServices.topics.followTarget(slug);
+      const { status } = await oxyServices.follows.followTarget(target.id);
+      // Written here and not in `onSuccess`, which would read a later render's
+      // viewer if the account changed while this was in flight.
+      queryClient.setQueryData<Map<string, FollowedTopic>>(
+        viewerQueryKeys.followedTopics(viewerId),
+        (byUri) => new Map(byUri).set(topicFollowUri(slug), { targetId: target.id, status }),
+      );
     },
-    enabled: canUsePrivateApi && !input.seededTargetId && uri.length > 0,
-    // Idempotent on the URI, answering with a row id that never changes.
-    staleTime: Infinity,
+    onError: (error) => logger.error('Failed to follow a topic', error, { slug }),
   });
-
-  return {
-    targetId: input.seededTargetId ?? query.data,
-    // Registering a target can be refused (the session was not granted through an
-    // application authorization). The chip must say so, not stay silently inert.
-    error: input.seededTargetId ? undefined : query.error,
-  };
 }

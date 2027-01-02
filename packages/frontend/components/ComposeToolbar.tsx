@@ -1,7 +1,7 @@
 import { RiShoppingBag3Line } from '@oxy.so/bloom/icons/RiShoppingBag3Line';
 import type React from 'react';
-import { memo, useCallback, useMemo } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { memo, useCallback } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Loading } from '@oxy.so/bloom/loading';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -146,29 +146,10 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
       [haptic],
     );
 
-    const contentContainerStyle = useMemo(
-      () => ({
-        alignItems: 'center' as const,
-        gap: 8,
-        paddingVertical: 8,
-        paddingLeft: contentPaddingLeft,
-        // The last icon clears the screen edge by the composer's own gutter
-        // instead of ending flush against it.
-        paddingRight: TOOLBAR_TRAILING_PAD,
-      }),
-      [contentPaddingLeft],
-    );
-
     const CollaboratorsIcon = hasCollaborators ? OxyGroupFill : OxyGroup;
 
     return (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        style={styles.scroller}
-        contentContainerStyle={contentContainerStyle}
-      >
+      <View style={[styles.row, { paddingLeft: contentPaddingLeft }]}>
         {onMediaPress && (
           <ToolbarAction
             label={t('compose.toolbar.media', { defaultValue: 'Add photos or videos' })}
@@ -340,7 +321,7 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             }
           </ToolbarAction>
         )}
-      </ScrollView>
+      </View>
     );
   },
 );
@@ -402,21 +383,23 @@ const TOOLBAR_GLYPH_SIZE = 20;
 
 ComposeToolbar.displayName = 'ComposeToolbar';
 
-/** The composer's horizontal gutter (`composeLayout.HPAD`). */
-const TOOLBAR_TRAILING_PAD = 16;
-
 const styles = StyleSheet.create({
-  // Every caller puts this row inside a `flexDirection: 'row'` wrapper. A
-  // horizontal ScrollView there sizes to its CONTENT on native (a flex child
-  // does not shrink by default), so with more icons than the screen is wide
-  // the scroller itself was wider than the screen: nothing to scroll, and the
-  // last icon clipped off the right edge (OxyHQ/Mention#1140). Shrinking to
-  // the row it is in is what gives it something to scroll; `minWidth: 0`
-  // does the same for web, where a flex item's minimum is its content.
-  scroller: {
+  // The row wraps, so every attachment is in view at every width: a scroller cut
+  // the last icon in half on a desktop column, where nothing says it scrolls.
+  // `minWidth: 0` lets it shrink to the `flexDirection: 'row'` wrapper every
+  // caller puts it in; without it the row is as wide as its icons on one line
+  // and overflows instead of wrapping (OxyHQ/Mention#1140).
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
+    gap: 2,
+    paddingVertical: 8,
+    // The composer's horizontal gutter (`composeLayout.HPAD`).
+    paddingRight: 16,
   },
 });
 

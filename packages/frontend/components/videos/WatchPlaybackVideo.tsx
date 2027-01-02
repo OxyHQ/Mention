@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import VideoPlayer from '@/components/common/VideoPlayer';
 import { playbackSession } from '@/lib/playbackSession';
 import { Storage } from '@/utils/storage';
+import { useCaptionLanguage } from './captionPreference';
 import { WatchControls } from './WatchControls';
 import type { WatchMedia } from './watchMedia';
 import { useWatchStage } from './watchStage';
@@ -18,7 +19,6 @@ export type WatchPlaybackSource = Pick<VideoPreview, 'source'> &
   };
 
 const AUTOPLAY = 'pref:watch:autoplay';
-const CAPTIONS = 'pref:watch:captions';
 
 function usePreference<T>(key: string, initial: T) {
   const [value, setValue] = useState(initial);
@@ -60,7 +60,7 @@ export function WatchPlaybackVideo({
   // Only an active detail is allowed to navigate when the countdown ends.
   const suggestions = useWatchQueue(allowAdvance ? video.media?.queueKey : undefined);
   const [autoplay, setAutoplay] = usePreference(AUTOPLAY, true);
-  const [captionLanguage, setCaptionLanguage] = usePreference<string | null>(CAPTIONS, null);
+  const [captionLanguage, setCaptionLanguage] = useCaptionLanguage();
   const [owner] = useState(() => ({}));
   const lease = useRef<(() => void) | null>(null);
   const release = useCallback(() => {

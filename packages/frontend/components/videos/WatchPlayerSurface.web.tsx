@@ -137,8 +137,10 @@ export function WatchPlayerSurface({
       ref={setNode}
       data-testid="watch-player-inline"
       // Screen already accounts for the shell gutters and any overlaid sign-in
-      // banner. Keep the transport visible in short windows and landscape.
-      className="flex aspect-video w-full max-h-[var(--bloom-screen-viewport-height)] flex-col items-center justify-center overflow-hidden bg-black"
+      // banner. A wide column leaves 16rem of it for the title, author, actions
+      // and description; a short window or landscape gives it all to the player,
+      // so the transport stays visible.
+      className="flex aspect-video w-full max-h-[max(min(24rem,var(--bloom-screen-viewport-height)),calc(var(--bloom-screen-viewport-height)_-_16rem))] flex-col items-center justify-center overflow-hidden bg-black"
       style={inlineSize}
     >
       {concealed ? (

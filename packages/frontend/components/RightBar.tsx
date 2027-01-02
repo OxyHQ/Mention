@@ -1,4 +1,4 @@
-import React, { Activity, useMemo } from 'react';
+import React, { Activity, useMemo, type ReactNode } from 'react';
 import { useAppShellPanel } from '@oxy.so/bloom/app-shell';
 import { View, Platform, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -26,17 +26,22 @@ const STATIC_FOOTER_URLS = [
   { key: 'crowdsource', url: 'https://crowdsource.oxy.so/', label: 'CrowdSource' },
 ] as const;
 
-export function RightBar() {
+interface RightBarProps {
+  /** Ends the column, after the widgets and the links. */
+  footer?: ReactNode;
+}
+
+export function RightBar({ footer }: RightBarProps) {
   const panel = useAppShellPanel();
   const visible = panel.visibilityReady !== false && panel.active !== false;
   return (
     <Activity mode={visible ? 'visible' : 'hidden'}>
-      <RightBarContent />
+      <RightBarContent footer={footer} />
     </Activity>
   );
 }
 
-function RightBarContent() {
+function RightBarContent({ footer }: RightBarProps) {
   const topicTerm = useTopicRailStore((state) => state.term);
 
   return (
@@ -45,6 +50,7 @@ function RightBarContent() {
       <SearchBar />
       <WidgetManager screenId="home" topicTerm={topicTerm} />
       {Platform.OS === 'web' && <RightBarFooter />}
+      {footer ? <View className="items-start">{footer}</View> : null}
     </View>
   );
 }

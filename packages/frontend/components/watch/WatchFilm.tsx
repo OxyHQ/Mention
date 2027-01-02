@@ -11,6 +11,7 @@ import { OxyPlayFill } from '@oxy.so/bloom/icons/OxyPlayFill';
 import type { CatalogFilmDetail, FilmAudioTrack, FilmSubtitle } from '@mention/shared-types/film';
 import { SEO } from '@/components/SEO';
 import { WatchVideoSkeleton } from '@/components/loading/ContentSkeleton';
+import { WatchCaptionsToggle } from '@/components/videos/WatchCaptionsToggle';
 import { WatchPlayerSurface } from '@/components/videos/WatchPlayerSurface';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { filmMedia } from '@/components/videos/watchMedia';
@@ -326,6 +327,7 @@ export default function WatchFilm({
             {t(resume ? 'watch.films.resume' : 'watch.films.play')}
           </Button>
         )}
+        {!preview && !concealed && <WatchCaptionsToggle captions={media?.captions} />}
         <Button appearance="subtle" onPress={() => setAbout(true)}>
           {t('watch.films.about')}
         </Button>

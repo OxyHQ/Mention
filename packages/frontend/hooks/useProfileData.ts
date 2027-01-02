@@ -20,9 +20,21 @@ import { isPublicProfileHandle } from '@/utils/publicProfileHandle';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { profileAccountFacts } from '@/utils/profileAccountFacts';
 import { isNotFoundError } from '@/utils/apiError';
+import { isRecord } from '@/utils/isRecord';
 import { bootstrapProfileFor } from '@/lib/documentBootstrap';
 import { useSupervisionState } from './useSupervisionState';
 import { authenticatedClient } from '@/utils/api';
+
+/**
+ * The place a profile shows: the first of the account's `locations`, as Oxy's own
+ * profile screen picks it. The contract leaves the entries untyped, so each is
+ * narrowed here.
+ */
+function primaryLocationOf(profile: User): string | undefined {
+  const [first]: unknown[] = Array.isArray(profile.locations) ? profile.locations : [];
+  const name = isRecord(first) ? first.name : undefined;
+  return typeof name === 'string' ? name.trim() : undefined;
+}
 
 const PROFILE_STALE_TIME = 5 * 60 * 1000; // 5 minutes
 const PROFILE_GC_TIME = 30 * 60 * 1000; // 30 minutes
@@ -76,6 +88,7 @@ export interface ProfileData {
   actorUri?: string;
   followersCount?: number;
   followingCount?: number;
+  /** Oxy's first saved place; an account may hold several (`User['locations']`). */
   primaryLocation?: string;
   usernameChangeCount?: number;
   connectedVia?: string;
@@ -455,6 +468,7 @@ export function useProfileData(username?: string): {
       kind: profile.kind,
       communities,
       username: profile.username || '',
+      primaryLocation: primaryLocationOf(profile),
       avatar: profile.avatar ?? undefined,
       color: profile.color ?? undefined,
       // A federated account's own total, when its origin reports one: Mention's

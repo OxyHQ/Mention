@@ -3074,56 +3074,54 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           <View style={{ flex: 1 }}>
             {/* Header */}
             <View className="bg-card border-border" style={styles.header}>
-              {presentation === 'tab' ? (
-                // The tab has nothing to pop to, so it CLOSES — back to Home, the
-                // way "done" leaves every tabbed composer. Nothing is discarded:
-                // the tab stays mounted and the draft autosaves, so swiping back
-                // returns to the sentence. A back arrow would be a lie on a root
-                // tab.
-                <Button
-                  appearance="subtle"
-                  tone="neutral"
-                  iconOnly
-                  leadingIcon={OxyClose}
-                  onPress={dismiss}
-                  style={styles.backBtn}
-                  accessibilityLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
-                  testID="compose-close"
-                />
-              ) : (
-                <Button
-                  appearance="subtle"
-                  tone="neutral"
-                  iconOnly
-                  leadingIcon={OxyArrowLeft}
-                  onPress={() => {
-                    if (hasDraftContent(draftSnapshot) && !isEditMode) {
-                      discardControl.open();
-                    } else {
-                      dismiss();
-                    }
-                  }}
-                  style={styles.backBtn}
-                  accessibilityLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
-                />
-              )}
-              <Text
-                className="text-foreground"
-                style={[styles.headerTitle, { pointerEvents: 'none' }]}
-              >
+              <View style={styles.headerSide}>
+                {presentation === 'tab' ? (
+                  // The tab has nothing to pop to, so it CLOSES — back to Home, the
+                  // way "done" leaves every tabbed composer. Nothing is discarded:
+                  // the tab stays mounted and the draft autosaves, so swiping back
+                  // returns to the sentence. A back arrow would be a lie on a root
+                  // tab.
+                  <Button
+                    appearance="subtle"
+                    tone="neutral"
+                    iconOnly
+                    leadingIcon={OxyClose}
+                    onPress={dismiss}
+                    style={styles.backBtn}
+                    accessibilityLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
+                    testID="compose-close"
+                  />
+                ) : (
+                  <Button
+                    appearance="subtle"
+                    tone="neutral"
+                    iconOnly
+                    leadingIcon={OxyArrowLeft}
+                    onPress={() => {
+                      if (hasDraftContent(draftSnapshot) && !isEditMode) {
+                        discardControl.open();
+                      } else {
+                        dismiss();
+                      }
+                    }}
+                    style={styles.backBtn}
+                    accessibilityLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
+                  />
+                )}
+              </View>
+              <Text className="text-foreground" numberOfLines={1} style={styles.headerTitle}>
                 {isEditMode
                   ? t('compose.edit.title')
                   : replyToPostId
                     ? t('common.reply')
                     : t('compose.newPost')}
               </Text>
-              <View style={styles.headerIcons}>
+              <View style={[styles.headerSide, styles.headerActions]}>
                 <Button
                   appearance="subtle"
                   tone="neutral"
                   iconOnly
                   leadingIcon={OxyDotsHorizontal}
-                  style={styles.iconBtn}
                   onPress={() => setShowModeToggle(!showModeToggle)}
                   accessibilityLabel={
                     showModeToggle
@@ -3140,7 +3138,6 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                   tone="neutral"
                   iconOnly
                   icon={<OxyDraft width={20} height={20} fill={theme.colors.text} />}
-                  style={styles.iconBtn}
                   disabled={switchingDraft || isPosting}
                   onPress={() => {
                     let active = true;
@@ -3231,7 +3228,6 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                   tone="neutral"
                   iconOnly
                   leadingIcon={RiDeleteBinLine}
-                  style={styles.iconBtn}
                   onPress={() => clearAllControl.open()}
                   accessibilityLabel={t('compose.clearAll.a11y', {
                     defaultValue: 'Clear all content',

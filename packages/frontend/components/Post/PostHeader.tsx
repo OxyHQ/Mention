@@ -1,3 +1,4 @@
+import { MenuPressBoundary } from '@/components/ui/MenuPressBoundary';
 import { AccountAvatarGroup } from '@/components/ui/AccountAvatarGroup';
 import { tokens } from '@oxy.so/bloom/styles';
 import { POST_AVATAR_SIZE } from '@/styles/shared';
@@ -442,7 +443,7 @@ const PostHeader: React.FC<PostHeaderProps> = ({
           <OxyDotsHorizontal width={18} height={18} fill={theme.colors.textSecondary} />
         </TouchableOpacity>
       </DropdownMenuTrigger>
-      {menuOpen ? menu : null}
+      {menuOpen ? <MenuPressBoundary>{menu}</MenuPressBoundary> : null}
     </DropdownMenu>
   ) : null;
 
