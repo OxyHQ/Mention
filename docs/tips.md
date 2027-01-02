@@ -136,8 +136,8 @@ cannot use ad hoc `price_data`, so tips stay on Mention's merchant), and the net
    a deploy that names a missing parameter cannot start its tasks.
 6. **Deploy Mention.** The migrations (0243–0245) run before the rollout.
 
-| Setting | Where | Requirement |
-| --- | --- | --- |
+| Setting                      | Where  | Requirement                                                                                                                                                                   |
+| ---------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TIPS_PEABLE_WEBHOOK_SECRET` | secret | The signing secret above. Absent: the route answers 404 and tips still settle when the tipper's or creator's client reads them (`GET /tips/:id`, `POST /tips/settings/sync`). |
 
 There is no switch to turn: a creator appears as tippable only after confirming their own wallet on Peable.
