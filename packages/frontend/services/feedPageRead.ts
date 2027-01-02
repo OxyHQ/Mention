@@ -18,7 +18,7 @@ export function requestFeedPage(
   if (feed.type.startsWith('topicstat|') && feed.filters?.statSourceHandles) {
     const handles = feed.filters.statSourceHandles;
     return import('./topicSourceFeed').then(({ readTopicSourcePage }) =>
-      readTopicSourcePage(feed.type, handles, signal),
+      readTopicSourcePage(feed, handles, signal),
     );
   }
   const request: ExtendedFeedRequest = {

@@ -691,6 +691,8 @@ export const viewerQueryKeys = {
   /** Syra podcast shows the viewer is subscribed to (the podcast card's save button). */
   syraPodcastSubscriptions: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'syra-podcast-subscriptions'] as const,
+  topicSourcePosts: (viewerId: ViewerId, handle: string, limit: number) =>
+    [...viewerQueryKeys.all(viewerId), 'topic-source-posts', handle, limit] as const,
   federatedProfile: (viewerId: ViewerId, handle: string) =>
     [...viewerQueryKeys.all(viewerId), 'federated-profile', handle] as const,
   /** A handle Oxy answered under another username, which the SDK's index cannot find. */

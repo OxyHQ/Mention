@@ -15,6 +15,7 @@ import { Text } from 'react-native';
 import { Tabs } from '@oxy.so/bloom/tabs';
 import LiveRoomsLayout from '@/app/(app)/live-rooms/_layout';
 import LiveRoomRedirect from '@/app/(app)/live-rooms/live/[id]';
+import { exploreListTabs } from '@/components/explore/ExploreTabs';
 import ExploreLayout from '@/app/(app)/explore/_layout';
 import UsernameLayout from '@/app/(app)/[username]/_layout';
 import LaneLayout from '@/app/(app)/[username]/lane/_layout';
@@ -52,6 +53,17 @@ function Page() {
   return <Text testID={pathname}>{JSON.stringify(params)}</Text>;
 }
 
+// On native these tabs scroll with the list in each route. The web section
+// owns the strip in its layout. Keep the real tab element in the native stub.
+function ExplorePage() {
+  return (
+    <>
+      {exploreListTabs}
+      <Page />
+    </>
+  );
+}
+
 const context = getMockContext({
   _layout: () => <Slot />,
   '(app)/_layout': () => <ExperimentalStack screenOptions={{ headerShown: false }} />,
@@ -61,10 +73,10 @@ const context = getMockContext({
   '(app)/live-rooms/[id]': Page,
   '(app)/live-rooms/live/[id]': LiveRoomRedirect,
   '(app)/explore/_layout': ExploreLayout,
-  '(app)/explore/index': Page,
-  '(app)/explore/trending': Page,
-  '(app)/explore/who-to-follow/index': Page,
-  '(app)/explore/who-to-follow/new': Page,
+  '(app)/explore/index': ExplorePage,
+  '(app)/explore/trending': ExplorePage,
+  '(app)/explore/who-to-follow/index': ExplorePage,
+  '(app)/explore/who-to-follow/new': ExplorePage,
   '(app)/[username]/_layout': UsernameLayout,
   '(app)/[username]/index': Page,
   '(app)/[username]/about': Page,

@@ -1,9 +1,12 @@
 import type { FeedType } from '@mention/shared-types';
+import { queryClient } from '@/lib/queryClient';
+import { isFeedReadStale } from '@/stores/feedStaleness';
 import { feedService } from '@/services/feedService';
 import { fetchProfileByHandle } from '@/services/profileByHandle';
 import { requestFeedPage } from '../feedPageRead';
 import { archiveHandles } from '../statCoverage';
 
+jest.mock('@/stores/feedStaleness', () => ({ isFeedReadStale: jest.fn() }));
 jest.mock('@/services/feedService', () => ({
   feedService: { getFeed: jest.fn(), getUserFeed: jest.fn() },
 }));
@@ -22,6 +25,7 @@ const post = (id: string, author: string, day = 1, text = 'Children killed in Ga
 });
 
 beforeEach(() => {
+  queryClient.clear();
   jest.resetAllMocks();
   profile.mockImplementation(async (handle: string) => ({
     id: handle.split('@')[0],
@@ -76,6 +80,7 @@ it('never silently fills a missing archive with unrelated accounts or a global f
 it('uses available sources on partial failure and preserves retry when all fail', async () => {
   read.mockRejectedValue(new Error('offline')).mockResolvedValueOnce({ items: [post('a', 'one')] });
   await expect(requestFeedPage(feed, undefined)).resolves.toMatchObject({ totalCount: 1 });
+  jest.mocked(isFeedReadStale).mockReturnValue(true);
   await expect(requestFeedPage(feed, undefined)).rejects.toThrow('offline');
 });
 
@@ -94,4 +99,18 @@ it('leaves an existing server account feed alone', async () => {
   await requestFeedPage({ type }, undefined);
   expect(feedService.getFeed).toHaveBeenCalledTimes(1);
   expect(profile).not.toHaveBeenCalled();
+});
+
+it('shares recent results between statistics only for the same viewer and still applies each metric', async () => {
+  read.mockImplementation(async (author: string) => ({ items: [post(author, author)] }));
+  await expect(requestFeedPage(feed, undefined)).resolves.toMatchObject({ totalCount: 2 });
+  await expect(
+    requestFeedPage({ ...feed, type: 'topicstat|palestine|injured' as FeedType }, undefined),
+  ).resolves.toMatchObject({ totalCount: 0 });
+  expect(read).toHaveBeenCalledTimes(2);
+  await requestFeedPage({ ...feed, viewerId: 'other' }, undefined);
+  expect(read).toHaveBeenCalledTimes(4);
+  jest.mocked(isFeedReadStale).mockReturnValue(true);
+  await requestFeedPage(feed, undefined);
+  expect(read).toHaveBeenCalledTimes(6);
 });
