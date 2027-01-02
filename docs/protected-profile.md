@@ -4,7 +4,7 @@ Oxy derives protective defaults from an account's age band (`protectionsFor`,
 oxy ADR 0068): for a minor, a feed in the order it was posted and loaded on
 request, no autoplay, and quiet hours from 22:00 to 07:00 on the account's own
 timezone. An adult, and an account of unknown age, get the standard profile.
-Mention holds no age: it reads the band on the session Oxy validated and
+Mention holds no age: it asks Oxy for the band of the session it validated and
 derives the rest.
 
 ## What the server enforces
@@ -20,8 +20,12 @@ derives the rest.
   way; only the push waits. If Oxy cannot answer, nobody is held: failing the
   other way would silence every push to everyone.
 
-The band reaches the feed endpoint on the user Oxy's safety session returns,
-which is why the reviewed supervised mounts keep that user (`loadUser`).
+Oxy returns the band only on its safety session. A supervised account is signed
+in through it, so its user carries the band (the reviewed supervised mounts keep
+that user, `loadUser`); for everyone else the feed asks for it, once per request
+(`viewerAgeBand`, `middleware/viewerAge.ts`). If Oxy cannot answer, a signed-in
+reader gets the protected profile for that request: never an adult's feed, never
+an error.
 
 ## What the client offers
 

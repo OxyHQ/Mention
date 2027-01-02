@@ -40,8 +40,8 @@ import {
   isWithheldFromProtectedProfile,
   resolveDefinition,
 } from '../feed/definitions/resolveDefinition';
-import { protectionsFor } from '@oxy.so/contracts';
-import { ageBandOf } from '../../utils/ageBand';
+import { type AgeBand, protectionsFor } from '@oxy.so/contracts';
+import { viewerAgeBand } from '../../middleware/viewerAge';
 import { socialInputs } from '../feed/definitions/socialInputs';
 import { feedEngine } from '../feed/engine/FeedEngine';
 import type { FeedEngineContext } from '../feed/engine/types';
@@ -241,6 +241,19 @@ async function computeFriendsOfFriendsIds(oxyClient: OxyClient | undefined): Pro
   if (!oxyClient) throw new Error('No viewer-scoped Oxy client for the friends-of-friends read');
   const ids = await oxyClient.follows.followsOfFollowsIds({ limit: MAX_FOF_IDS });
   return ids.filter((id) => typeof id === 'string' && id.length > 0).slice(0, MAX_FOF_IDS);
+}
+
+/**
+ * The reader's age band for the feed's protective defaults. When Oxy cannot say, the reader is
+ * served as its youngest band: a feed a minor may have, never an error and never an adult's.
+ */
+async function feedAgeBand(req: AuthRequest): Promise<AgeBand | undefined> {
+  try {
+    return await viewerAgeBand(req);
+  } catch (error) {
+    logger.warn('[MtnFeedController] The reader’s age is unavailable; serving protected', error);
+    return 'under13';
+  }
 }
 
 /** Retrying a delegated request cannot supply a graph outside its connection. */
@@ -601,8 +614,8 @@ class MtnFeedController {
         reply(400, { success: false, error: 'Invalid Following sort' });
         return;
       }
-      // Protected accounts land on chronological Following instead of ranked Home.
-      const { feedProfile } = protectionsFor(ageBandOf(req.user));
+      // Asked now, awaited where it is needed: Oxy answers while the context loads.
+      const ageBandRead = feedAgeBand(req);
       const requestOxyClient = createScopedOxyClient(req);
       // Viewer-private endpoints (blocks/restrictions) must use ONLY the
       // authenticated request client. Graph reads retain the existing singleton
@@ -640,6 +653,9 @@ class MtnFeedController {
             : undefined;
         const followingSort: 'relevance' | 'chronological' =
           (requestedSort ?? storedSort) === 'relevance' ? 'relevance' : 'chronological';
+        // Protected accounts land on chronological Following instead of ranked Home.
+        const ageBand = await ageBandRead;
+        const { feedProfile } = protectionsFor(ageBand);
         const resolveContext = { currentUserId, followingSort, feedProfile, authorVideoSort };
         const definition = await resolveDefinition(descriptor, resolveContext);
         // Only definitions that consume the seen set prefetch it. The hot ranked
@@ -657,6 +673,7 @@ class MtnFeedController {
               : undefined;
         return {
           definition,
+          ageBand,
           resolveContext,
           seenPostIdsPrefetch,
           social: socialInputs(definition),
@@ -692,11 +709,17 @@ class MtnFeedController {
         }),
         definitionRead,
       ]);
-      const { definition: resolvedDefinition, resolveContext, seenPostIdsPrefetch } = resolved;
+      const {
+        definition: resolvedDefinition,
+        ageBand,
+        resolveContext,
+        seenPostIdsPrefetch,
+      } = resolved;
+      const { feedProfile } = resolveContext;
 
       // A lane the viewer muted is a mute too: it thins their timelines, never the publisher's profile (`isProfileTabFeed`).
       if (profileTab) context.mutedLaneIds = [];
-      context.allowsPaidPromotion = allowsPaidPromotion(ageBandOf(req.user));
+      context.allowsPaidPromotion = allowsPaidPromotion(ageBand);
       context.rendersBoostAmount = queryString(req.query[BOOST_AMOUNT_PARAM]) === '1';
       context.privacyOxyClient = requestOxyClient;
       context.safetyRequester = safetyRequesterFor(req);
@@ -1030,16 +1053,14 @@ class MtnFeedController {
         viewCounts[entry.postUri] = count;
       });
 
-      if (allowsPaidPromotion(ageBandOf(req.user))) {
-        await recordPromotionImpressions(
-          userId,
-          parsed.interactions.flatMap((entry) =>
-            'postUri' in entry && entry.event === 'impression' && entry.feedDescriptor === 'for_you'
-              ? [entry.postUri]
-              : [],
-          ),
-          timestamp,
-        );
+      const homeImpressions = parsed.interactions.flatMap((entry) =>
+        'postUri' in entry && entry.event === 'impression' && entry.feedDescriptor === 'for_you'
+          ? [entry.postUri]
+          : [],
+      );
+      // The age is asked of Oxy, so only a batch that could hold a paid impression asks.
+      if (homeImpressions.length > 0 && allowsPaidPromotion(await feedAgeBand(req))) {
+        await recordPromotionImpressions(userId, homeImpressions, timestamp);
       }
 
       const counted = Object.keys(viewCounts).length > 0;

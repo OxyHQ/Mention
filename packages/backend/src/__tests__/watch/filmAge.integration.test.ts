@@ -1,6 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import express from 'express';
-import { rateLimit } from 'express-rate-limit';
 import request from 'supertest';
 import {
   type CatalogFilm,
@@ -11,7 +9,7 @@ import {
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { deletePostRecord, insertPostRecord } from '../../db/posts/postRepository';
 import { postFilms } from '../../db/schema/films';
-import { createOptionalAuth } from '../../middleware/optionalAuth';
+import { clearRuntimeOxyClient, setRuntimeOxyClient } from '../../runtime/oxyClient';
 import { clearWatchHistory, recordWatchPosition } from '../../services/watch/watchHistory';
 import { oxyWithSession } from '../helpers/oxySession';
 
@@ -23,11 +21,21 @@ vi.mock('../../services/watch/filmLadder', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/watch/filmLadder')>()),
   hlsLadderFinished: async () => true,
 }));
+// Community notes are CrowdSource's, a service of its own.
+vi.mock('../../services/moderation/crowdSourceClient', () => ({
+  getCrowdSourceClient: () => undefined,
+}));
+vi.mock('../../services/monetization/promotion/impressions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/monetization/promotion/impressions')>()),
+  recordPromotionImpressions: vi.fn(async () => undefined),
+}));
 
-import filmCatalogRoutes, { filmSearchRoutes } from '../../routes/filmCatalog.routes';
-import watchRoutes from '../../routes/watch.routes';
+import { registerAllModules } from '../../mtn/feed/engine';
+import { feedEngine } from '../../mtn/feed/engine/FeedEngine';
+import { createRuntimeApp } from '../../runtimeApp';
 import { loadPostEngagementAudience } from '../../services/engagement/postEngagementAudience';
 import { postHydrationService } from '../../services/posts/PostHydrationService';
+import { recordPromotionImpressions } from '../../services/monetization/promotion/impressions';
 import { catalogReader, readableCatalogFilmIds } from '../../services/watch/filmCatalog';
 
 const OWNER = 'official-account';
@@ -38,6 +46,8 @@ const EVERY: Title[] = ['all', 'eighteen', 'thirteen', 'unrated'];
 const FOR_TEENS: Title[] = ['all', 'thirteen'];
 const READER = 'film-age-reader';
 const ids = {} as Record<Title, string>;
+/** The reader's own posts, one quoting each film. */
+const quotes = {} as Record<Title, string>;
 
 const slugOf = (title: Title) => `film-age-${title}`;
 /** Which of this suite's films a list names (the database holds other suites' films too). */
@@ -46,6 +56,8 @@ const named = (films: readonly Pick<CatalogFilm, 'slug'>[]) =>
 
 beforeAll(async () => {
   await connectPostgres();
+  // The server does this at boot (`server.ts`).
+  registerAllModules();
   for (const title of EVERY) {
     const video = crypto.randomUUID().replaceAll('-', '');
     const post = await insertPostRecord({
@@ -92,6 +104,16 @@ beforeAll(async () => {
         rightsLicense: 'CC BY 4.0',
         catalogStatus: 'published',
       });
+    const quote = await insertPostRecord({
+      oxyUserId: READER,
+      authorship: [{ oxyUserId: READER, role: 'owner', status: 'accepted' }],
+      type: PostType.QUOTE,
+      visibility: PostVisibility.PUBLIC,
+      status: 'published',
+      quoteOf: post.id,
+      content: { variants: [{ tag: 'en', source: 'author', text: 'Look at this.' }] },
+    });
+    quotes[title] = quote.id;
     await recordWatchPosition(
       READER,
       post.id,
@@ -103,33 +125,78 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await clearWatchHistory(READER);
-  for (const id of Object.values(ids)) await deletePostRecord(id);
+  for (const id of [...Object.values(quotes), ...Object.values(ids)]) await deletePostRecord(id);
   await closePostgres();
 });
 
-/** Watch's own routes behind the production session check, for a reader Oxy answers for. */
-async function watchAs(reader: Parameters<typeof oxyWithSession>[1] | 'signed-out') {
+type Reader = Parameters<typeof oxyWithSession>[1] | 'signed-out';
+
+/**
+ * The app production serves (`createRuntimeApp`), middleware order and all: Oxy's rate limiter signs
+ * the request in first, and the session check then finds it signed in. An app put together here
+ * would hide an age loaded in the wrong one of the two.
+ */
+async function appFor(reader: Reader) {
   const session = await oxyWithSession(READER, reader === 'signed-out' ? {} : reader);
-  const app = express();
-  // As in production (`app.ts`, `appRoutes.ts`): the rate limiter, then the session, checked once,
-  // then the routes.
-  app.use(rateLimit({ windowMs: 60_000, limit: 100 }), createOptionalAuth(session.oxy));
-  app.use('/watch/films', filmCatalogRoutes);
-  app.use('/search/films', filmSearchRoutes);
-  app.use('/watch', watchRoutes);
-  const get = (path: string) => {
-    const call = request(app).get(path);
-    return reader === 'signed-out' ? call : call.set('Authorization', session.authorization);
+  setRuntimeOxyClient(session.oxy);
+  const { app } = createRuntimeApp();
+  const signedIn = (call: request.Test) =>
+    reader === 'signed-out' ? call : call.set('Authorization', session.authorization);
+  return {
+    get: (path: string) => signedIn(request(app).get(path)),
+    post: (path: string, body: object) => signedIn(request(app).post(path).send(body)),
+    safetyActions: session.safetyActions,
+    close: async () => {
+      clearRuntimeOxyClient();
+      await session.close();
+    },
   };
+}
+
+/** What Watch answers a reader, on every surface that names a film. */
+async function watchAs(reader: Reader) {
+  const { get, safetyActions, close } = await appFor(reader);
   try {
     const browse = await get('/watch/films?langs=en');
     const search = await get(`/search/films?q=${WORD}&langs=en`);
     const pages = {} as Record<Title, number>;
     for (const title of EVERY) pages[title] = (await get(`/watch/films/${ids[title]}`)).status;
     const history = await get('/watch/history');
-    return { browse, search, pages, history, safetyActions: session.safetyActions };
+    return { browse, search, pages, history, safetyActions };
   } finally {
-    await session.close();
+    await close();
+  }
+}
+
+/** What the feed answers a reader, and what it asked its engine for. */
+async function feedAs(reader: Reader) {
+  const run = vi.spyOn(feedEngine, 'run');
+  vi.mocked(recordPromotionImpressions).mockClear();
+  const { get, post, safetyActions, close } = await appFor(reader);
+  try {
+    const home = await get('/feed/mtn?descriptor=for_you');
+    const [definition, context] = run.mock.calls[0] ?? [];
+    const explore = await get('/feed/mtn?descriptor=explore');
+    const own = await get(`/feed/mtn?descriptor=${encodeURIComponent(`author|${READER}|posts`)}`);
+    const items = {} as Record<Title, number>;
+    for (const title of EVERY) items[title] = (await get(`/feed/item/${ids[title]}`)).status;
+    const asked = safetyActions.length;
+    await post('/feed/mtn/interactions', {
+      interactions: [{ event: 'impression', postUri: ids.all, feedDescriptor: 'for_you' }],
+    });
+    return {
+      home,
+      homeFeed: definition?.id,
+      promoted: context?.allowsPaidPromotion,
+      explore,
+      own,
+      items,
+      asked,
+      paidImpressions: vi.mocked(recordPromotionImpressions).mock.calls.length,
+    };
+  } finally {
+    run.mockRestore();
+    await close();
   }
 }
 
@@ -146,7 +213,7 @@ function browsed(body: FilmCatalogResponse): Title[] {
 const historyFilms = (body: { items: { film?: CatalogFilm }[] }) =>
   named(body.items.flatMap((item) => (item.film ? [item.film] : [])));
 
-describe('age limits of Watch’s films, through the real session check', () => {
+describe('age limits of Watch’s films, in the production app', () => {
   it.each([
     ['teen', FOR_TEENS],
     ['adult', EVERY],
@@ -196,6 +263,59 @@ describe('age limits of Watch’s films, through the real session check', () => 
     expect(Object.values(watch.pages)).toEqual([401, 401, 401, 401]);
     expect(watch.safetyActions).toEqual([]);
   });
+});
+
+/** The films the reader's own posts quote, as the feed shows them. */
+const quotedFilms = (body: { data: { items: { id: string; quotedPost?: { id: string } }[] } }) => {
+  const { items } = body.data;
+  expect(items.map((item) => item.id).sort()).toEqual(Object.values(quotes).sort());
+  return EVERY.filter((title) => items.some((item) => item.quotedPost?.id === ids[title]));
+};
+
+describe('age limits of the feed, in the production app', () => {
+  it.each([
+    ['a teen', { ageBand: 'teen' }, FOR_TEENS],
+    // A supervised account is refused by the limiter's ordinary check and signed in by the next.
+    ['a supervised child', { ageBand: 'under13', supervised: true }, ['all']],
+    // No film, and a minor's feed: an age Oxy cannot say is never taken for an adult's.
+    ['a teen while Oxy is down', { ageBand: 'teen', safetyDown: true }, []],
+  ] as [string, Reader, Title[]][])(
+    'gives %s the protected feed, their films and nothing paid',
+    async (_who, reader, shown) => {
+      const feed = await feedAs(reader);
+      expect(feed.home.status).toBe(200);
+      expect(feed.homeFeed).toBe('following');
+      expect(feed.promoted).toBe(false);
+      expect(feed.explore.status).toBe(403);
+      expect(feed.explore.body.code).toBe('FEED_WITHHELD_FOR_PROFILE');
+      expect(quotedFilms(feed.own.body)).toEqual(shown);
+      expect(EVERY.filter((title) => feed.items[title] === 200)).toEqual(shown);
+      expect(EVERY.filter((title) => feed.items[title] === 404)).toEqual(
+        EVERY.filter((title) => !shown.includes(title)),
+      );
+      expect(feed.paidImpressions).toBe(0);
+    },
+  );
+
+  it.each([
+    ['an adult', { ageBand: 'adult' }, true],
+    ['a person with no date of birth', {}, false],
+    ['a signed-out reader', 'signed-out', false],
+  ] as [string, Reader, boolean][])(
+    'gives %s the standard feed and every film',
+    async (_who, reader, paid) => {
+      const feed = await feedAs(reader);
+      expect(feed.home.status).toBe(200);
+      expect(feed.homeFeed).toBe('for_you');
+      expect(feed.promoted).toBe(paid);
+      expect(feed.explore.status).toBe(200);
+      expect(quotedFilms(feed.own.body)).toEqual(EVERY);
+      expect(Object.values(feed.items)).toEqual([200, 200, 200, 200]);
+      expect(feed.paidImpressions).toBe(paid ? 1 : 0);
+      // One question a request, whatever it reads; none for a signed-out reader.
+      expect(feed.asked).toBe(reader === 'signed-out' ? 0 : 3 + EVERY.length);
+    },
+  );
 });
 
 describe('a film read as a post', () => {
