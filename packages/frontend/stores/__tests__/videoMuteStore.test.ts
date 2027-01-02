@@ -138,6 +138,42 @@ describe('videoMuteStore on web', () => {
   });
 });
 
+describe('deliberate card previews', () => {
+  it('keeps feed autoplay silent while allowing hover sound after activation', async () => {
+    const { useVideoMuteStore: store, previewMuted } = loadStore();
+    await store.getState().loadMutedState();
+    expect(previewMuted(store.getState())).toBe(true);
+    setUserActivation(true);
+    expect(previewMuted(store.getState())).toBe(false);
+    expect(store.getState().isMuted).toBe(true);
+    expect(mockStorage.has(KEY)).toBe(false);
+  });
+
+  it('honors an explicit mute on other previews and a later visit', async () => {
+    setUserActivation(true);
+    const { useVideoMuteStore: store, previewMuted } = loadStore();
+    expect(previewMuted(store.getState())).toBe(true);
+    await store.getState().setMuted(true);
+    expect(previewMuted(store.getState())).toBe(true);
+    const next = loadStore().useVideoMuteStore;
+    await next.getState().loadMutedState();
+    expect(previewMuted(next.getState())).toBe(true);
+    await next.getState().setMuted(false);
+    expect(previewMuted(next.getState())).toBe(false);
+  });
+
+  it('does not overwrite a press that beats storage hydration', async () => {
+    mockStorage.set(KEY, true);
+    setUserActivation(true);
+    const { useVideoMuteStore: store, previewMuted } = loadStore();
+    const hydration = store.getState().loadMutedState();
+    await store.getState().setMuted(false);
+    await hydration;
+    expect(previewMuted(store.getState())).toBe(false);
+    expect(mockStorage.get(KEY)).toBe(false);
+  });
+});
+
 describe('videoMuteStore on native', () => {
   it('restores the saved preference: no browser autoplay policy applies', async () => {
     mockPlatform.OS = 'ios';

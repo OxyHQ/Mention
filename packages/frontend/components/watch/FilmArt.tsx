@@ -173,7 +173,10 @@ export const FilmCard = memo(function FilmCard({
 }) {
   const { t, i18n } = useTranslation();
   const logo = filmLogo(film, i18n.resolvedLanguage || i18n.language);
-  const trailer = !film.sensitiveContent && !keepOriginal(film) ? film.trailer?.hlsUrl : undefined;
+  const trailer =
+    !film.sensitiveContent && !keepOriginal(film)
+      ? film.trailer?.hlsUrl || film.trailer?.url
+      : undefined;
   const { previewing, triggerProps } = useVideoPreview(trailer);
   const episode = [
     film.series?.season && `S${film.series.season}`,

@@ -1,4 +1,6 @@
 import { StyleSheet, Text } from 'react-native';
+import { useVideoPreview } from '@oxy.so/bloom/video-playback';
+import VideoPlayer from '@/components/common/VideoPlayer';
 import TestRenderer, { act } from 'react-test-renderer';
 import { title } from '../__fixtures__/title';
 import { FilmCard, FilmLogo } from '../FilmArt';
@@ -16,8 +18,17 @@ jest.mock('@oxy.so/bloom/hooks', () => ({
 jest.mock('@oxy.so/bloom/icons/OxyVideo', () => ({ OxyVideo: 'Icon' }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'Gradient' }));
 jest.mock('expo-image', () => ({ Image: 'Image' }));
+jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/video-playback', () => ({ useVideoPreview: jest.fn() }));
+jest.mock('@/stores/videoMuteStore', () => ({ useVideoMuteStore: () => false }));
 jest.mock('@/lib/navigation/router', () => ({ Link: 'Link' }));
-jest.mock('@/components/common/VideoPlayer', () => 'Player');
+jest.mock(
+  '@/components/common/VideoPlayer',
+  () =>
+    function Player() {
+      return null;
+    },
+);
 jest.mock('@/components/videos/ResumeBar', () => ({ ResumeBar: 'Resume' }));
 
 const render = (element: React.ReactElement) =>
@@ -51,13 +62,12 @@ const film = title('dreceres', {
 });
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  jest.mocked(useVideoPreview).mockReturnValue({ previewing: false, triggerProps: undefined });
   mockRtl = false;
 });
 
 afterEach(() => {
   act(() => renderer?.unmount());
-  jest.useRealTimers();
 });
 
 it('shows the private progress on the poster without publishing a timestamp in its link', () => {
@@ -98,20 +108,35 @@ it('uses the first download to size a newly published logo without remounting th
   expect(all('Image')[1].props.style.aspectRatio).toBe(4);
 });
 
-it('only starts the permitted preview after focus settles and leaves the original still until then', () => {
-  render(<FilmCard film={{ ...film, backdrop: { url: 'original.jpg' } }} />);
-  act(() => link().props.onFocus());
-  act(() => jest.advanceTimersByTime(349));
-  expect(all('Player')).toHaveLength(0);
-  act(() => jest.advanceTimersByTime(1));
-  expect(all('Player')[0].props).toMatchObject({
+it('lets Bloom start and stop an audible trailer while the sound control stays outside the link', async () => {
+  const item = { ...film, backdrop: { url: 'original.jpg' } };
+  render(<FilmCard film={item} />);
+  expect(useVideoPreview).toHaveBeenLastCalledWith('preview.m3u8');
+  expect(renderer.root.findAllByType(VideoPlayer)).toHaveLength(0);
+  const onFocus = jest.fn();
+  jest.mocked(useVideoPreview).mockReturnValue({ previewing: true, triggerProps: { onFocus } });
+  await act(async () => {
+    renderer.update(<FilmCard film={{ ...item }} />);
+  });
+  expect(renderer.root.findAllByProps({ onFocus }).length).toBeGreaterThan(0);
+  expect(renderer.root.findAllByType(VideoPlayer)[0].props).toMatchObject({
     src: 'preview.m3u8',
     poster: 'original.jpg',
-    gif: true,
+    hoverPreview: true,
+    loop: true,
   });
-  act(() => link().props.onBlur());
-  expect(all('Player')).toHaveLength(0);
+  expect(renderer.root.findAllByType(VideoPlayer)[0].props.gif).toBeUndefined();
+  expect(all('Button')[0].props.testID).toBe('watch-preview-sound');
+  expect(link().findAllByProps({ testID: 'watch-preview-sound' })).toHaveLength(0);
+  jest.mocked(useVideoPreview).mockReturnValue({ previewing: false, triggerProps: undefined });
+  act(() => renderer.update(<FilmCard film={{ ...item }} />));
+  expect(renderer.root.findAllByType(VideoPlayer)).toHaveLength(0);
   expect(all('Image')[0].props.source).toBe('original.jpg');
+});
+
+it('can use the catalog trailer address before a separate playlist field is available', () => {
+  render(<FilmCard film={{ ...film, trailer: { url: 'trailer.m3u8' } }} />);
+  expect(useVideoPreview).toHaveBeenLastCalledWith('trailer.m3u8');
 });
 
 it('shows a title without images and falls back to a text heading if a hero file fails', () => {
@@ -144,17 +169,15 @@ it('keeps the logo separate from the picture zoom and mirrors the side shade wit
 it('never crops or previews protected art, even if noDerivatives is missing from an older card', () => {
   const permissions = { ...film.permissions, allowsDerivatives: false };
   render(<FilmCard film={{ ...film, permissions, poster: { url: 'poster-crop.jpg' } }} portrait />);
-  expect(link().props.onFocus).toBeUndefined();
-  act(() => jest.advanceTimersByTime(500));
-  expect(all('Player')).toHaveLength(0);
+  expect(useVideoPreview).toHaveBeenLastCalledWith(undefined);
+  expect(renderer.root.findAllByType(VideoPlayer)).toHaveLength(0);
   expect(all('Gradient')).toHaveLength(0);
   expect(all('Image')).toHaveLength(1);
   expect(all('Image')[0].props).toMatchObject({ source: 'thumb.webp', contentFit: 'contain' });
   expect(texts()).toContain('dreceres');
   act(() => renderer.update(<FilmCard film={{ ...film, sensitiveContent: true }} />));
-  expect(link().props.onFocus).toBeUndefined();
-  act(() => jest.advanceTimersByTime(500));
+  expect(useVideoPreview).toHaveBeenLastCalledWith(undefined);
   expect(all('Image')).toHaveLength(0);
-  expect(all('Player')).toHaveLength(0);
+  expect(renderer.root.findAllByType(VideoPlayer)).toHaveLength(0);
   expect(texts()).toContain('watch.films.graphicContent');
 });

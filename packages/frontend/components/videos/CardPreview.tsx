@@ -3,8 +3,12 @@ import { OxyVolumeMute } from '@oxy.so/bloom/icons/OxyVolumeMute';
 import { RiVolumeUpLine } from '@oxy.so/bloom/icons/RiVolumeUpLine';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import VideoPlayer from '@/components/common/VideoPlayer';
+import { Image } from 'expo-image';
+import { lazy, Suspense } from 'react';
 import { previewMuted, useVideoMuteStore } from '@/stores/videoMuteStore';
+
+// Browsing covers or using a touchscreen should never load the player chunk.
+const VideoPlayer = lazy(() => import('@/components/common/VideoPlayer'));
 
 /** The link owns navigation and the player owns the existing HLS and file fallback. */
 export function CardPreview({
@@ -17,16 +21,22 @@ export function CardPreview({
   fallbackSource?: string;
 }) {
   return (
-    <VideoPlayer
-      key={source}
-      hoverPreview
-      loop
-      src={source}
-      fallbackSrc={fallbackSource}
-      poster={poster}
-      contentFit="cover"
-      style={StyleSheet.absoluteFill}
-    />
+    <Suspense
+      fallback={
+        poster ? <Image source={poster} contentFit="cover" style={StyleSheet.absoluteFill} /> : null
+      }
+    >
+      <VideoPlayer
+        key={source}
+        hoverPreview
+        loop
+        src={source}
+        fallbackSrc={fallbackSource}
+        poster={poster}
+        contentFit="cover"
+        style={StyleSheet.absoluteFill}
+      />
+    </Suspense>
   );
 }
 

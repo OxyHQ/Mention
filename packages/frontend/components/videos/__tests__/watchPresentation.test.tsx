@@ -153,6 +153,7 @@ jest.mock('@/lib/navigation/router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 jest.mock('expo-image', () => ({ Image: () => null }));
+jest.mock('@/stores/videoMuteStore', () => ({ useVideoMuteStore: () => false }));
 jest.mock('@oxy.so/bloom/avatar', () => ({ Avatar: () => null }));
 jest.mock('@oxy.so/bloom/button', () => ({
   Button: ({ children }: { children: ReactNode }) => children,
