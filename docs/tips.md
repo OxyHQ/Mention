@@ -121,10 +121,10 @@ cannot use ad hoc `price_data`, so tips stay on Mention's merchant), and the net
 `testnet` in test mode, `mainnet` in live mode. Enabling it needs, in this order:
 
 1. **Oxy's registry** declares `on: PEABLE_APPLICATION_ID, effect: 'write'` for Mention
-   (`seedOxyApplicationsSpecs.ts`; it was `read`, for membership receipts). Without it every Peable call made for a
+   (the first-party registry in the oxy repo; it was `read`, for membership receipts). Without it every Peable call made for a
    person is refused. Merge and deploy oxy-api first (OxyHQ/oxy#2837).
 2. **Mention's Peable merchant and the tips webhook endpoint** are provisioned by one job of the release image,
-   `provisionTipsPeable` (`scripts/provisionTipsPeable.ts`), with Mention's own workload identity: no key and no person
+   `provisionTipsPeable` (`packages/backend/src/scripts/provisionTipsPeable.ts`), with Mention's own workload identity: no key and no person
    at Orbit. It reads Mention's merchant (registering it when Peable answers `merchant_missing`), then creates the
    endpoint `https://api.mention.org/webhooks/peable/tips` subscribed to `connected_account.updated` and the four
    `checkout.session.*` events. Peable shows a signing secret once, so the job **seals it to a public key the
