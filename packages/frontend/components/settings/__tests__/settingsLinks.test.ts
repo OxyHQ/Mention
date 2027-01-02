@@ -65,6 +65,14 @@ describe('settings links never enter the native stack', () => {
     expect(opened).toEqual([]);
   });
 
+  it('drops a queued settings page if a newer deep link arrives before mount', () => {
+    expect(redirectSystemPath({ path: 'mention://settings/language', initial: true })).toBe('/');
+    expect(redirectSystemPath({ path: 'mention://app', initial: false })).toBe('/');
+    const open = jest.fn();
+    unsubscribe = onSettingsRequest(open);
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it('holds a cold-start request until the provider mounts', () => {
     expect(requestSettings('/settings/language')).toBe(true);
     const opened: (string | undefined)[] = [];

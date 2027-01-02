@@ -61,7 +61,7 @@ export function settingsPageFromRoute(route: string): string | null {
 
 /** The page a request opens; `undefined` opens the navigation list. */
 type SettingsRequestListener = (page: string | undefined) => void;
-let listener: SettingsRequestListener | null = null;
+let listener: { open: SettingsRequestListener; dismiss?: () => void } | null = null;
 let pending: { page: string | undefined } | null = null;
 
 /**
@@ -73,20 +73,29 @@ export function requestSettings(route: string): boolean {
   const page = settingsPageFromRoute(route);
   if (!page) return false;
   const target = page === 'account' ? undefined : page;
-  if (listener) listener(target);
+  if (listener) listener.open(target);
   else pending = { page: target };
   return true;
 }
 
+/** Incoming links supersede Settings even while the provider or its dialog is loading. */
+export function handleSettingsLink(route: string): boolean {
+  if (requestSettings(route)) return true;
+  pending = null;
+  listener?.dismiss?.();
+  return false;
+}
+
 /** The provider's side of `requestSettings`. One provider at a time. */
-export function onSettingsRequest(next: SettingsRequestListener): () => void {
-  listener = next;
+export function onSettingsRequest(next: SettingsRequestListener, dismiss?: () => void): () => void {
+  const current = { open: next, dismiss };
+  listener = current;
   if (pending) {
     const { page } = pending;
     pending = null;
     next(page);
   }
   return () => {
-    if (listener === next) listener = null;
+    if (listener === current) listener = null;
   };
 }

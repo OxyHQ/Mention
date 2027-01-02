@@ -42,7 +42,16 @@ export function MentionSettingsProvider({ children }: PropsWithChildren) {
     active.current = true;
     setOpenRequest((request) => request + 1);
   }, []);
-  useEffect(() => onSettingsRequest(open), [open]);
+  useEffect(
+    () =>
+      onSettingsRequest(open, () => {
+        if (!active.current) return;
+        active.current = false;
+        pendingAction.current = null;
+        control.close();
+      }),
+    [open, control],
+  );
   const close = useCallback(() => control.close(), [control]);
   const afterClose = useCallback(
     (action: () => void) => {
@@ -84,6 +93,7 @@ export function MentionSettingsProvider({ children }: PropsWithChildren) {
           <MentionSettingsModal
             control={control}
             openRequest={openRequest}
+            active={active}
             page={page}
             initialView={initialView}
             onPageChange={setPage}
