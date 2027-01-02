@@ -6,7 +6,14 @@ import { isVideoMediaRef, readMediaAspectRatio, readMediaDurationSec } from '@/u
 
 export type WatchPost = Pick<
   HydratedPost,
-  'id' | 'content' | 'attachments' | 'user' | 'metadata' | 'engagement'
+  | 'id'
+  | 'content'
+  | 'attachments'
+  | 'user'
+  | 'metadata'
+  | 'engagement'
+  | 'paidPromotion'
+  | 'promotionBalance'
 >;
 
 export function watchVideo(

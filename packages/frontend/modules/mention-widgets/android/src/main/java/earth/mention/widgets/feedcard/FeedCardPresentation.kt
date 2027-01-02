@@ -3,6 +3,9 @@ package earth.mention.widgets.feedcard
 import android.content.Context
 import android.net.Uri
 import earth.mention.widgets.R
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Locale
 
 /**
  * Turning a [WidgetPost] into the things the launcher shows and opens.
@@ -94,6 +97,23 @@ internal fun bylineHandle(post: WidgetPost): String =
     if (post.authorHandle.isEmpty()) "" else "@${post.authorHandle}"
 
 /**
+ * The Boost's money as the reader's locale writes it. Money left below a cent still reads as
+ * money, not as zero, as in the app; a currency this device does not know keeps its code.
+ */
+internal fun formatBoost(boost: WidgetBoost, locale: Locale): String {
+    val amount = if (boost.amount > 0) maxOf(boost.amount, MIN_BOOST_AMOUNT) else 0.0
+    val currency = runCatching { Currency.getInstance(boost.currency) }.getOrNull()
+        ?: return "${NumberFormat.getNumberInstance(locale).format(amount)} ${boost.currency}"
+    return NumberFormat.getCurrencyInstance(locale).apply { this.currency = currency }.format(amount)
+}
+
+private const val MIN_BOOST_AMOUNT = 0.01
+
+/** [formatBoost] in the locale this card is drawn in, or `null` for a post without a Boost. */
+internal fun boostLabel(context: Context, post: WidgetPost): String? =
+    post.boost?.let { formatBoost(it, context.resources.configuration.locales[0]) }
+
+/**
  * What TalkBack reads for the card, which is one tap target.
  *
  * The post first and the author second, in that order, because that is the order the card
@@ -101,8 +121,11 @@ internal fun bylineHandle(post: WidgetPost): String =
  * the content that gives it context.
  */
 internal fun cardContentDescription(context: Context, post: WidgetPost, text: String): String =
-    context.getString(
-        R.string.mention_feed_widget_card_description,
-        text.ifEmpty { context.getString(R.string.mention_feed_widget_no_text) },
-        post.authorName,
-    )
+    listOfNotNull(
+        context.getString(
+            R.string.mention_feed_widget_card_description,
+            text.ifEmpty { context.getString(R.string.mention_feed_widget_no_text) },
+            post.authorName,
+        ),
+        boostLabel(context, post)?.let { context.getString(R.string.mention_feed_widget_boost, it) },
+    ).joinToString(" ")

@@ -141,6 +141,10 @@ internal object FeedCardDimensions {
     /** Gap between the avatar and the name it belongs to. */
     val BYLINE_SPACING = 8.dp
 
+    /** The rocket beside a boosted post's amount, sized to the text it marks. */
+    val BOOST_ICON_SIZE = 16.dp
+    val BOOST_SPACING = 2.dp
+
     // There is deliberately NO corner-radius constant here any more, and none is baked into
     // the picture either. The picture is the card, so its corners ARE the card's corners, and
     // those are the host's to draw: `Scaffold` rounds its background with

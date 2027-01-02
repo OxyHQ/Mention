@@ -36,6 +36,14 @@ does: feeds, profiles, post detail, Clips and Watch, a quote of the post inside
 another post, and the embedded player (`/embed/:id`), which has no action bar and
 draws the same rocket and amount as a link to the post.
 
+A compact card has no action bar and is itself the link to the post, so it draws the
+rocket and amount without the button (`BoostAmount`), and adds them to what it reads
+aloud. These are the media and video grids of a profile, the cards of the Watch
+catalogue, its shelves, playlists, suggestions and history, and the quoted post in the
+composer. The Android home-screen feed widgets draw them beside the author's name, as
+of the widget's last refresh. They appear only while `paidPromotion` is present:
+`promotionBalance` alone also arrives on posts nobody has boosted.
+
 - Hydration puts `promotionBalance` (the unspent money) and `paidPromotion` (ad ID,
   payer, and whether someone other than the author paid) on every post a Boost is
   funding, for every reader: feeds, post detail and permalinks, nested posts, and

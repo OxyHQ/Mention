@@ -358,6 +358,25 @@ private fun Byline(
                 )
             }
         }
+        // Outside the row that shrinks, and drawn in every design: on a boosted post this is
+        // the paid disclosure, so a long name gives way to it and never the other way round.
+        boostLabel(LocalContext.current, post)?.let { amount ->
+            Spacer(GlanceModifier.width(FeedCardDimensions.BYLINE_SPACING))
+            Image(
+                provider = ImageProvider(R.drawable.mention_widget_boost),
+                // The card's own description says it in words.
+                contentDescription = null,
+                modifier = GlanceModifier.size(FeedCardDimensions.BOOST_ICON_SIZE),
+                colorFilter = ColorFilter.tint(contentColor),
+            )
+            Spacer(GlanceModifier.width(FeedCardDimensions.BOOST_SPACING))
+            Text(
+                text = amount,
+                style = FeedCardTextStyles.bylineName(contentColor),
+                maxLines = 1,
+                modifier = GlanceModifier.semantics { contentDescription = "" },
+            )
+        }
     }
 }
 

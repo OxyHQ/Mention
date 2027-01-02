@@ -1,7 +1,9 @@
 import type { ReactElement, ReactNode } from 'react';
+import { Text } from 'react-native';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { Button } from '@oxy.so/bloom/button';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@oxy.so/bloom/dropdown-menu';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { Image } from 'expo-image';
 import type { HydratedPost } from '@mention/shared-types';
 import type { TFunction } from 'i18next';
@@ -550,6 +552,39 @@ it('routes landscape cards to Watch and clips to the feed while keeping titles a
   expect(root.findAllByType(Image)).toHaveLength(1);
   expect(output()).toContain('A short clip');
   expect(output()).toContain('videos.reel');
+});
+
+it('shows a boosted video’s amount on the catalogue and suggestion cards, and reads it aloud', () => {
+  const boosted = post('boosted', {
+    paidPromotion: { adId: 'boost', isDonation: false },
+    promotionBalance: { currency: 'EUR', amount: 1234.5 },
+  });
+  const video = watchVideo(boosted, null);
+  if (!video) throw new Error('Expected playable fixture');
+  const amounts = () =>
+    root
+      .findAll(({ type, props }) => String(type) === 'View' && props.testID === 'boost-amount')
+      .map((chip) => chip.findByType(Text).props.children);
+  const root = render(
+    <BloomThemeProvider fonts={false}>
+      <VideoPreviewCard video={video} locale="en" t={t} />
+      <VideoPreviewCard video={{ ...video, post: post() }} locale="en" t={t} />
+    </BloomThemeProvider>,
+  );
+  expect(amounts()).toEqual(['€1,234.50']);
+  expect(root.findAllByProps({ accessibilityLabel: 'Train ride, Alice' })).not.toHaveLength(0);
+  expect(
+    root.findAllByProps({ accessibilityLabel: 'Train ride, Alice, promotion.balance' }),
+  ).not.toHaveLength(0);
+
+  mockQueryResult = { data: { items: [boosted] } };
+  // The rail's rows carry no views or date: the amount stands alone there.
+  render(
+    <BloomThemeProvider fonts={false}>
+      <VideoRecommendations current={post()} />
+    </BloomThemeProvider>,
+  );
+  expect(amounts()).toEqual(['€1,234.50']);
 });
 
 it('scopes the download check to a signed-in viewer and a revealed video', () => {

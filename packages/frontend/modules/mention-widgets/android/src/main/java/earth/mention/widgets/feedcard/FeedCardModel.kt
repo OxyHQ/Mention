@@ -65,7 +65,17 @@ internal data class WidgetPost(
     val authorAvatar: String?,
     /** Original hydrated DTO used to seed the app when this card is opened. */
     val hydratedJson: String? = null,
+    /** The money behind a post a Boost is funding, or `null` for every other post. */
+    val boost: WidgetBoost? = null,
 )
+
+/**
+ * What is left of the money paid to boost a post.
+ *
+ * Showing it IS the paid disclosure, on this card as on the app's Boost button, so a card
+ * that carries one always draws it.
+ */
+internal data class WidgetBoost(val amount: Double, val currency: String)
 
 /**
  * Longest text kept in the store.
@@ -120,6 +130,12 @@ private const val FIELD_DISPLAY_NAME = "displayName"
 private const val FIELD_USERNAME = "username"
 private const val FIELD_AVATAR = "avatar"
 private const val FIELD_HYDRATED = "hydrated"
+private const val FIELD_PAID_PROMOTION = "paidPromotion"
+private const val FIELD_PROMOTION_BALANCE = "promotionBalance"
+private const val FIELD_AMOUNT = "amount"
+private const val FIELD_CURRENCY = "currency"
+private const val FIELD_BOOST_AMOUNT = "boostAmount"
+private const val FIELD_BOOST_CURRENCY = "boostCurrency"
 
 /**
  * Read `GET /feed/mtn?descriptor=explore`.
@@ -191,6 +207,8 @@ internal fun parseHandoffPosts(body: String, limit: Int = ROTATION_LENGTH): List
                     authorHandle = item.optString(FIELD_USERNAME),
                     authorAvatar = item.optString(FIELD_AVATAR),
                     hydratedJson = item.optString(FIELD_HYDRATED).ifEmpty { null },
+                    boostAmount = item.optString(FIELD_BOOST_AMOUNT),
+                    boostCurrency = item.optString(FIELD_BOOST_CURRENCY),
                 ) ?: continue,
             )
         }
@@ -231,6 +249,9 @@ private fun readPost(post: JSONObject, retainHydrated: Boolean): WidgetPost? {
     val user = post.optJSONObject(FIELD_USER) ?: return null
     val firstPreview = post.optJSONArray(FIELD_LINK_PREVIEWS)?.optJSONObject(0)
     val firstMedia = post.optJSONObject(FIELD_ATTACHMENTS)?.optJSONArray(FIELD_MEDIA)?.optJSONObject(0)
+    // A balance alone is not a Boost: the feed can quote one on a post nobody has funded.
+    val boostBalance = post.optJSONObject(FIELD_PAID_PROMOTION)
+        ?.let { post.optJSONObject(FIELD_PROMOTION_BALANCE) }
 
     return buildWidgetPost(
         id = post.optString(FIELD_ID),
@@ -244,6 +265,8 @@ private fun readPost(post: JSONObject, retainHydrated: Boolean): WidgetPost? {
         authorHandle = user.optString(FIELD_USERNAME),
         authorAvatar = user.optString(FIELD_AVATAR),
         hydratedJson = if (retainHydrated) post.toString() else null,
+        boostAmount = boostBalance?.optString(FIELD_AMOUNT).orEmpty(),
+        boostCurrency = boostBalance?.optString(FIELD_CURRENCY).orEmpty(),
     )
 }
 
@@ -278,6 +301,8 @@ internal fun buildWidgetPost(
     authorHandle: String,
     authorAvatar: String,
     hydratedJson: String? = null,
+    boostAmount: String = "",
+    boostCurrency: String = "",
 ): WidgetPost? {
     val postId = id.trim()
     if (postId.isEmpty()) return null
@@ -300,7 +325,15 @@ internal fun buildWidgetPost(
         authorHandle = authorHandle.trim().removePrefix("@"),
         authorAvatar = authorAvatar.trim().ifEmpty { null },
         hydratedJson = hydratedJson,
+        boost = readBoost(boostAmount, boostCurrency),
     )
+}
+
+/** The Boost these raw strings describe, or `null` when they do not describe one. */
+private fun readBoost(amount: String, currency: String): WidgetBoost? {
+    val value = amount.toDoubleOrNull() ?: return null
+    if (currency.isEmpty()) return null
+    return WidgetBoost(amount = value, currency = currency)
 }
 
 /**
@@ -378,7 +411,9 @@ internal fun encodePosts(posts: List<WidgetPost>): String {
                 .put(FIELD_NAME, post.authorName)
                 .put(FIELD_USERNAME, post.authorHandle)
                 .put(FIELD_AVATAR, post.authorAvatar.orEmpty())
-                .put(FIELD_HYDRATED, post.hydratedJson.orEmpty()),
+                .put(FIELD_HYDRATED, post.hydratedJson.orEmpty())
+                .put(FIELD_BOOST_AMOUNT, post.boost?.amount?.toString().orEmpty())
+                .put(FIELD_BOOST_CURRENCY, post.boost?.currency.orEmpty()),
         )
     }
     return array.toString()
@@ -411,6 +446,10 @@ internal fun decodePosts(stored: String?): List<WidgetPost> {
                     authorHandle = item.optString(FIELD_USERNAME),
                     authorAvatar = item.optString(FIELD_AVATAR).ifEmpty { null },
                     hydratedJson = item.optString(FIELD_HYDRATED).ifEmpty { null },
+                    boost = readBoost(
+                        amount = item.optString(FIELD_BOOST_AMOUNT),
+                        currency = item.optString(FIELD_BOOST_CURRENCY),
+                    ),
                 ),
             )
         }

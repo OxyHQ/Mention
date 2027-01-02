@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { APP_ORIGIN } from '../environment';
+import { APP_ORIGIN, PROFILE_HANDLE } from '../environment';
 import { installDraftFixture } from '../draftFixture';
 import { peableCheckoutSession } from '../fixtures/peableCheckoutSession';
 
@@ -207,6 +207,80 @@ for (const path of ['/', `/p/${boostedPost.id}`]) {
     await expect(info.getByText('Boost paid for by Boost Payer (@payer)')).toBeVisible();
     await expect(info.getByRole('link', { name: 'Terms', exact: true })).toBeVisible();
     await page.screenshot({ path: `/tmp/mention-boost-info${path === '/' ? '-feed' : ''}.png` });
+    expect(candidate.scriptErrors.filter((error) => error.startsWith('uncaught'))).toEqual([]);
+  });
+}
+
+const poster = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#3b6ea5"/></svg>',
+)}`;
+const boostedVideo = {
+  ...boostedPost,
+  content: {
+    title: 'A film with money behind it',
+    text: 'A film with money behind it',
+    media: [
+      { id: 'photo-fixture', type: 'image', url: poster, thumbUrl: poster },
+      {
+        id: 'video-fixture',
+        type: 'video',
+        url: 'https://media.example.test/fixture.mp4',
+        posterUrl: poster,
+        thumbUrl: poster,
+        width: 1280,
+        height: 720,
+        durationSec: 95,
+      },
+    ],
+  },
+  engagement: { ...boostedPost.engagement, views: 1234 },
+};
+
+/** Compact cards have no Boost button: the same amount stands on the card itself. */
+for (const width of [1440, 390]) {
+  test(`compact cards keep the amount of a boosted post at ${width}px`, async ({
+    page,
+    context,
+    candidate,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await installDraftFixture(context, { seedDrafts: false });
+    await page.route(`https://api.oxy.so/profiles/username/${PROFILE_HANDLE}**`, (route) =>
+      route.fulfill({
+        headers,
+        json: {
+          id: boostedVideo.user.id,
+          username: PROFILE_HANDLE,
+          kind: 'personal',
+          name: { displayName: 'Boost author' },
+        },
+      }),
+    );
+    const plainVideo = { ...plainPost, content: boostedVideo.content };
+    await page.route('**/feed/mtn?**', (route) =>
+      route.fulfill({
+        headers,
+        json: {
+          items: [boostedVideo, plainVideo],
+          hasMore: false,
+        },
+      }),
+    );
+    await page.route('**/feed/item/*', (route) => route.fulfill({ headers, json: boostedVideo }));
+    const amounts = page.getByTestId('boost-amount').filter({ visible: true });
+
+    for (const [path, count] of [
+      [`/@${PROFILE_HANDLE}/media`, 2],
+      [`/@${PROFILE_HANDLE}/videos`, 1],
+      ['/watch/videos', 1],
+      [`/compose?quotePostId=${boostedVideo.id}`, 1],
+    ] as const) {
+      await page.goto(path);
+      await expect(amounts).toHaveText(Array(count).fill('€12.34'));
+      await expect(page.getByText('Promoted', { exact: true })).toHaveCount(0);
+      const name = path.split('?')[0].slice(1).replace(/\W+/g, '-');
+      await page.screenshot({ path: `/tmp/mention-boost-card-${name}-${width}.png` });
+    }
     expect(candidate.scriptErrors.filter((error) => error.startsWith('uncaught'))).toEqual([]);
   });
 }
