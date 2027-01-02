@@ -1,3 +1,4 @@
+import { canonicalFederationHost } from '@oxy.so/federation';
 import { config } from '../config';
 import { extractUrls } from './extractUrls';
 
@@ -51,7 +52,7 @@ export const OWN_POST_HOSTS: readonly string[] = [
   ...new Set(
     [...OWN_WEB_HOSTS, config.federation.alsoKnownAsDomain]
       .filter((host): host is string => Boolean(host))
-      .map(canonicalHost),
+      .map(canonicalFederationHost),
   ),
 ];
 
@@ -60,13 +61,6 @@ const POST_PAGE_PATH = /^\/p\/([A-Za-z0-9-]+)\/?$/;
 
 /** The post's ActivityPub object, `https://<us>/ap/users/<username>/posts/<id>`. */
 const POST_OBJECT_PATH = /^\/ap\/users\/[^/]+\/posts\/([A-Za-z0-9-]+)\/?$/;
-
-function canonicalHost(host: string): string {
-  return host
-    .trim()
-    .toLowerCase()
-    .replace(/^www\./, '');
-}
 
 /** The id of the post a URL names IF it is one of ours, whatever its query or fragment. */
 export function ownPostLinkId(url: string): string | undefined {
@@ -77,7 +71,7 @@ export function ownPostLinkId(url: string): string | undefined {
     return undefined;
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return undefined;
-  if (!OWN_POST_HOSTS.includes(canonicalHost(parsed.hostname))) return undefined;
+  if (!OWN_POST_HOSTS.includes(canonicalFederationHost(parsed.hostname))) return undefined;
   return POST_PAGE_PATH.exec(parsed.pathname)?.[1] ?? POST_OBJECT_PATH.exec(parsed.pathname)?.[1];
 }
 
