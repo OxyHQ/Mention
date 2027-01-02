@@ -4417,33 +4417,26 @@
       "blocked": "Bu hesaba bahşiş gönderemezsin.",
       "amountTooSmall": "Bu tutar göndermek için çok küçük. Daha büyük bir tutar dene.",
       "invalidAmount": "Bu tutar geçerli değil.",
-      "walletMissing": "Önce Peable cüzdanını oluştur, sonra burada bağla.",
-      "alreadyLinked": "Cüzdanın zaten bağlı.",
+      "walletMissing": "Bu içerik üreticisi cüzdanını oluşturmadığı için henüz bahşiş alamıyor.",
       "generic": "Bir şeyler ters gitti. Tekrar dene.",
       "signIn": "Bahşiş göndermek veya almak için giriş yap."
     },
     "settings": {
       "title": "Bahşişler",
       "signInRequired": "Bahşiş almak için giriş yap",
-      "signInRequiredDesc": "İnsanların sana FAIR gönderebilmesi için kendi Peable cüzdanını bağla.",
-      "walletSection": "Cüzdanın",
+      "signInRequiredDesc": "Herkes sana FAIR ile bahşiş verebilir; doğrudan kendi cüzdanına gider.",
+      "section": "Bahşişler",
+      "accept": "Bahşişleri kabul et",
+      "acceptDescription": "Profilinde ve gönderilerinde Bahşiş düğmesi gösterir. Bahşişler doğrudan kendi Peable cüzdanına gider.",
       "walletTitle": "Peable FairCoin cüzdanı",
-      "walletDescription": {
-        "not_linked": "Bahşiş almak için kendi Peable cüzdanını bağla. Bunu Peable üzerinde kendi hesabınla giriş yaparak onaylarsın ve Mention yalnızca genel anahtarını kullanır.",
-        "pending": "Bahşiş almaya başlamak için bağlama işlemini Peable'da tamamla.",
-        "active": "Cüzdanın bağlı. Bahşişler doğrudan ona ödenir."
+      "wallet": {
+        "ready": "Hazır. Bahşişler doğrudan kendi cüzdanına ödenir.",
+        "missing": "Henüz kurulmadı. Bahşişleri kabul ettiğinde Mention bunu bu cihazda kurar; hazır olana kadar kimse sana bahşiş veremez.",
+        "unknown": "Cüzdanını şu anda kontrol edemedik. Birazdan tekrar dene.",
+        "registered": "Hazır. Bahşişler, anahtarı yalnızca cihazlarında duran bir cüzdana doğrudan gider.",
+        "restore": "Bahşiş cüzdanın başka bir cihazda kuruldu. Bu cihazda geri yüklemek için kurtarma ifadesini buraya gir."
       },
-      "link": "Cüzdanı bağla",
-      "continueLinking": "Peable'da devam et",
-      "statusTitle": "Durum",
-      "status": {
-        "not_linked": "Bağlı değil",
-        "pending": "Peable'daki onayın bekleniyor",
-        "active": "Bağlı"
-      },
-      "refresh": "Durumu kontrol et",
-      "receive": "Bahşiş al",
-      "receiveDescription": "Profilinde ve gönderilerinde Bahşiş düğmesi gösterir.",
+      "refresh": "Tekrar kontrol et",
       "direct": "Bahşişler doğrudan gönderenin cüzdanından kendi cüzdanına gider. Mention ve Oxy onları hiçbir zaman tutmaz ve ücret almaz.",
       "risk": "FairCoin transferleri cüzdandan cüzdana gider ve gönderildikten sonra geri alınamaz.",
       "receivedSection": "Alınan",
@@ -4451,7 +4444,22 @@
       "receivedCount": "Bahşişler: {{count}}",
       "receivedEmpty": "Henüz bahşiş yok.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "{{name}} · {{date}}"
+      "receivedFrom": "{{name}} · {{date}}",
+      "backup": {
+        "title": "Cüzdan anahtarını yedekle",
+        "description": "Kurtarma ifadesi, bahşişlerini geri almanın tek yoludur. Onları görmek ve göndermek için Peable uygulamasını aç, Ayarlar → Bahşiş cüzdanı bölümüne git ve ifadeyi orada gir.",
+        "show": "Kurtarma ifadesini göster",
+        "hide": "Gizle",
+        "warning": "Bu kelimeler bahşişlerini kurtarmanın tek yoludur. Onlara sahip olan herkes bahşişlerini alabilir. Yaz ve gizli tut: Mention, Oxy ve Peable bunları asla görmez ve kurtaramaz."
+      },
+      "restore": {
+        "title": "Cüzdanını geri yükle",
+        "placeholder": "Kurtarma ifadesi",
+        "action": "Geri yükle",
+        "done": "Cüzdan bu cihazda geri yüklendi.",
+        "mismatch": "Bu ifade, hesabın için kayıtlı cüzdana ait değil.",
+        "invalid": "Bu geçerli bir kurtarma ifadesi değil."
+      }
     }
   }
 }

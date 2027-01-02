@@ -320,4 +320,8 @@ export interface ExtendedViewerContext extends ViewerContext {
   includeFullArticleBody?: boolean;
   includeFullMetadata?: boolean;
   _authorPrivacyCache?: Map<string, typeof DEFAULT_PRIVACY>;
+  /** Post authors who switched tips off, from the privacy read itself (no query of its own). */
+  _tipDecliningAuthorIds?: Set<string>;
+  /** The post authors that read answered for: only these get the tips hint without another query. */
+  _tipKnownAuthorIds?: Set<string>;
 }

@@ -4417,33 +4417,26 @@
       "blocked": "Kamu tidak bisa mengirim tip ke akun ini.",
       "amountTooSmall": "Jumlah itu terlalu kecil untuk dikirim. Coba jumlah yang lebih besar.",
       "invalidAmount": "Jumlah itu tidak valid.",
-      "walletMissing": "Buat dompet Peable-mu dulu, lalu tautkan di sini.",
-      "alreadyLinked": "Dompetmu sudah tertaut.",
+      "walletMissing": "Kreator ini belum bisa menerima tip karena belum membuat dompetnya.",
       "generic": "Terjadi kesalahan. Coba lagi.",
       "signIn": "Masuk untuk mengirim atau menerima tip."
     },
     "settings": {
       "title": "Tip",
       "signInRequired": "Masuk untuk menerima tip",
-      "signInRequiredDesc": "Tautkan dompet Peable milikmu agar orang bisa mengirim FAIR kepadamu.",
-      "walletSection": "Dompetmu",
+      "signInRequiredDesc": "Siapa pun bisa memberimu tip dalam FAIR, langsung ke dompetmu sendiri.",
+      "section": "Tip",
+      "accept": "Terima tip",
+      "acceptDescription": "Tampilkan tombol Tip di profil dan postinganmu. Tip langsung masuk ke dompet Peable-mu sendiri.",
       "walletTitle": "Dompet FairCoin Peable",
-      "walletDescription": {
-        "not_linked": "Tautkan dompet Peable milikmu untuk menerima tip. Kamu mengonfirmasinya di Peable, masuk sebagai dirimu sendiri, dan Mention hanya memakai kunci publiknya.",
-        "pending": "Selesaikan penautan di Peable untuk mulai menerima tip.",
-        "active": "Dompetmu sudah tertaut. Tip dibayarkan langsung ke dalamnya."
+      "wallet": {
+        "ready": "Siap. Tip dibayarkan langsung ke dompetmu sendiri.",
+        "missing": "Belum disiapkan. Mention menyiapkannya di perangkat ini saat kamu menerima tip; tidak ada yang bisa memberimu tip sampai siap.",
+        "unknown": "Kami tidak bisa memeriksa dompetmu saat ini. Coba lagi sebentar lagi.",
+        "registered": "Siap. Tip langsung masuk ke dompet yang kuncinya hanya ada di perangkatmu.",
+        "restore": "Dompet tip-mu disiapkan di perangkat lain. Masukkan frasa pemulihannya di sini untuk memulihkannya di perangkat ini."
       },
-      "link": "Tautkan dompet",
-      "continueLinking": "Lanjutkan di Peable",
-      "statusTitle": "Status",
-      "status": {
-        "not_linked": "Belum tertaut",
-        "pending": "Menunggu konfirmasimu di Peable",
-        "active": "Tertaut"
-      },
-      "refresh": "Periksa status",
-      "receive": "Terima tip",
-      "receiveDescription": "Tampilkan tombol Tip di profil dan postinganmu.",
+      "refresh": "Periksa lagi",
       "direct": "Tip langsung dikirim dari dompet pengirim ke dompetmu. Mention dan Oxy tidak pernah menyimpannya dan tidak memungut biaya.",
       "risk": "Transfer FairCoin berpindah dari dompet ke dompet dan tidak bisa dibatalkan setelah dikirim.",
       "receivedSection": "Diterima",
@@ -4451,7 +4444,22 @@
       "receivedCount": "Tip: {{count}}",
       "receivedEmpty": "Belum ada tip.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "Dari {{name}} · {{date}}"
+      "receivedFrom": "Dari {{name}} · {{date}}",
+      "backup": {
+        "title": "Cadangkan kunci dompetmu",
+        "description": "Frasa pemulihan adalah satu-satunya cara mendapatkan kembali tip-mu. Untuk melihat dan mengirimnya, buka aplikasi Peable, masuk ke Pengaturan → Dompet tip, lalu masukkan di sana.",
+        "show": "Tampilkan frasa pemulihan",
+        "hide": "Sembunyikan",
+        "warning": "Kata-kata ini adalah satu-satunya cara memulihkan tip-mu. Siapa pun yang memilikinya bisa mengambil tip-mu. Tulis dan simpan secara pribadi: Mention, Oxy, dan Peable tidak pernah melihatnya dan tidak bisa memulihkannya."
+      },
+      "restore": {
+        "title": "Pulihkan dompetmu",
+        "placeholder": "Frasa pemulihan",
+        "action": "Pulihkan",
+        "done": "Dompet dipulihkan di perangkat ini.",
+        "mismatch": "Frasa itu bukan dompet yang terdaftar untuk akunmu.",
+        "invalid": "Itu bukan frasa pemulihan yang valid."
+      }
     }
   }
 }

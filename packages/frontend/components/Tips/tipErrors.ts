@@ -9,7 +9,6 @@ const ERROR_KEYS: Record<string, string> = {
   'amount-too-small': 'amountTooSmall',
   'invalid-amount': 'invalidAmount',
   'wallet-missing': 'walletMissing',
-  'already-linked': 'alreadyLinked',
   'idempotency-conflict': 'generic',
   'not-found': 'notReceiving',
 };

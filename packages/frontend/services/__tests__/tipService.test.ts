@@ -19,15 +19,13 @@ beforeEach(() => {
 });
 
 describe('tipService', () => {
-  it('reads and changes the viewer’s own tip settings', async () => {
+  it('reads and changes the viewer’s own tip setting, and has no linking calls', async () => {
     expect(await tipService.settings()).toEqual({ ok: 'get' });
     expect(mockAuthenticated.get).toHaveBeenCalledWith('/tips/settings');
-    expect(await tipService.link()).toEqual({ ok: 'post' });
-    expect(mockAuthenticated.post).toHaveBeenCalledWith('/tips/settings/link');
-    await tipService.sync();
-    expect(mockAuthenticated.post).toHaveBeenLastCalledWith('/tips/settings/sync');
-    await tipService.setEnabled(false);
-    expect(mockAuthenticated.patch).toHaveBeenCalledWith('/tips/settings', { enabled: false });
+    await tipService.setAcceptTips(false);
+    expect(mockAuthenticated.patch).toHaveBeenCalledWith('/tips/settings', { acceptTips: false });
+    expect(tipService).not.toHaveProperty('link');
+    expect(tipService).not.toHaveProperty('sync');
   });
 
   it('starts a tip with exactly the request it is given, and reads one by id', async () => {

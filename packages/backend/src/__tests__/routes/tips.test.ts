@@ -1,5 +1,5 @@
 /**
- * Creator tips against real rows: opt-in, onboarding link, tip checkout, settlement and the creator's notice.
+ * Creator tips against real rows: the creator's setting, tip checkout, settlement and the creator's notice.
  *
  * Peable is a fake that holds exactly what the tip service reads (`helpers/fakeTipGateway.ts`); everything else
  * is the real thing, the service, the repository, the notification writer and Postgres, because a spy proves
@@ -14,6 +14,7 @@ import { TIP_MAX_FAIR_BASE_UNITS, TIP_MIN_FAIR_BASE_UNITS } from '@mention/share
 import { lookupManyOf } from '../helpers/oxyLookup';
 import { adultSafetyFixture } from '../helpers/adultSafety';
 import { createFakePeable, type FakePeable } from '../helpers/fakeTipGateway';
+import { TipError } from '../../services/tips/tipError';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 
 const mocks = vi.hoisted(() => ({
@@ -23,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   formatPushForNotification: vi.fn(),
   blockedEitherWay: vi.fn(),
   canRequestReadPost: vi.fn(),
+  wallet: vi.fn(),
+  remote: vi.fn(),
 }));
 
 vi.mock('../../utils/oxyHelpers', async () => ({
@@ -57,11 +60,19 @@ vi.mock('../../utils/push', () => ({
 }));
 vi.mock('../../runtime/socketServer', () => ({ getRuntimeSocketServer: () => undefined }));
 
+vi.mock('../../services/tips/tipWallet', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/tips/tipWallet')>()),
+  walletStateOf: async (...args: unknown[]) => (await mocks.wallet(...args)).state,
+  walletOf: (...args: unknown[]) => mocks.wallet(...args),
+}));
+
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
 import { notifications } from '../../db/schema/discovery';
-import { creatorTipAccounts, tips } from '../../db/schema/tips';
+import { tips } from '../../db/schema/tips';
+import { userSettings } from '../../db/schema/userProfile';
 import { createPublicTipsRouter, createTipsRouter } from '../../routes/tips.routes';
 import { resetTipEligibility } from '../../services/tips/tipEligibility';
+import { resetTipWalletCache } from '../../services/tips/tipWallet';
 import { createTipService, notifyTipCreator, postAuthorOf } from '../../services/tips/tipService';
 
 const scope = postScope('tips-route');
@@ -82,7 +93,8 @@ function oxyUser(id: string) {
 function makeService() {
   return createTipService({
     gateway: peable.gateway,
-    settingsUrl: () => 'https://mention.test/settings/tips',
+    isRemote: (id) => mocks.remote(id),
+    wallet: (id) => mocks.wallet(id),
     notifyCreator: notifyTipCreator,
     postAuthorOf,
     people: async (ids) =>
@@ -109,18 +121,10 @@ function makeApp(viewer: string | undefined, options: { serviceApp?: boolean } =
   return app;
 }
 
-/** A creator whose wallet is confirmed and who receives tips. */
+/** A native creator with a wallet. Nothing to link or confirm: Peable's account for them is opened by the first tip. */
 async function receivingCreator(label = 'creator') {
   const creator = account(label);
-  const app = makeApp(creator);
-  await request(app).post('/settings/link').expect(200);
-  const [row] = await db
-    .select()
-    .from(creatorTipAccounts)
-    .where(eq(creatorTipAccounts.oxyUserId, creator));
-  peable.confirm(row.peableAccountId);
-  await request(app).post('/settings/sync').expect(200);
-  return { creator, peableAccountId: row.peableAccountId };
+  return { creator, peableAccountId: `ca_${creator.replace(/\W/g, '')}` };
 }
 
 const tipBody = (creatorId: string, overrides: Record<string, unknown> = {}) => ({
@@ -138,20 +142,21 @@ beforeEach(() => {
   vi.clearAllMocks();
   peable = createFakePeable();
   resetTipEligibility();
+  resetTipWalletCache();
   mocks.getUsersByIds.mockImplementation(async (ids: string[]) => ids.map(oxyUser));
   mocks.getUserById.mockImplementation(async (id: string) => oxyUser(id));
   mocks.formatPushForNotification.mockResolvedValue({ title: 't', body: 'b', data: {} });
   mocks.blockedEitherWay.mockResolvedValue(new Set());
   mocks.canRequestReadPost.mockResolvedValue(true);
+  mocks.wallet.mockResolvedValue({ state: 'ready', source: 'identity' });
+  mocks.remote.mockResolvedValue(false);
 });
 
 afterEach(async () => {
   if (createdUserIds.length > 0) {
     await db.delete(notifications).where(inArray(notifications.recipientId, createdUserIds));
     await db.delete(tips).where(inArray(tips.creatorOxyUserId, createdUserIds));
-    await db
-      .delete(creatorTipAccounts)
-      .where(inArray(creatorTipAccounts.oxyUserId, createdUserIds));
+    await db.delete(userSettings).where(inArray(userSettings.oxyUserId, createdUserIds));
     createdUserIds.length = 0;
   }
   await clearPostScope(scope);
@@ -161,108 +166,50 @@ afterAll(async () => {
   await closePostgres();
 });
 
-describe('a creator opts in', () => {
-  it('starts not linked, with nothing received', async () => {
+describe("a creator's setting", () => {
+  it('takes tips by default, with nothing to link, and nothing received', async () => {
     const creator = account('creator');
     const settings = await request(makeApp(creator)).get('/settings').expect(200);
-    expect(settings.body).toMatchObject({
-      status: 'not_linked',
-      enabled: false,
-      receiving: false,
-      network: null,
+    expect(settings.body).toEqual({
+      acceptTips: true,
+      wallet: 'ready',
+      walletSource: 'identity',
+      registeredWalletKey: null,
+      registeredWalletKeyKnown: true,
       received: { count: 0, fairBaseUnits: 0, recent: [] },
     });
+    // Reading it opens no Peable account: that waits for the first tip.
+    expect(peable.gateway.openAccount).not.toHaveBeenCalled();
   });
 
-  it("opens the creator's own Peable FairCoin account and answers Peable's confirmation page", async () => {
+  it('says whether the creator has a wallet yet, read fresh, and never creates one', async () => {
     const creator = account('creator');
-    const app = makeApp(creator);
-
-    const link = await request(app).post('/settings/link').expect(200);
-    expect(link.body.url).toMatch(/^https:\/\/peable\.test\/connect\/ca_/);
-    expect(new Date(link.body.expiresAt).getTime()).toBeGreaterThan(Date.now());
-
-    // The account names the creator's OWN Oxy account as the receiver, on the merchant's network.
-    expect(peable.gateway.openAccount).toHaveBeenCalledWith(creator, 'testnet');
-    expect(peable.gateway.accountLink).toHaveBeenCalledWith(
-      creator,
-      expect.stringMatching(/^ca_/),
-      {
-        returnUrl: 'https://mention.test/settings/tips?peable=return',
-        refreshUrl: 'https://mention.test/settings/tips?peable=refresh',
-      },
-    );
-    const settings = await request(app).get('/settings').expect(200);
+    mocks.wallet.mockResolvedValue({ state: 'missing', source: null });
+    const settings = await request(makeApp(creator)).get('/settings').expect(200);
     expect(settings.body).toMatchObject({
-      status: 'pending',
-      receiving: false,
-      network: 'testnet',
+      acceptTips: true,
+      wallet: 'missing',
+      walletSource: null,
     });
+    expect(peable.gateway.openAccount).not.toHaveBeenCalled();
   });
 
-  it('opens one account however often the link is asked for, and mints a fresh link each time', async () => {
+  it('switches tips off and on, for a creator who never had a settings row', async () => {
     const creator = account('creator');
     const app = makeApp(creator);
-    const first = await request(app).post('/settings/link').expect(200);
-    const second = await request(app).post('/settings/link').expect(200);
-    expect(first.body.url).toBe(second.body.url);
-    const rows = await db
-      .select()
-      .from(creatorTipAccounts)
-      .where(eq(creatorTipAccounts.oxyUserId, creator));
-    expect(rows).toHaveLength(1);
-    expect(peable.gateway.accountLink).toHaveBeenCalledTimes(2);
+    const off = await request(app).patch('/settings').send({ acceptTips: false }).expect(200);
+    expect(off.body).toMatchObject({ acceptTips: false });
+    const [row] = await db.select().from(userSettings).where(eq(userSettings.oxyUserId, creator));
+    expect(row.tipsAccept).toBe(false);
+    const on = await request(app).patch('/settings').send({ acceptTips: true }).expect(200);
+    expect(on.body).toMatchObject({ acceptTips: true });
   });
 
-  it('is active only once Peable says the creator confirmed, and then the link is refused', async () => {
-    const { creator } = await receivingCreator();
-    const app = makeApp(creator);
-    const settings = await request(app).get('/settings').expect(200);
-    expect(settings.body).toMatchObject({ status: 'active', enabled: true, receiving: true });
-    expect(settings.body.confirmedAt).toEqual(expect.any(String));
-    await request(app).post('/settings/link').expect(409, { code: 'already-linked' });
-  });
-
-  it('stays pending when the creator has not confirmed on Peable', async () => {
-    const creator = account('creator');
-    const app = makeApp(creator);
-    await request(app).post('/settings/link').expect(200);
-    const synced = await request(app).post('/settings/sync').expect(200);
-    expect(synced.body).toMatchObject({ status: 'pending', receiving: false });
-  });
-
-  it('refuses an account Peable answers for someone else', async () => {
-    const creator = account('creator');
-    const app = makeApp(creator);
-    await request(app).post('/settings/link').expect(200);
-    const [row] = await db
-      .select()
-      .from(creatorTipAccounts)
-      .where(eq(creatorTipAccounts.oxyUserId, creator));
-    const stored = peable.accounts.get(row.peableAccountId);
-    if (!stored?.faircoin) throw new Error('missing fake account');
-    stored.faircoin = { ...stored.faircoin, status: 'active', oxy_user_id: 'someone-else' };
-    await request(app).post('/settings/sync').expect(503, { code: 'tips-unavailable' });
-    const after = await request(app).get('/settings').expect(200);
-    expect(after.body.status).toBe('pending');
-  });
-
-  it('switches tips off and on without a second confirmation', async () => {
-    const { creator } = await receivingCreator();
-    const app = makeApp(creator);
-    const off = await request(app).patch('/settings').send({ enabled: false }).expect(200);
-    expect(off.body).toMatchObject({ status: 'active', enabled: false, receiving: false });
-    const on = await request(app).patch('/settings').send({ enabled: true }).expect(200);
-    expect(on.body).toMatchObject({ status: 'active', enabled: true, receiving: true });
-    expect(peable.gateway.accountLink).toHaveBeenCalledTimes(1);
-  });
-
-  it('cannot switch tips on before linking, and takes only a boolean', async () => {
-    const creator = account('creator');
-    const app = makeApp(creator);
-    await request(app).patch('/settings').send({ enabled: true }).expect(409);
-    await request(app).patch('/settings').send({ enabled: 'yes' }).expect(400);
-    await request(app).patch('/settings').send({ enabled: true, extra: 1 }).expect(400);
+  it('takes only a boolean', async () => {
+    const app = makeApp(account('creator'));
+    await request(app).patch('/settings').send({ acceptTips: 'yes' }).expect(400);
+    await request(app).patch('/settings').send({ acceptTips: true, extra: 1 }).expect(400);
+    await request(app).patch('/settings').send({ enabled: true }).expect(400);
   });
 
   it('is the signed-in person themselves, never a service acting for them', async () => {
@@ -272,9 +219,143 @@ describe('a creator opts in', () => {
       .get('/settings')
       .expect(401);
     await request(makeApp(creator, { serviceApp: true }))
-      .post('/settings/link')
+      .patch('/settings')
+      .send({ acceptTips: false })
       .expect(401);
-    expect(peable.gateway.openAccount).not.toHaveBeenCalled();
+  });
+
+  it('has no linking or sync routes any more', async () => {
+    const app = makeApp(account('creator'));
+    await request(app).post('/settings/link').expect(404);
+    await request(app).post('/settings/sync').expect(404);
+  });
+});
+
+describe('POST /wallet (a wallet the creator’s own device made)', () => {
+  const KEY = `02${'ab'.repeat(32)}`;
+  const OTHER = `03${'cd'.repeat(32)}`;
+  const PROOF = 'ef'.repeat(64);
+
+  it('registers only a public key and its proof, for the signed-in person, and then reads as ready', async () => {
+    const creator = account('walletless');
+    const res = await request(makeApp(creator))
+      .post('/wallet')
+      .send({ publicKey: KEY, proof: PROOF })
+      .expect(200);
+    expect(res.body).toEqual({ registeredWalletKey: KEY });
+    expect(peable.gateway.registerWalletKey).toHaveBeenCalledWith(creator, {
+      publicKey: KEY,
+      proof: PROOF,
+    });
+  });
+
+  it('never accepts a secret: only a compressed public key and a compact signature', async () => {
+    const app = makeApp(account('creator'));
+    for (const body of [
+      { publicKey: KEY },
+      { publicKey: KEY, proof: PROOF, mnemonic: 'word word' },
+      { publicKey: KEY, proof: PROOF, privateKey: 'ab'.repeat(32) },
+      { publicKey: 'ab'.repeat(32), proof: PROOF },
+      { publicKey: KEY, proof: 'short' },
+    ]) {
+      await request(app).post('/wallet').send(body).expect(422, { code: 'wallet-invalid' });
+    }
+    expect(peable.gateway.registerWalletKey).not.toHaveBeenCalled();
+  });
+
+  it('is the signed-in person themselves, never a service acting for them', async () => {
+    await request(makeApp(undefined))
+      .post('/wallet')
+      .send({ publicKey: KEY, proof: PROOF })
+      .expect(401);
+    await request(makeApp(account('c'), { serviceApp: true }))
+      .post('/wallet')
+      .send({ publicKey: KEY, proof: PROOF })
+      .expect(401);
+  });
+
+  it('does not replace a wallet another device registered: it names its public key to adopt', async () => {
+    const creator = account('two-devices');
+    const app = makeApp(creator);
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+    await request(app)
+      .post('/wallet')
+      .send({ publicKey: OTHER, proof: PROOF })
+      .expect(409, { code: 'wallet-exists', registeredWalletKey: KEY });
+    // The same key again is the same answer.
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+  });
+
+  it('reports the registered public key, and only that, in the creator’s own settings', async () => {
+    const creator = account('registered');
+    const app = makeApp(creator);
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+    mocks.wallet.mockResolvedValue({ state: 'ready', source: 'registered' });
+    const settings = await request(app).get('/settings').expect(200);
+    expect(settings.body).toMatchObject({
+      wallet: 'ready',
+      walletSource: 'registered',
+      registeredWalletKey: KEY,
+    });
+  });
+});
+
+describe('the registered wallet key in the creator’s settings', () => {
+  const KEY = `02${'ab'.repeat(32)}`;
+  const PROOF = 'ef'.repeat(64);
+
+  it('is still named after the account gains an Oxy identity key, so the device can recognise its wallet', async () => {
+    const creator = account('later-identity');
+    const app = makeApp(creator);
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+    mocks.wallet.mockResolvedValue({ state: 'ready', source: 'identity' });
+    const settings = await request(app).get('/settings').expect(200);
+    expect(settings.body).toMatchObject({
+      wallet: 'ready',
+      walletSource: 'identity',
+      registeredWalletKey: KEY,
+      registeredWalletKeyKnown: true,
+    });
+  });
+
+  it('says it could not read the key, rather than that there is none', async () => {
+    const creator = account('unreadable');
+    const app = makeApp(creator);
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+    mocks.wallet.mockResolvedValue({ state: 'ready', source: 'registered' });
+    vi.mocked(peable.gateway.registeredWalletKey).mockRejectedValueOnce(
+      new TipError(503, 'tips-unavailable'),
+    );
+    const settings = await request(app).get('/settings').expect(200);
+    expect(settings.body).toMatchObject({
+      wallet: 'ready',
+      registeredWalletKey: null,
+      registeredWalletKeyKnown: false,
+    });
+  });
+
+  it('names no key, but does not say a key is unknown, for an account with no wallet', async () => {
+    mocks.wallet.mockResolvedValue({ state: 'missing', source: null });
+    const settings = await request(makeApp(account('walletless')))
+      .get('/settings')
+      .expect(200);
+    expect(settings.body).toMatchObject({
+      registeredWalletKey: null,
+      registeredWalletKeyKnown: true,
+    });
+  });
+
+  it('answers wallet-exists with a null key when the registered key cannot be read, never a made-up one', async () => {
+    const creator = account('exists-unreadable');
+    const app = makeApp(creator);
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+    vi.mocked(peable.gateway.registeredWalletKey).mockRejectedValueOnce(
+      new TipError(503, 'tips-unavailable'),
+    );
+    await request(app)
+      .post('/wallet')
+      .send({ publicKey: `03${'cd'.repeat(32)}`, proof: PROOF })
+      .expect(409, { code: 'wallet-exists', registeredWalletKey: null });
   });
 });
 
@@ -351,28 +432,57 @@ describe('POST / (start a tip)', () => {
     expect(peable.created).toHaveLength(0);
   });
 
-  it('refuses a creator who never opted in, has not confirmed, or switched tips off', async () => {
+  it('refuses a creator who switched tips off, and a federated account', async () => {
     const tipper = makeApp(account('tipper'));
-    const never = account('never');
-    await request(tipper)
-      .post('/')
-      .send(tipBody(never))
-      .expect(409, { code: 'creator-not-receiving' });
-
-    const pending = account('pending');
-    await request(makeApp(pending)).post('/settings/link').expect(200);
-    await request(tipper)
-      .post('/')
-      .send(tipBody(pending))
-      .expect(409, { code: 'creator-not-receiving' });
-
     const { creator } = await receivingCreator('switched-off');
-    await request(makeApp(creator)).patch('/settings').send({ enabled: false }).expect(200);
+    await request(makeApp(creator)).patch('/settings').send({ acceptTips: false }).expect(200);
     await request(tipper)
       .post('/')
       .send(tipBody(creator))
       .expect(409, { code: 'creator-not-receiving' });
+
+    const remote = account('remote');
+    mocks.remote.mockImplementation(async (id: string) => id === remote);
+    await request(tipper)
+      .post('/')
+      .send(tipBody(remote))
+      .expect(409, { code: 'creator-not-receiving' });
     expect(peable.created).toHaveLength(0);
+    expect(peable.gateway.openAccount).not.toHaveBeenCalled();
+  });
+
+  it('tips a creator who never touched a setting and linked nothing, opening their Peable account on the way', async () => {
+    const creator = account('fresh');
+    const tipper = account('tipper');
+    const res = await request(makeApp(tipper)).post('/').send(tipBody(creator)).expect(201);
+    expect(peable.gateway.openAccount).toHaveBeenCalledWith(tipper, creator, 'testnet');
+    const [row] = await db.select().from(tips).where(eq(tips.id, res.body.tip.id));
+    expect(row.peableAccountId).toBe(`ca_${creator.replace(/\W/g, '')}`);
+  });
+
+  it('refuses a creator with no wallet, opens nothing for them and holds nothing', async () => {
+    const creator = account('walletless');
+    mocks.wallet.mockResolvedValue({ state: 'missing', source: null });
+    await request(makeApp(account('tipper')))
+      .post('/')
+      .send(tipBody(creator))
+      .expect(409, { code: 'wallet-missing' });
+    expect(peable.gateway.openAccount).not.toHaveBeenCalled();
+    expect(peable.created).toHaveLength(0);
+    expect(await db.select().from(tips).where(eq(tips.creatorOxyUserId, creator))).toHaveLength(0);
+  });
+
+  it('closes a tip Peable refuses for a missing wallet, so the next attempt is a new one', async () => {
+    const creator = account('late-wallet');
+    const tipper = makeApp(account('tipper'));
+    // Oxy's document did not show the wallet's absence yet, but Peable, the authority, refuses the order.
+    vi.mocked(peable.gateway.createSession).mockRejectedValueOnce(
+      new TipError(409, 'wallet-missing'),
+    );
+    await request(tipper).post('/').send(tipBody(creator)).expect(409, { code: 'wallet-missing' });
+    const [row] = await db.select().from(tips).where(eq(tips.creatorOxyUserId, creator));
+    expect(row.status).toBe('failed');
+    await request(tipper).post('/').send(tipBody(creator)).expect(201);
   });
 
   it('refuses amounts outside FAIR base units in the tip range', async () => {
@@ -518,11 +628,11 @@ describe('settlement', () => {
     expect(mocks.sendPushToTokens).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the creator the tip in their received summary', async () => {
+  it('shows the creator the tip in their received summary, reading a tip still waiting on Peable first', async () => {
     const { creator, tipper, sessionId } = await openTip(250_000_000);
     peable.pay(sessionId);
     const app = makeApp(creator);
-    const settings = await request(app).post('/settings/sync').expect(200);
+    const settings = await request(app).get('/settings').expect(200);
     expect(settings.body.received).toMatchObject({ count: 1, fairBaseUnits: 250_000_000 });
     expect(settings.body.received.recent[0]).toMatchObject({
       amountFairBaseUnits: 250_000_000,
@@ -660,29 +770,6 @@ describe("Peable's events", () => {
     return row;
   }
 
-  it('activates a creator when Peable says the account changed, reading the account rather than the event', async () => {
-    const creator = account('creator');
-    await request(makeApp(creator)).post('/settings/link').expect(200);
-    const [row] = await db
-      .select()
-      .from(creatorTipAccounts)
-      .where(eq(creatorTipAccounts.oxyUserId, creator));
-    const service = makeService();
-
-    await service.handleAccountEvent(row.peableAccountId);
-    expect((await service.readSettings(creator)).status).toBe('pending');
-
-    peable.confirm(row.peableAccountId);
-    await service.handleAccountEvent(row.peableAccountId);
-    expect(await service.readSettings(creator)).toMatchObject({
-      status: 'active',
-      receiving: true,
-    });
-    // A second delivery changes nothing.
-    await service.handleAccountEvent(row.peableAccountId);
-    expect((await service.readSettings(creator)).status).toBe('active');
-  });
-
   it('settles and notifies once however many times settlement events arrive', async () => {
     const { creator } = await receivingCreator();
     const tip = await openTipFor(creator);
@@ -711,7 +798,6 @@ describe("Peable's events", () => {
     const service = makeService();
     vi.mocked(peable.gateway.retrieveSession).mockClear();
     await service.handleSessionEvent('cs_not_a_tip');
-    await service.handleAccountEvent('ca_not_a_creator');
     expect(peable.gateway.retrieveSession).not.toHaveBeenCalled();
 
     vi.mocked(peable.gateway.retrieveSession).mockRejectedValueOnce(new Error('down'));
@@ -744,24 +830,40 @@ describe('GET /tips/creators/:accountId (public)', () => {
     return app;
   };
 
-  it('says whether a profile shows the Tip action, to anyone', async () => {
+  it('says whether a profile shows the Tip action, to anyone: takes tips and has a wallet', async () => {
+    // Nobody linked or opted in anything: a native account with a wallet shows it.
     const { creator } = await receivingCreator();
     await request(publicApp()).get(`/${creator}`).expect(200, { tipsEnabled: true });
     await request(publicApp())
       .get(`/${account('nobody')}`)
-      .expect(200, { tipsEnabled: false });
+      .expect(200, { tipsEnabled: true });
   });
 
-  it('follows the creator’s own switch and a wallet they have not confirmed', async () => {
-    const pending = account('pending');
-    await request(makeApp(pending)).post('/settings/link').expect(200);
-    await request(publicApp()).get(`/${pending}`).expect(200, { tipsEnabled: false });
-
-    const { creator } = await receivingCreator('switch');
-    await request(makeApp(creator)).patch('/settings').send({ enabled: false }).expect(200);
+  it('is hidden for a creator with no wallet yet, and shows once they have created it', async () => {
+    const creator = account('walletless');
+    mocks.wallet.mockResolvedValue({ state: 'missing', source: null });
     await request(publicApp()).get(`/${creator}`).expect(200, { tipsEnabled: false });
-    await request(makeApp(creator)).patch('/settings').send({ enabled: true }).expect(200);
+    mocks.wallet.mockResolvedValue({ state: 'ready', source: 'identity' });
     await request(publicApp()).get(`/${creator}`).expect(200, { tipsEnabled: true });
+    // An account Oxy could not be asked about shows nothing, and nothing breaks.
+    mocks.wallet.mockResolvedValue({ state: 'unknown', source: null });
+    await request(publicApp()).get(`/${creator}`).expect(200, { tipsEnabled: false });
+  });
+
+  it('follows the creator’s own switch, and never shows a federated account', async () => {
+    const { creator } = await receivingCreator('switch');
+    await request(makeApp(creator)).patch('/settings').send({ acceptTips: false }).expect(200);
+    await request(publicApp()).get(`/${creator}`).expect(200, { tipsEnabled: false });
+    await request(makeApp(creator)).patch('/settings').send({ acceptTips: true }).expect(200);
+    await request(publicApp()).get(`/${creator}`).expect(200, { tipsEnabled: true });
+
+    const remote = account('remote');
+    const remoteApp = express();
+    remoteApp.use(
+      '/',
+      createPublicTipsRouter(async (id) => id === remote),
+    );
+    await request(remoteApp).get(`/${remote}`).expect(200, { tipsEnabled: false });
   });
 
   it('is never cached, and reveals nothing about the wallet', async () => {

@@ -4457,33 +4457,26 @@
       "blocked": "Non puoi inviare una mancia a questo account.",
       "amountTooSmall": "Questo importo è troppo piccolo per essere inviato. Provane uno più grande.",
       "invalidAmount": "Questo importo non è valido.",
-      "walletMissing": "Crea prima il tuo portafoglio Peable, poi collegalo qui.",
-      "alreadyLinked": "Il tuo portafoglio è già collegato.",
+      "walletMissing": "Questo creator non può ancora ricevere mance perché non ha creato il suo portafoglio.",
       "generic": "Qualcosa è andato storto. Riprova.",
       "signIn": "Accedi per inviare o ricevere mance."
     },
     "settings": {
       "title": "Mance",
       "signInRequired": "Accedi per ricevere mance",
-      "signInRequiredDesc": "Collega il tuo portafoglio Peable così le persone possono inviarti FAIR.",
-      "walletSection": "Il tuo portafoglio",
+      "signInRequiredDesc": "Chiunque può lasciarti una mancia in FAIR, direttamente nel tuo portafoglio.",
+      "section": "Mance",
+      "accept": "Accetta mance",
+      "acceptDescription": "Mostra un pulsante Mancia sul tuo profilo e nei tuoi post. Le mance vanno direttamente nel tuo portafoglio Peable.",
       "walletTitle": "Portafoglio FairCoin di Peable",
-      "walletDescription": {
-        "not_linked": "Collega il tuo portafoglio Peable per ricevere mance. Lo confermi su Peable, con il tuo account, e Mention usa solo la sua chiave pubblica.",
-        "pending": "Completa il collegamento su Peable per iniziare a ricevere mance.",
-        "active": "Il tuo portafoglio è collegato. Le mance vengono pagate direttamente al suo interno."
+      "wallet": {
+        "ready": "Pronto. Le mance vengono pagate direttamente nel tuo portafoglio.",
+        "missing": "Non ancora configurato. Mention lo configura su questo dispositivo quando accetti le mance; nessuno può lasciarti una mancia finché non è pronto.",
+        "unknown": "Al momento non siamo riusciti a controllare il tuo portafoglio. Riprova tra poco.",
+        "registered": "Pronto. Le mance vanno direttamente in un portafoglio la cui chiave vive solo sui tuoi dispositivi.",
+        "restore": "Il tuo portafoglio per le mance è stato configurato su un altro dispositivo. Inserisci qui la sua frase di recupero per ripristinarlo su questo."
       },
-      "link": "Collega il portafoglio",
-      "continueLinking": "Continua su Peable",
-      "statusTitle": "Stato",
-      "status": {
-        "not_linked": "Non collegato",
-        "pending": "In attesa della tua conferma su Peable",
-        "active": "Collegato"
-      },
-      "refresh": "Controlla lo stato",
-      "receive": "Ricevi mance",
-      "receiveDescription": "Mostra un pulsante Mancia sul tuo profilo e nei tuoi post.",
+      "refresh": "Controlla di nuovo",
       "direct": "Le mance vanno direttamente dal portafoglio di chi le invia al tuo. Mention e Oxy non le custodiscono mai e non applicano commissioni.",
       "risk": "I trasferimenti di FairCoin vanno da portafoglio a portafoglio e non si possono annullare una volta inviati.",
       "receivedSection": "Ricevute",
@@ -4491,7 +4484,22 @@
       "receivedCount": "Mance: {{count}}",
       "receivedEmpty": "Ancora nessuna mancia.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "Da {{name}} · {{date}}"
+      "receivedFrom": "Da {{name}} · {{date}}",
+      "backup": {
+        "title": "Fai il backup della chiave del tuo portafoglio",
+        "description": "La frase di recupero è l'unico modo per riavere le tue mance. Per vederle e inviarle, apri l'app Peable, vai in Impostazioni → Portafoglio mance e inseriscila lì.",
+        "show": "Mostra la frase di recupero",
+        "hide": "Nascondi",
+        "warning": "Queste parole sono l'unico modo per recuperare le tue mance. Chi le ha può prendere le tue mance. Scrivile e tienile riservate: Mention, Oxy e Peable non le vedono mai e non possono recuperarle."
+      },
+      "restore": {
+        "title": "Ripristina il tuo portafoglio",
+        "placeholder": "Frase di recupero",
+        "action": "Ripristina",
+        "done": "Portafoglio ripristinato su questo dispositivo.",
+        "mismatch": "Questa frase non è quella del portafoglio registrato per il tuo account.",
+        "invalid": "Questa non è una frase di recupero valida."
+      }
     }
   }
 }

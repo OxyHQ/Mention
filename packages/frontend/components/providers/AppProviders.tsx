@@ -25,6 +25,7 @@ import { AccountScopeFollower } from '@/components/providers/AccountScopeFollowe
 import { AppShellProviders } from '@/components/providers/AppShellProviders';
 import { SurfaceHost } from '@oxy.so/bloom/surfaces';
 import { TipCheckoutHost } from '@/components/Tips/TipCheckoutHost';
+import { TipWalletProvisioner } from '@/components/Tips/TipWalletProvisioner';
 import { OXY_CLIENT_ID } from '@/config';
 import { resolveOxyAuthRedirectUri } from '@/utils/oxyAuthRedirectUri';
 import { FediverseInfoDialogProvider } from '@/components/Fediverse/FediverseInfoDialog';
@@ -191,6 +192,7 @@ export const AppProviders = memo(function AppProviders({
                             <LiveFeatureHost />
                             {/* Pays the open tip in Peable's sheet; renders nothing until a tip starts. */}
                             <TipCheckoutHost />
+                            <TipWalletProvisioner />
                             {/*
                              * The one live-presence poll. Inside
                              * AccountSwitchReset so it is viewer-scoped and

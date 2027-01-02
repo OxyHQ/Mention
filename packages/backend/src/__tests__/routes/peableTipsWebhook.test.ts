@@ -26,13 +26,12 @@ function signature(body: string, secret = signingSecret, at = Math.floor(Date.no
 
 function setup(enabled = true) {
   const handleSessionEvent = vi.fn(async (_sessionId: string) => {});
-  const handleAccountEvent = vi.fn(async (_accountId: string) => {});
   const app = express();
   app.use(
     '/webhooks',
     createPeableTipsWebhookRoutes({
       secret: () => (enabled ? signingSecret : undefined),
-      service: { handleSessionEvent, handleAccountEvent },
+      service: { handleSessionEvent },
     }),
   );
   app.use(express.json());
@@ -42,7 +41,7 @@ function setup(enabled = true) {
       .set('Content-Type', 'application/json')
       .set('Peable-Signature', header)
       .send(body);
-  return { send, handleSessionEvent, handleAccountEvent };
+  return { send, handleSessionEvent };
 }
 
 describe('Peable tips webhook intake', () => {
@@ -53,7 +52,7 @@ describe('Peable tips webhook intake', () => {
   });
 
   it('refuses a missing, wrong, tampered or stale signature before any read', async () => {
-    const { send, handleSessionEvent, handleAccountEvent } = setup();
+    const { send, handleSessionEvent } = setup();
     const body = payload('checkout.session.completed', { id: 'cs_test' });
     await request(express().use(createPeableTipsWebhookRoutes({ secret: () => signingSecret })))
       .post('/peable/tips')
@@ -66,7 +65,6 @@ describe('Peable tips webhook intake', () => {
       400,
     );
     expect(handleSessionEvent).not.toHaveBeenCalled();
-    expect(handleAccountEvent).not.toHaveBeenCalled();
   });
 
   it('reads the checkout session named by each settlement event', async () => {
@@ -83,22 +81,21 @@ describe('Peable tips webhook intake', () => {
     expect(handleSessionEvent).toHaveBeenLastCalledWith('cs_test123');
   });
 
-  it('reads the connected account named by an account update', async () => {
-    const { send, handleAccountEvent } = setup();
+  it('acknowledges a connected account update and reads nothing: creators link nothing any more', async () => {
+    const { send, handleSessionEvent } = setup();
     await send(
       payload('connected_account.updated', { id: 'ca_abc', faircoin: { status: 'active' } }),
     ).expect(204);
-    expect(handleAccountEvent).toHaveBeenCalledWith('ca_abc');
+    expect(handleSessionEvent).not.toHaveBeenCalled();
   });
 
   it('acknowledges and ignores events that are not about tips, or carry no usable id', async () => {
-    const { send, handleSessionEvent, handleAccountEvent } = setup();
+    const { send, handleSessionEvent } = setup();
     await send(payload('payment_intent.succeeded', { id: 'pi_1' })).expect(204);
     await send(payload('checkout.session.completed', { id: 'not-a-session' })).expect(204);
     await send(payload('checkout.session.completed', {})).expect(204);
     await send(payload('connected_account.updated', { id: 'cs_wrong' })).expect(204);
     expect(handleSessionEvent).not.toHaveBeenCalled();
-    expect(handleAccountEvent).not.toHaveBeenCalled();
   });
 
   it('asks Peable to redeliver when the read fails, and accepts the redelivery', async () => {

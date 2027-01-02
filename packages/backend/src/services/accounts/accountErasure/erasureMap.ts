@@ -117,7 +117,7 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     column: 'oxyUserId',
     disposition: 'delete-row',
     phase: 'account',
-    why: "A creator's tip opt-in exists because of the account; it goes with it. Peable keeps the connected account and its payment records.",
+    why: "Legacy, no longer written (a creator links nothing now): a creator's old link exists because of the account; it goes with it until the table is dropped. Peable keeps the connected account and its payment records.",
   },
   {
     table: 'tips',

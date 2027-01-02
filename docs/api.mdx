@@ -74,7 +74,7 @@ as metric labels.
 | `/communities` | Authenticated | A hosted community's moderation: post removals and bans |
 | `/community-notes` | Authenticated | Reader-written context, forwarded to CrowdSource |
 | `/pokes` | Authenticated | Pokes |
-| `/tips` | Authenticated | FairCoin creator tips: the viewer's Peable wallet opt-in, starting a tip and reading it ([docs/tips.md](./tips.md)); `GET /tips/creators/:accountId` is public |
+| `/tips` | Authenticated | FairCoin creator tips: the viewer's "Accept tips" switch and wallet state, starting a tip and reading it ([docs/tips.md](./tips.md)); `GET /tips/creators/:accountId` is public |
 | `/allo` | Authenticated | `POST /allo/chat-requests` `{ recipientId }`: a content-free `chat_request` notification ("sent you a message") for someone who had no Allo chat device yet; 204, at most one per pair while unread or within a day |
 | `/stories` | Authenticated | 24-hour stories: the tray, viewing, replies, reactions, close friends |
 | `/entity-follows` | Authenticated | Non-user entity follows |

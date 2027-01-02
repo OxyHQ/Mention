@@ -4417,33 +4417,26 @@
       "blocked": "You can't send a tip to this account.",
       "amountTooSmall": "That amount is too small to send. Try a larger one.",
       "invalidAmount": "That amount isn't valid.",
-      "walletMissing": "Create your Peable wallet first, then link it here.",
-      "alreadyLinked": "Your wallet is already linked.",
+      "walletMissing": "This creator can't receive tips yet because they haven't created their wallet.",
       "generic": "Something went wrong. Try again.",
       "signIn": "Sign in to send or receive tips."
     },
     "settings": {
       "title": "Tips",
       "signInRequired": "Sign in to receive tips",
-      "signInRequiredDesc": "Link your own Peable wallet so people can send you FAIR.",
-      "walletSection": "Your wallet",
+      "signInRequiredDesc": "Anyone can tip you in FAIR, straight into your own wallet.",
+      "section": "Tips",
+      "accept": "Accept tips",
+      "acceptDescription": "Show a Tip button on your profile and posts. Tips go straight into your own Peable wallet.",
       "walletTitle": "Peable FairCoin wallet",
-      "walletDescription": {
-        "not_linked": "Link your own Peable wallet to receive tips. You confirm it on Peable, signed in as yourself, and Mention only uses its public key.",
-        "pending": "Finish linking on Peable to start receiving tips.",
-        "active": "Your wallet is linked. Tips are paid straight into it."
+      "wallet": {
+        "ready": "Ready. Tips are paid straight into your own wallet.",
+        "missing": "Not set up yet. Mention sets it up on this device when you accept tips; nobody can tip you until it is ready.",
+        "unknown": "We couldn't check your wallet right now. Try again in a moment.",
+        "registered": "Ready. Tips go straight into a wallet whose key lives only on your devices.",
+        "restore": "Your tip wallet was set up on another device. Enter its recovery phrase here to restore it on this one."
       },
-      "link": "Link wallet",
-      "continueLinking": "Continue on Peable",
-      "statusTitle": "Status",
-      "status": {
-        "not_linked": "Not linked",
-        "pending": "Waiting for your confirmation on Peable",
-        "active": "Linked"
-      },
-      "refresh": "Check status",
-      "receive": "Receive tips",
-      "receiveDescription": "Show a Tip button on your profile and posts.",
+      "refresh": "Check again",
       "direct": "Tips go straight from the sender's wallet to your own. Mention and Oxy never hold them and take no fee.",
       "risk": "FairCoin transfers go from wallet to wallet and can't be undone once they're sent.",
       "receivedSection": "Received",
@@ -4451,7 +4444,22 @@
       "receivedCount": "Tips: {{count}}",
       "receivedEmpty": "No tips yet.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "From {{name}} · {{date}}"
+      "receivedFrom": "From {{name}} · {{date}}",
+      "backup": {
+        "title": "Back up your wallet key",
+        "description": "The recovery phrase is the only way to get your tips back. To see and send them, open the Peable app, go to Settings → Tip wallet and enter it there.",
+        "show": "Show recovery phrase",
+        "hide": "Hide",
+        "warning": "These words are the only way to recover your tips. Anyone who has them can take your tips. Write them down and keep them private: Mention, Oxy and Peable never see them and cannot recover them."
+      },
+      "restore": {
+        "title": "Restore your wallet",
+        "placeholder": "Recovery phrase",
+        "action": "Restore",
+        "done": "Wallet restored on this device.",
+        "mismatch": "That phrase is not the wallet registered for your account.",
+        "invalid": "That isn't a valid recovery phrase."
+      }
     }
   }
 }

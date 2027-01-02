@@ -386,6 +386,15 @@ export const userSettings = pgTable(
      */
     tuningNoContentWarningEnabled: boolean(),
 
+    // ── tips (docs/tips.md) ──
+    /**
+     * Whether people may tip this account in FAIR. Default true for every native account, existing ones
+     * included; false hides the Tip action on the account's posts and profile, and the backend refuses a
+     * new tip to it. Read only by `db/tips`, never by the generic settings mapper: it is the creator's own
+     * switch in Settings → Tips, not a privacy setting.
+     */
+    tipsAccept: boolean().notNull().default(true),
+
     // ── notificationPreferences ──
     notifyPushEnabled: boolean().notNull().default(true),
     notifyLikes: boolean().notNull().default(true),

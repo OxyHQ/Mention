@@ -15,7 +15,6 @@ describe('tipErrorKey', () => {
     ['amount-too-small', 'tips.errors.amountTooSmall'],
     ['invalid-amount', 'tips.errors.invalidAmount'],
     ['wallet-missing', 'tips.errors.walletMissing'],
-    ['already-linked', 'tips.errors.alreadyLinked'],
   ])('maps the server code %s', (code, key) => {
     expect(tipErrorKey(refused(409, code))).toBe(key);
   });
@@ -37,7 +36,6 @@ describe('tipErrorKey', () => {
       'amount-too-small',
       'invalid-amount',
       'wallet-missing',
-      'already-linked',
       'idempotency-conflict',
       'not-found',
     ]) {

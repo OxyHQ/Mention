@@ -2,8 +2,9 @@
  * Creator tips in FairCoin (docs/tips.md): the amount rules and the wire shapes the backend and the
  * client share.
  *
- * A tip is paid by the tipper's wallet into the Peable wallet of the creator's own Oxy account. Amounts
- * are FAIR base units (1 FAIR = 10^8), what Peable's `FAIR` currency counts in; nothing is converted.
+ * A tip is paid by the tipper's wallet into the Peable wallet of the creator's own Oxy account, which Peable
+ * resolves from their Oxy user id: a creator links nothing. Amounts are FAIR base units (1 FAIR = 10^8), what
+ * Peable's `FAIR` currency counts in; nothing is converted.
  */
 
 /** FAIR base units in one FAIR. */
@@ -60,10 +61,11 @@ export function formatFairBaseUnits(baseUnits: number): string {
   return fraction ? `${whole}.${fraction}` : String(whole);
 }
 
-/** Where a creator's tip opt-in stands. `not_linked` until they start linking their Peable wallet. */
-export type TipAccountStatus = 'not_linked' | 'pending' | 'active';
-
-export type TipNetwork = 'testnet' | 'mainnet';
+/**
+ * Whether an Oxy account has a Peable wallet yet: its own Oxy identity key, created on its owner's devices. Only
+ * its owner can create it; `unknown` is an account Oxy could not be asked about just now.
+ */
+export type TipWalletState = 'ready' | 'missing' | 'unknown';
 
 /** The person on the other side of a tip, as much as the tip list shows. */
 export interface TipPerson {
@@ -83,15 +85,23 @@ export interface ReceivedTip {
   tipper: TipPerson | null;
 }
 
-/** `GET /tips/settings`: the viewer's own tip opt-in and what they have received. */
+/** Which wallet an account is paid to: its Oxy identity key, or a dedicated key its owner made on their device. */
+export type TipWalletSource = 'identity' | 'registered';
+
+/** `GET /tips/settings`: the viewer's own tip setting, their wallet's state and what they have received. */
 export interface TipSettings {
-  status: TipAccountStatus;
-  /** The creator's own switch. It survives turning tips off, so switching back on needs no new confirmation. */
-  enabled: boolean;
-  /** Tips are shown on the creator's profile and posts: linked and switched on. */
-  receiving: boolean;
-  network: TipNetwork | null;
-  confirmedAt: string | null;
+  /** The creator's own switch. On for everyone until they turn it off; a Tip action is shown only while it is on. */
+  acceptTips: boolean;
+  /** `missing`: the viewer's own device makes one on their next visit; a tip to them waits for no one. */
+  wallet: TipWalletState;
+  walletSource: TipWalletSource | null;
+  /** The public key of the dedicated wallet registered for the viewer (never a secret), for a device to compare with its own. */
+  registeredWalletKey: string | null;
+  /**
+   * Whether `registeredWalletKey` was READ. `false` means Peable could not be asked just now, so `null` says nothing:
+   * a device must never treat it as "no wallet is registered" and discard a wallet it made.
+   */
+  registeredWalletKeyKnown: boolean;
   received: {
     count: number;
     fairBaseUnits: number;
@@ -99,13 +109,7 @@ export interface TipSettings {
   };
 }
 
-/** `POST /tips/settings/link`: Peable's own page, where the creator confirms their wallet. */
-export interface TipAccountLink {
-  url: string;
-  expiresAt: string;
-}
-
-/** `GET /tips/creators/:accountId`: whether a creator's profile and posts show the Tip action. */
+/** `GET /tips/creators/:accountId`: whether a creator's profile and posts show the Tip action: a native account that takes tips and has a wallet. */
 export interface TipEligibility {
   tipsEnabled: boolean;
 }
@@ -148,8 +152,26 @@ export const TIP_ERROR_CODES = [
   'amount-too-small',
   'blocked',
   'wallet-missing',
-  'already-linked',
+  'wallet-exists',
+  'wallet-identity',
+  'wallet-invalid',
   'idempotency-conflict',
   'not-found',
 ] as const;
 export type TipErrorCode = (typeof TIP_ERROR_CODES)[number];
+
+/** `POST /tips/wallet`: register the PUBLIC key of a wallet generated on the viewer's own device. */
+export interface RegisterTipWalletRequest {
+  /** Compressed secp256k1 public key, hex. */
+  publicKey: string;
+  /** Compact ECDSA signature by that key over `tipWalletProofMessage(viewerId, publicKey)`: proof of possession. */
+  proof: string;
+}
+
+/** What the holder signs so Peable binds the key to THIS account (Peable `receiveKeyProofMessage`). */
+export function tipWalletProofMessage(oxyUserId: string, publicKeyHex: string): string {
+  return `peable:receive-key:v1:${oxyUserId}:${publicKeyHex}`;
+}
+
+/** Where the dedicated wallet key comes from on the device: a standard BIP39 phrase, then this path. Never sent anywhere. */
+export const TIP_WALLET_DERIVATION_PATH = "m/9001'/0'/0'";

@@ -4457,33 +4457,26 @@
       "blocked": "Vous ne pouvez pas envoyer de pourboire à ce compte.",
       "amountTooSmall": "Ce montant est trop petit pour être envoyé. Essayez-en un plus élevé.",
       "invalidAmount": "Ce montant n'est pas valide.",
-      "walletMissing": "Créez d'abord votre portefeuille Peable, puis associez-le ici.",
-      "alreadyLinked": "Votre portefeuille est déjà associé.",
+      "walletMissing": "Ce créateur ne peut pas encore recevoir de pourboires, car il n'a pas créé son portefeuille.",
       "generic": "Une erreur s'est produite. Réessayez.",
       "signIn": "Connectez-vous pour envoyer ou recevoir des pourboires."
     },
     "settings": {
       "title": "Pourboires",
       "signInRequired": "Connectez-vous pour recevoir des pourboires",
-      "signInRequiredDesc": "Associez votre propre portefeuille Peable pour que l'on puisse vous envoyer des FAIR.",
-      "walletSection": "Votre portefeuille",
+      "signInRequiredDesc": "Tout le monde peut vous envoyer un pourboire en FAIR, directement dans votre propre portefeuille.",
+      "section": "Pourboires",
+      "accept": "Accepter les pourboires",
+      "acceptDescription": "Affiche un bouton Pourboire sur votre profil et vos publications. Les pourboires vont directement dans votre propre portefeuille Peable.",
       "walletTitle": "Portefeuille FairCoin Peable",
-      "walletDescription": {
-        "not_linked": "Associez votre propre portefeuille Peable pour recevoir des pourboires. Vous le confirmez sur Peable, connecté avec votre propre compte, et Mention n'utilise que sa clé publique.",
-        "pending": "Terminez l'association sur Peable pour commencer à recevoir des pourboires.",
-        "active": "Votre portefeuille est associé. Les pourboires y sont versés directement."
+      "wallet": {
+        "ready": "Prêt. Les pourboires sont versés directement dans votre propre portefeuille.",
+        "missing": "Pas encore configuré. Mention le configure sur cet appareil quand vous acceptez les pourboires ; personne ne peut vous envoyer de pourboire tant qu'il n'est pas prêt.",
+        "unknown": "Nous n'avons pas pu vérifier votre portefeuille pour l'instant. Réessayez dans un instant.",
+        "registered": "Prêt. Les pourboires vont directement dans un portefeuille dont la clé ne vit que sur vos appareils.",
+        "restore": "Votre portefeuille de pourboires a été configuré sur un autre appareil. Saisissez ici sa phrase de récupération pour le restaurer sur celui-ci."
       },
-      "link": "Associer le portefeuille",
-      "continueLinking": "Continuer sur Peable",
-      "statusTitle": "État",
-      "status": {
-        "not_linked": "Non associé",
-        "pending": "En attente de votre confirmation sur Peable",
-        "active": "Associé"
-      },
-      "refresh": "Vérifier l'état",
-      "receive": "Recevoir des pourboires",
-      "receiveDescription": "Affiche un bouton Pourboire sur votre profil et vos publications.",
+      "refresh": "Vérifier à nouveau",
       "direct": "Les pourboires vont directement du portefeuille de l'expéditeur au vôtre. Mention et Oxy ne les détiennent jamais et ne prélèvent aucuns frais.",
       "risk": "Les transferts de FairCoin vont d'un portefeuille à l'autre et ne peuvent pas être annulés une fois envoyés.",
       "receivedSection": "Reçus",
@@ -4491,7 +4484,22 @@
       "receivedCount": "Pourboires : {{count}}",
       "receivedEmpty": "Aucun pourboire pour le moment.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "De {{name}} · {{date}}"
+      "receivedFrom": "De {{name}} · {{date}}",
+      "backup": {
+        "title": "Sauvegardez la clé de votre portefeuille",
+        "description": "La phrase de récupération est le seul moyen de retrouver vos pourboires. Pour les voir et les envoyer, ouvrez l'app Peable, allez dans Réglages → Portefeuille de pourboires et saisissez-la là-bas.",
+        "show": "Afficher la phrase de récupération",
+        "hide": "Masquer",
+        "warning": "Ces mots sont le seul moyen de récupérer vos pourboires. Quiconque les possède peut prendre vos pourboires. Notez-les et gardez-les privés : Mention, Oxy et Peable ne les voient jamais et ne peuvent pas les récupérer."
+      },
+      "restore": {
+        "title": "Restaurer votre portefeuille",
+        "placeholder": "Phrase de récupération",
+        "action": "Restaurer",
+        "done": "Portefeuille restauré sur cet appareil.",
+        "mismatch": "Cette phrase n'est pas celle du portefeuille enregistré pour votre compte.",
+        "invalid": "Ce n'est pas une phrase de récupération valide."
+      }
     }
   }
 }

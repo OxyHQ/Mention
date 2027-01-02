@@ -4417,33 +4417,26 @@
       "blocked": "Du kannst diesem Konto kein Trinkgeld senden.",
       "amountTooSmall": "Dieser Betrag ist zu klein zum Senden. Versuche einen größeren.",
       "invalidAmount": "Dieser Betrag ist ungültig.",
-      "walletMissing": "Erstelle zuerst deine Peable-Wallet und verknüpfe sie dann hier.",
-      "alreadyLinked": "Deine Wallet ist bereits verknüpft.",
+      "walletMissing": "Diese Person kann noch kein Trinkgeld erhalten, weil sie ihre Wallet noch nicht erstellt hat.",
       "generic": "Etwas ist schiefgelaufen. Versuche es noch einmal.",
       "signIn": "Melde dich an, um Trinkgelder zu senden oder zu erhalten."
     },
     "settings": {
       "title": "Trinkgelder",
       "signInRequired": "Melde dich an, um Trinkgelder zu erhalten",
-      "signInRequiredDesc": "Verknüpfe deine eigene Peable-Wallet, damit dir andere FAIR senden können.",
-      "walletSection": "Deine Wallet",
+      "signInRequiredDesc": "Jeder kann dir FAIR als Trinkgeld schicken, direkt in deine eigene Wallet.",
+      "section": "Trinkgelder",
+      "accept": "Trinkgelder annehmen",
+      "acceptDescription": "Zeigt eine Trinkgeld-Schaltfläche auf deinem Profil und bei deinen Beiträgen. Trinkgelder gehen direkt in deine eigene Peable-Wallet.",
       "walletTitle": "Peable-FairCoin-Wallet",
-      "walletDescription": {
-        "not_linked": "Verknüpfe deine eigene Peable-Wallet, um Trinkgelder zu erhalten. Du bestätigst das bei Peable, angemeldet als du selbst, und Mention verwendet nur den öffentlichen Schlüssel.",
-        "pending": "Schließe die Verknüpfung bei Peable ab, um Trinkgelder zu erhalten.",
-        "active": "Deine Wallet ist verknüpft. Trinkgelder werden direkt dorthin gezahlt."
+      "wallet": {
+        "ready": "Bereit. Trinkgelder werden direkt in deine eigene Wallet gezahlt.",
+        "missing": "Noch nicht eingerichtet. Mention richtet sie auf diesem Gerät ein, wenn du Trinkgelder annimmst; bis sie bereit ist, kann dir niemand Trinkgeld geben.",
+        "unknown": "Wir konnten deine Wallet gerade nicht prüfen. Versuche es gleich noch einmal.",
+        "registered": "Bereit. Trinkgelder gehen direkt in eine Wallet, deren Schlüssel nur auf deinen Geräten liegt.",
+        "restore": "Deine Trinkgeld-Wallet wurde auf einem anderen Gerät eingerichtet. Gib hier ihre Wiederherstellungsphrase ein, um sie auf diesem wiederherzustellen."
       },
-      "link": "Wallet verknüpfen",
-      "continueLinking": "Weiter bei Peable",
-      "statusTitle": "Status",
-      "status": {
-        "not_linked": "Nicht verknüpft",
-        "pending": "Wartet auf deine Bestätigung bei Peable",
-        "active": "Verknüpft"
-      },
-      "refresh": "Status prüfen",
-      "receive": "Trinkgelder erhalten",
-      "receiveDescription": "Zeigt eine Trinkgeld-Schaltfläche auf deinem Profil und bei deinen Beiträgen.",
+      "refresh": "Erneut prüfen",
       "direct": "Trinkgelder gehen direkt von der Wallet des Absenders an deine eigene. Mention und Oxy verwahren sie nie und erheben keine Gebühr.",
       "risk": "FairCoin-Überweisungen gehen von Wallet zu Wallet und lassen sich nach dem Senden nicht rückgängig machen.",
       "receivedSection": "Erhalten",
@@ -4451,7 +4444,22 @@
       "receivedCount": "Trinkgelder: {{count}}",
       "receivedEmpty": "Noch keine Trinkgelder.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "Von {{name}} · {{date}}"
+      "receivedFrom": "Von {{name}} · {{date}}",
+      "backup": {
+        "title": "Sichere den Schlüssel deiner Wallet",
+        "description": "Die Wiederherstellungsphrase ist der einzige Weg, deine Trinkgelder zurückzubekommen. Um sie zu sehen und zu senden, öffne die Peable-App, gehe zu Einstellungen → Trinkgeld-Wallet und gib sie dort ein.",
+        "show": "Wiederherstellungsphrase anzeigen",
+        "hide": "Ausblenden",
+        "warning": "Diese Wörter sind der einzige Weg, deine Trinkgelder wiederherzustellen. Wer sie hat, kann deine Trinkgelder nehmen. Schreibe sie auf und halte sie privat: Mention, Oxy und Peable sehen sie nie und können sie nicht wiederherstellen."
+      },
+      "restore": {
+        "title": "Wallet wiederherstellen",
+        "placeholder": "Wiederherstellungsphrase",
+        "action": "Wiederherstellen",
+        "done": "Wallet auf diesem Gerät wiederhergestellt.",
+        "mismatch": "Diese Phrase gehört nicht zur Wallet, die für dein Konto registriert ist.",
+        "invalid": "Das ist keine gültige Wiederherstellungsphrase."
+      }
     }
   }
 }

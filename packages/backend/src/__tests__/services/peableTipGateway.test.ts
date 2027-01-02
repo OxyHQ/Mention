@@ -16,11 +16,6 @@ function fakeClient(overrides: Record<string, unknown> = {}) {
     },
     connectedAccounts: {
       create: vi.fn(async () => ({ id: 'ca_1' })),
-      createAccountLink: vi.fn(async () => ({
-        url: 'https://peable.test/l',
-        expires_at: 1_800_000_000,
-      })),
-      retrieve: vi.fn(async () => ({ id: 'ca_1' })),
     },
     checkout: {
       sessions: {
@@ -47,11 +42,11 @@ function gatewayOver(client: TipPeableClient) {
 }
 
 describe('the Peable tip gateway', () => {
-  it('opens the creator’s FairCoin account naming their own Oxy account, and never sends a key', async () => {
+  it('opens the creator’s FairCoin account naming their own Oxy account, for the tipper, and never sends a key', async () => {
     const client = fakeClient();
     const { gateway, opened } = gatewayOver(client);
-    await gateway.openAccount('creator-1', 'testnet');
-    expect(opened).toEqual(['creator-1']);
+    await gateway.openAccount('tipper-1', 'creator-1', 'testnet');
+    expect(opened).toEqual(['tipper-1']);
     expect(client.connectedAccounts.create).toHaveBeenCalledWith(
       {
         external_ref: 'mention:tip-creator:creator-1',
@@ -60,21 +55,6 @@ describe('the Peable tip gateway', () => {
       { idempotencyKey: 'mention-tip-account:creator-1:testnet' },
     );
     expect(client.dispose).toHaveBeenCalledTimes(1);
-  });
-
-  it('mints a FairCoin account link with no idempotency key, so a retry gets a new link', async () => {
-    const client = fakeClient();
-    const { gateway } = gatewayOver(client);
-    const link = await gateway.accountLink('creator-1', 'ca_1', {
-      returnUrl: 'https://mention.test/settings/tips?peable=return',
-      refreshUrl: 'https://mention.test/settings/tips?peable=refresh',
-    });
-    expect(client.connectedAccounts.createAccountLink).toHaveBeenCalledWith('ca_1', {
-      rail: 'faircoin',
-      return_url: 'https://mention.test/settings/tips?peable=return',
-      refresh_url: 'https://mention.test/settings/tips?peable=refresh',
-    });
-    expect(link).toEqual({ url: 'https://peable.test/l', expiresAt: new Date(1_800_000_000_000) });
   });
 
   it('creates a FAIR, FairCoin-only session on behalf of the creator, with no fee and no transfer', async () => {
@@ -192,7 +172,7 @@ describe('the Peable tip gateway', () => {
     const client = fakeClient({
       connectedAccounts: {
         ...fakeClient().connectedAccounts,
-        retrieve: vi.fn(async () => {
+        create: vi.fn(async () => {
           throw new PeableError('invalid_request_error', 'secret cs_live_x in a message', {
             statusCode: 409,
             code: 'faircoin_wallet_missing',
@@ -201,7 +181,7 @@ describe('the Peable tip gateway', () => {
       },
     });
     const { gateway } = gatewayOver(client);
-    const failure = await gateway.retrieveAccount('c', 'ca_1').catch((error: unknown) => error);
+    const failure = await gateway.openAccount('t', 'c', 'testnet').catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(TipError);
     expect(failure).toMatchObject({ status: 409, code: 'wallet-missing' });
     expect(String((failure as Error).message)).not.toContain('secret');
