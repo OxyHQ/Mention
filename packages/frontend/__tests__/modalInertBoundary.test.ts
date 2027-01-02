@@ -20,6 +20,18 @@ describe('root layout modal inert boundary', () => {
   const source = readFileSync(resolve(__dirname, '../app/_layout.tsx'), 'utf8');
   const jsx = source.slice(source.indexOf('<PortalProvider>'), source.indexOf('</PortalProvider>'));
 
+  it('gives the shared surface host and its outlet one portal on Android', () => {
+    const providers = readFileSync(
+      resolve(__dirname, '../components/providers/AppProviders.tsx'),
+      'utf8',
+    );
+    expect(providers).toContain('<SurfaceHost />');
+    expect(jsx).toContain('<AppProviders ');
+    expect(jsx).toContain('</AppProviders>');
+    expect(source.match(/<PortalProvider>/g)).toHaveLength(1);
+    expect(source.match(/<PortalOutlet \/>/g)).toHaveLength(1);
+  });
+
   it('wraps the app content, and only the app content', () => {
     expect(boundaryProps.testID).toBe('app-content');
     expect(source).toMatch(

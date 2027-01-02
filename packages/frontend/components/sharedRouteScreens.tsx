@@ -17,6 +17,9 @@ import type { WhoToFollowTabProps } from './WhoToFollowTab';
  * initial chunks. Routes import the boundary, never the screen module itself;
  * a second static importer hoists the screen straight back.
  */
+const TopicStatScreen = lazy(() =>
+  import('./TopicContext/TopicStatScreen').then((module) => ({ default: module.TopicStatScreen })),
+);
 const AccountInfoScreen = lazy(() =>
   import('./AccountInfoScreen').then((module) => ({ default: module.AccountInfoScreen })),
 );
@@ -103,17 +106,41 @@ export function LazyJobFormFields(props: ComponentProps<typeof JobFormFields>) {
 /** `/explore/who-to-follow` and `/welcome`. */
 export function LazyWhoToFollowTab(props: WhoToFollowTabProps) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense
+      fallback={
+        <>
+          {props.listHeaderComponent}
+          <ListSkeleton />
+        </>
+      }
+    >
       <WhoToFollowTab {...props} />
     </Suspense>
   );
 }
 
 /** `/explore/who-to-follow/new`. */
-export function LazyNewUsersTab() {
+export function LazyNewUsersTab({
+  listHeaderComponent,
+}: Pick<WhoToFollowTabProps, 'listHeaderComponent'>) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
-      <NewUsersTab />
+    <Suspense
+      fallback={
+        <>
+          {listHeaderComponent}
+          <ListSkeleton />
+        </>
+      }
+    >
+      <NewUsersTab listHeaderComponent={listHeaderComponent} />
+    </Suspense>
+  );
+}
+
+export function LazyTopicStatScreen(props: ComponentProps<typeof TopicStatScreen>) {
+  return (
+    <Suspense fallback={<DetailSkeleton />}>
+      <TopicStatScreen {...props} />
     </Suspense>
   );
 }

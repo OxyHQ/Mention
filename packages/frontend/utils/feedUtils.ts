@@ -16,6 +16,8 @@ import type {
 // The index signature is what `normalizeFeedFilters` and `shallowFiltersEqual`
 // walk, so it states the real contract: filters are a flat bag of scalars.
 export interface FeedFilters extends SharedFeedFilters {
+  /** Canonical, comma-separated federated handles, only for an account-backed stat. */
+  statSourceHandles?: string;
   searchQuery?: string;
   postId?: string;
   parentPostId?: string;

@@ -12,6 +12,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
+import { useRecommendationFeedback } from '@/hooks/useRecommendationFeedback';
+import { OxyEyeOff } from '@oxy.so/bloom/icons/OxyEyeOff';
 import { OxyGroup } from '@oxy.so/bloom/icons/OxyGroup';
 import { OxyInformation } from '@oxy.so/bloom/icons/OxyInformation';
 import { RiHandCoinLine } from '@oxy.so/bloom/icons/RiHandCoinLine';
@@ -121,6 +123,21 @@ export function PostMenuContent({
         ]
       : [];
 
+  const { showLess } = useRecommendationFeedback(
+    canUsePrivateApi ? user?.id : undefined,
+    post,
+    isPostDetail ? undefined : source,
+  );
+  const feedback = showLess
+    ? [
+        {
+          label: t('postActions.lessLikeThis'),
+          icon: <OxyEyeOff width={20} height={20} fill={theme.colors.textSecondary} />,
+          onPress: showLess,
+        },
+      ]
+    : [];
+
   // First in the menu of a boosted post: who paid for it and why it is shown.
   const { paidPromotion } = post;
   const postInfoAction = paidPromotion
@@ -177,7 +194,7 @@ export function PostMenuContent({
     tipAction,
     communityNoteAction,
     actions.communityModerationAction,
-    actions.muteReportAction,
+    [...feedback, ...actions.muteReportAction],
     actions.copyLinkAction,
   ].filter((group) => group.length > 0);
 

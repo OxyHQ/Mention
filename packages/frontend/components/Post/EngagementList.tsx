@@ -24,7 +24,8 @@ const SKELETON_ROW_COUNT = 8;
 interface EngagementListProps {
   postId: string;
   type: 'likes' | 'reposts';
-  onClose: () => void;
+  /** Supplied by a sheet or supporting panel. A linked page stays on the stack. */
+  onClose?: () => void;
   onNavigate?: (href: Href) => void;
 }
 
@@ -98,7 +99,7 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
 
   const handleUserPress = useCallback(
     (user: PostUser) => {
-      onClose();
+      onClose?.();
       const href = profileHrefForUser(user);
       if (href) {
         if (onNavigate) onNavigate(href);
@@ -132,21 +133,25 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
   return (
     <Screen
       header={
-        <PageHeader
-          title={title}
-          onBack={null}
-          safeArea={false}
-          actions={
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={OxyClose}
-              accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
-              onPress={onClose}
-            />
-          }
-        />
+        onClose ? (
+          <PageHeader
+            title={title}
+            onBack={null}
+            safeArea={false}
+            actions={
+              <Button
+                appearance="subtle"
+                tone="neutral"
+                iconOnly
+                leadingIcon={OxyClose}
+                accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
+                onPress={onClose}
+              />
+            }
+          />
+        ) : (
+          <PageHeader title={title} backLabel={t('common.back')} />
+        )
       }
     >
       <VirtualList

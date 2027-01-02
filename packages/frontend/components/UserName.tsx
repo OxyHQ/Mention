@@ -1,6 +1,13 @@
 import { AccountTrustBadge } from '@/components/Trust/AccountTrustBadge';
 import React, { useCallback } from 'react';
-import { Text, TouchableOpacity, StyleSheet, View, type TextStyle } from 'react-native';
+import {
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  View,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import { Link } from '@/lib/navigation/router';
 import * as Clipboard from 'expo-clipboard';
 import { toast } from '@oxy.so/bloom/toast';
@@ -29,6 +36,7 @@ const UserName: React.FC<UserNameProps> = ({
   align = 'start',
   style,
   handleTrailing,
+  passThroughText,
 }) => {
   const theme = useTheme();
   const nameStyle = [styles.name, variant === 'small' && styles.nameSmall, style?.name];
@@ -62,6 +70,13 @@ const UserName: React.FC<UserNameProps> = ({
   const baselineNudge = Math.round(
     effectiveFontSize >= 18 ? effectiveFontSize * 0.18 : effectiveFontSize * 0.06,
   );
+
+  const layoutEvents = passThroughText ? 'box-none' : undefined;
+  const textEvents = passThroughText ? 'none' : undefined;
+  const markerStyle: ViewStyle = {
+    transform: [{ translateY: baselineNudge }],
+    pointerEvents: onExplainChannel || onExplainNetwork ? undefined : textEvents,
+  };
 
   // Single source of truth for the "display name else handle, once" rule:
   //  - a real display name owns the bold primary slot, with the muted `@handle`
@@ -134,6 +149,7 @@ const UserName: React.FC<UserNameProps> = ({
       handleLineNode = (
         <Text
           className={handleClassName}
+          pointerEvents={textEvents}
           style={[styles.handle, style?.handle]}
           numberOfLines={1}
           ellipsizeMode="tail"
@@ -153,6 +169,7 @@ const UserName: React.FC<UserNameProps> = ({
     <Text
       className="text-foreground"
       style={nameStyle}
+      pointerEvents={href ? undefined : textEvents}
       numberOfLines={1}
       ellipsizeMode="tail"
       role={asHeading ? 'heading' : undefined}
@@ -177,7 +194,7 @@ const UserName: React.FC<UserNameProps> = ({
 
   const inner = (
     <>
-      <View className={nameRowClassName} style={styles.nameRow}>
+      <View className={nameRowClassName} pointerEvents={layoutEvents} style={styles.nameRow}>
         {primaryText != null && nameText}
         {!isFederated && trustScore ? (
           <AccountTrustBadge score={trustScore} accountId={accountId} size={iconSize} />
@@ -193,7 +210,7 @@ const UserName: React.FC<UserNameProps> = ({
           onExplainChannel={onExplainChannel}
           size={iconSize}
           color={theme.colors.text}
-          style={{ transform: [{ translateY: baselineNudge }] }}
+          style={markerStyle}
         />
 
         {isAgent && (
@@ -201,7 +218,7 @@ const UserName: React.FC<UserNameProps> = ({
             width={iconSize}
             height={iconSize}
             fill={theme.colors.textSecondary}
-            style={{ transform: [{ translateY: baselineNudge }] }}
+            style={markerStyle}
           />
         )}
         {isAutomated && (
@@ -209,7 +226,7 @@ const UserName: React.FC<UserNameProps> = ({
             width={iconSize}
             height={iconSize}
             fill={theme.colors.textSecondary}
-            style={{ transform: [{ translateY: baselineNudge }] }}
+            style={markerStyle}
           />
         )}
       </View>
@@ -219,6 +236,7 @@ const UserName: React.FC<UserNameProps> = ({
 
   return (
     <View
+      pointerEvents={layoutEvents}
       className={isCentered ? 'items-center' : undefined}
       style={[styles.container, style?.container]}
     >

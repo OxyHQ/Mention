@@ -1,6 +1,7 @@
 import type React from 'react';
+import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import ScheduleSheet, { parseDateTime } from '../ScheduleSheet';
+import ScheduleSheet, { parseDateTime, type ScheduleOption } from '../ScheduleSheet';
 
 const mockToast = jest.fn();
 
@@ -51,13 +52,17 @@ const byTestID = (tree: TestRenderer.ReactTestRenderer, testID: string) => {
   return node;
 };
 
-const renderSheet = (onSelect: (date: Date) => void, scheduledAt: Date | null = null) => {
+const renderSheet = (
+  onSelect: (date: Date) => void,
+  scheduledAt: Date | null = null,
+  options: ScheduleOption[] = [],
+) => {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
       <ScheduleSheet
         scheduledAt={scheduledAt}
-        options={[]}
+        options={options}
         onSelect={onSelect}
         onClear={() => {}}
         onClose={() => {}}
@@ -91,6 +96,25 @@ describe('parseDateTime', () => {
     expect(parseDateTime(null, '07:05')).toBeNull();
     expect(parseDateTime(new Date(2030, 0, 2), null)).toBeNull();
   });
+});
+
+it('lets a translated quick pick grow around both lines and selects its original instant', () => {
+  const onSelect = jest.fn();
+  const date = new Date(2099, 0, 14, 9);
+  const label = 'Mañana por la mañana';
+  const tree = renderSheet(onSelect, null, [{ key: 'tomorrow', label, date }]);
+  const option = tree.root.findByProps({ accessibilityLabel: `${label}, ${date.toISOString()}` });
+  const style = StyleSheet.flatten(option.props.style);
+  expect(style.height).toBeUndefined();
+  expect(style.maxHeight).toBeUndefined();
+  expect(style.aspectRatio).toBeUndefined();
+  const lines = option.findAllByType(Text);
+  expect(lines.map((line) => line.props.children)).toEqual([label, date.toISOString()]);
+  for (const line of lines) expect(line.props.numberOfLines).toBeUndefined();
+  act(() => option.props.onPress());
+  expect(onSelect).toHaveBeenCalledTimes(1);
+  expect(onSelect).toHaveBeenCalledWith(date);
+  act(() => tree.unmount());
 });
 
 describe('ScheduleSheet custom time', () => {

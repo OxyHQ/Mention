@@ -8,6 +8,8 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import Feed from '@/components/Feed/Feed';
 import { SEO } from '@/components/SEO';
 import { EmptyState } from '@/components/common/EmptyState';
+import { isValidFeedDescriptor } from '@mention/shared-types/mtn/feedDescriptor';
+import { isFeedLinkValue } from '@/lib/legacyFeedLocation';
 import { PRESET_FEEDS } from '@mention/shared-types/mtn/presetFeeds';
 import type { FeedType } from '@mention/shared-types/feed';
 
@@ -43,7 +45,8 @@ export default function PresetFeedViewScreen() {
    * from its own screen would be a feed everywhere except where feeds live.
    */
   const isPassThrough =
-    typeof descriptor === 'string' &&
+    isFeedLinkValue(descriptor) &&
+    isValidFeedDescriptor(descriptor) &&
     PASS_THROUGH_DESCRIPTOR_PREFIXES.some((prefix) => descriptor.startsWith(prefix));
 
   // Resolve the preset from the shared catalog to get its label + auth flag.
@@ -55,8 +58,13 @@ export default function PresetFeedViewScreen() {
     [descriptor, isPassThrough],
   );
 
-  const headerTitle =
-    title || (preset ? t(preset.labelKey) : t('feeds.untitled', { defaultValue: 'Feed' }));
+  const trend =
+    isPassThrough && descriptor.startsWith('trend|') ? descriptor.split('|')[1] : undefined;
+  const headerTitle = isFeedLinkValue(title)
+    ? title
+    : preset
+      ? t(preset.labelKey)
+      : trend || t('feeds.untitled', { defaultValue: 'Feed' });
 
   // requiresAuth presets are viewer-relative — only signed-in viewers can open
   // them. The catalog already hides these rows from anonymous viewers, so this

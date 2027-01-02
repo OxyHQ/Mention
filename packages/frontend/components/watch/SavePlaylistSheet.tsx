@@ -6,12 +6,13 @@ import {
   MAX_PLAYLIST_TITLE_LENGTH,
   WATCH_LATER_PLAYLIST_ID,
   type PlaylistVisibility,
+  type Playlist,
 } from '@mention/shared-types/watch';
 import type { HydratedPost } from '@mention/shared-types';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Button } from '@oxy.so/bloom/button';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
-import { Chip, ChipRow } from '@oxy.so/bloom/chip';
+import { RadioGroup } from '@/components/forms/RadioGroup';
 import { useDialogHeader } from '@oxy.so/bloom/dialog';
 import { OxyAdd } from '@oxy.so/bloom/icons/OxyAdd';
 import { Loading } from '@oxy.so/bloom/loading';
@@ -118,7 +119,7 @@ function Picker({ viewer, post, signal, onBookmark }: Props) {
     );
   }
 
-  if (creating) return <NewPlaylist busy={busy} save={save} cancel={() => setCreating(false)} />;
+  if (creating) return <PlaylistFields busy={busy} save={save} cancel={() => setCreating(false)} />;
   return (
     <View testID="save-playlist-sheet" className="gap-2 px-5 pt-1 pb-5">
       {lists.isError || membership.isError ? (
@@ -183,24 +184,28 @@ function Picker({ viewer, post, signal, onBookmark }: Props) {
   );
 }
 
-function NewPlaylist({
+export function PlaylistFields({
+  playlist,
   busy,
   save,
   cancel,
 }: {
   busy: boolean;
-  save: (change: PlaylistChange) => Promise<void>;
+  playlist?: Playlist;
+  save: (change: { title: string; visibility: PlaylistVisibility }) => Promise<void>;
   cancel: () => void;
 }) {
   const { t } = useTranslation();
-  const [title, setTitle] = useState('');
-  const [visibility, setVisibility] = useState<PlaylistVisibility>('private');
+  const [title, setTitle] = useState(playlist?.title ?? '');
+  const [visibility, setVisibility] = useState<PlaylistVisibility>(
+    playlist?.visibility ?? 'private',
+  );
   const valid = !!title.trim() && title.length <= MAX_PLAYLIST_TITLE_LENGTH;
   const submit = () => {
     if (valid && !busy) void save({ title, visibility });
   };
   return (
-    <View className="gap-4 px-5 pt-2 pb-5">
+    <View className={playlist ? 'gap-4' : 'gap-4 px-5 pt-2 pb-5'}>
       <TextField>
         <TextFieldInput
           label={t('watch.playlist.titleField')}
@@ -214,27 +219,29 @@ function NewPlaylist({
         />
       </TextField>
       <Text className="font-semibold text-muted-foreground">{t('watch.playlist.visibility')}</Text>
-      <ChipRow role="radiogroup" accessibilityLabel={t('watch.playlist.visibility')}>
-        {(['private', 'unlisted', 'public'] as const).map((value) => (
-          <Chip
-            key={value}
-            role="radio"
-            size="lg"
-            variant="inverted"
-            selected={visibility === value}
-            disabled={busy}
-            onPress={() => setVisibility(value)}
-          >
-            {t(`watch.playlists.${value}`)}
-          </Chip>
-        ))}
-      </ChipRow>
+      <RadioGroup<PlaylistVisibility>
+        variant="chip"
+        appearance="solid"
+        label={t('watch.playlist.visibility')}
+        value={visibility}
+        disabled={busy}
+        onValueChange={setVisibility}
+        options={(['private', 'unlisted', 'public'] as const).map((value) => ({
+          value,
+          label: t(`watch.playlists.${value}`),
+        }))}
+      />
       <View className="flex-row flex-wrap justify-end gap-2">
         <Button appearance="subtle" disabled={busy} onPress={cancel}>
           {t('common.cancel')}
         </Button>
-        <Button testID="save-create" disabled={!valid} loading={busy} onPress={submit}>
-          {t('watch.save.create')}
+        <Button
+          testID={playlist ? 'playlist-edit-save' : 'save-create'}
+          disabled={!valid}
+          loading={busy}
+          onPress={submit}
+        >
+          {t(playlist ? 'common.save' : 'watch.save.create')}
         </Button>
       </View>
     </View>

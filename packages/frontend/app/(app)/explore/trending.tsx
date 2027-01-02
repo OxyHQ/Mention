@@ -1,3 +1,4 @@
+import { exploreListTabs } from '@/components/explore/ExploreTabs';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { Fragment, useCallback, useEffect, useMemo } from 'react';
 import { View, Text, Pressable, Platform } from 'react-native';
@@ -253,26 +254,29 @@ export default function ExploreTrendingScreen() {
   // happens to be a summary is an entry point most readers never see.
   const renderHeader = useCallback(
     () => (
-      <View className="px-4 pt-3 pb-1 gap-2">
-        {summary ? (
-          <Text
-            className="text-muted-foreground"
-            style={{ fontSize: FONT_SIZES.sm, lineHeight: 18 }}
+      <>
+        {exploreListTabs}
+        <View className="px-4 pt-3 pb-1 gap-2">
+          {summary ? (
+            <Text
+              className="text-muted-foreground"
+              style={{ fontSize: FONT_SIZES.sm, lineHeight: 18 }}
+            >
+              {summary}
+            </Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/trend-graph')}
+            className="flex-row items-center gap-1 self-start"
           >
-            {summary}
-          </Text>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/trend-graph')}
-          className="flex-row items-center gap-1 self-start"
-        >
-          <RiNodeTree width={14} height={14} fill={theme.colors.primary} />
-          <Text className="text-primary" style={{ fontSize: FONT_SIZES.sm }}>
-            {t('trendGraph.openLink')}
-          </Text>
-        </Pressable>
-      </View>
+            <RiNodeTree width={14} height={14} fill={theme.colors.primary} />
+            <Text className="text-primary" style={{ fontSize: FONT_SIZES.sm }}>
+              {t('trendGraph.openLink')}
+            </Text>
+          </Pressable>
+        </View>
+      </>
     ),
     [summary, router, theme, t],
   );
@@ -284,11 +288,11 @@ export default function ExploreTrendingScreen() {
 
   const isInitialLoading = historyQuery.isPending && visibleTrends.length === 0 && trendsLoading;
 
-  if (isInitialLoading) {
-    return <ListSkeleton />;
-  }
-
-  const empty = <EmptyState sticker="trending" title="No trending topics available" />;
+  const empty = isInitialLoading ? (
+    <ListSkeleton />
+  ) : (
+    <EmptyState sticker="trending" title="No trending topics available" />
+  );
 
   // WEB: the screen scroller is the document, so the rows render in normal flow
   // and paginate from the window's end. NATIVE: a virtualized list bound to the

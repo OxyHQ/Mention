@@ -18,6 +18,9 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 }));
 
 const mockOxySearch = jest.fn();
+jest.mock('@oxy.so/bloom/chat-composer', () => ({
+  suggestionOptionId: (list: string, id: string) => `${list}-option-${id}`,
+}));
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({
     user: { id: 'viewer' },
@@ -277,10 +280,12 @@ describe('MentionTextInput typed handles', () => {
 
     it('moves the highlight with the arrows, wrapping, and Enter takes it', async () => {
       const renderer = await openPicker();
-      const setNativeProps = jest.spyOn(
-        renderer.root.findByType(TextInput).instance,
-        'setNativeProps',
-      );
+      const setSelectionRange = jest.fn();
+      const node = Object.assign(new HTMLElement(), { style: {}, setSelectionRange });
+      Object.defineProperty(node, 'ownerDocument', { value: { activeElement: node } });
+      const input = renderer.root.findByType(TextInput).instance;
+      input._node = node;
+      const setNativeProps = jest.spyOn(input, 'setNativeProps');
 
       expect(press(renderer, 'ArrowDown')).toHaveBeenCalled();
       expect(mockPickerProps?.activeIndex).toBe(1);
@@ -294,11 +299,10 @@ describe('MentionTextInput typed handles', () => {
         text: 'Hi [mention:alicia-id] ',
         mentions: [{ userId: 'alicia-id', username: 'alicia', displayName: 'alicia' }],
       });
-      // The caret lands after the mention and its space, once the field holds the new text.
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      });
-      expect(setNativeProps).toHaveBeenLastCalledWith({ selection: { start: 11, end: 11 } });
+      // The browser's textarea receives the display offset, not the stored mention's length.
+      expect(setSelectionRange).toHaveBeenCalledWith(11, 11);
+      expect(setNativeProps).not.toHaveBeenCalled();
+      act(() => renderer.unmount());
     });
 
     it('closes the list on Escape and leaves every key to the field when no list is open', async () => {
@@ -417,6 +421,80 @@ describe('MentionTextInput hashtags', () => {
     });
     expect(mockHashtags.query).toBeNull();
     act(() => renderer.unmount());
+  });
+
+  it.each(['$', '⊜'])(
+    'completes a %s symbol locally, preserving mentions and the suffix',
+    async (sign) => {
+      const renderer = renderInSession(
+        createMentionSearchCache(async () => []),
+        {
+          text: 'Hello [mention:alice-id] again',
+          mentions: [alice],
+        },
+      );
+      const before = `Hello @alice ${sign}fa`;
+      type(renderer, `${before} again`);
+      select(renderer, before.length);
+      const setNativeProps = jest.spyOn(
+        renderer.root.findByType(TextInput).instance,
+        'setNativeProps',
+      );
+      expect(mockHashtags.query).toBeNull();
+      expect(mockHashtagPick).not.toBeNull();
+      act(() => mockHashtagPick?.('FAIR'));
+      expect(latestState).toEqual({
+        text: `Hello [mention:alice-id] ${sign}FAIR again`,
+        mentions: [alice],
+      });
+      expect(mockOxySearch).not.toHaveBeenCalled();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      const at = `Hello @alice ${sign}FAIR `.length;
+      expect(setNativeProps).toHaveBeenCalledWith({ selection: { start: at, end: at } });
+      act(() => renderer.unmount());
+    },
+  );
+
+  it('takes a symbol with Tab on web, and lets Escape and complete symbols release Enter', () => {
+    const platform = Platform.OS;
+    const element = globalThis.HTMLElement;
+    Platform.OS = 'web';
+    Object.defineProperty(globalThis, 'HTMLElement', { configurable: true, value: class {} });
+    const renderer = renderInSession(createMentionSearchCache(async () => []));
+    const press = (key: string) => {
+      const preventDefault = jest.fn();
+      act(() => {
+        renderer.root
+          .findByType(TextInput)
+          .props.onKeyPress({ nativeEvent: { key }, preventDefault });
+      });
+      return preventDefault.mock.calls.length;
+    };
+    try {
+      type(renderer, '$FA');
+      select(renderer, 3);
+      const input = renderer.root.findByType(TextInput);
+      const menuId = input.props['aria-controls'];
+      expect(menuId).toBeTruthy();
+      expect(input.props['aria-activedescendant']).toBe(`${menuId}-option-FAIR`);
+      expect(press('Escape')).toBe(1);
+      expect(input.props['aria-controls']).toBeUndefined();
+      expect(press('Enter')).toBe(0);
+      expect(latestState.text).toBe('$FA');
+      type(renderer, '$FAI');
+      select(renderer, 4);
+      expect(press('Tab')).toBe(1);
+      expect(latestState.text).toBe('$FAIR ');
+      type(renderer, '$FAIR');
+      select(renderer, 5);
+      expect(press('Enter')).toBe(0);
+    } finally {
+      act(() => renderer.unmount());
+      Platform.OS = platform;
+      Object.defineProperty(globalThis, 'HTMLElement', { configurable: true, value: element });
+    }
   });
 
   it('offers nothing for text the author only moves the cursor through', () => {

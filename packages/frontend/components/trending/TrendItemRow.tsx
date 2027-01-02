@@ -1,6 +1,6 @@
 import { AccountAvatarGroup } from '@/components/ui/AccountAvatarGroup';
-import { memo, useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { lazy, memo, Suspense, useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { RiArrowDownLine } from '@oxy.so/bloom/icons/RiArrowDownLine';
 import { RiArrowUpLine } from '@oxy.so/bloom/icons/RiArrowUpLine';
 import { Sparkline } from '@oxy.so/bloom/chart-cards/sparkline';
@@ -11,10 +11,19 @@ import type { TFunction } from 'i18next';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { formatCompactNumber } from '@/utils/formatNumber';
-import { WidgetItemMenu, type WidgetItemMenuActions } from '@/components/widgets/WidgetItemMenu';
+import {
+  cashtagIcon,
+  cashtagMark,
+  cashtagTrendSymbol,
+  type CashtagDefinition,
+} from '@/utils/cashtags';
+import type { WidgetItemMenuActions } from '@/components/widgets/WidgetItemMenu';
+import { WidgetItemRow } from '@/components/widgets/WidgetItemRow';
 import type { Trend } from '@/interfaces/Trend';
 import type { BloomIcon } from '@/components/settings/RowIcon';
 import { getTrendBadge } from './trendBadge';
+
+const FaircoinTrendPrice = lazy(() => import('@/components/Faircoin/Market'));
 
 /** Faces shown beside a trend. Matches what the server stores per trend. */
 const TREND_FACE_SIZE = 18;
@@ -72,13 +81,14 @@ const MIN_POLYLINE_POINTS = 2;
  * trend actually qualified on, and "312 people" is a far stronger claim than
  * "312 posts", which one account could have written.
  */
-function getTrendLabel(trend: Trend, t: TFunction): string {
+function getTrendLabel(trend: Trend, t: TFunction, symbolName?: string): string {
   const category = trend.category
     ? t(`trend.category.${trend.category}`, { defaultValue: '' })
     : '';
-  const kind = category || t('trend.trendingLabel', { defaultValue: 'Trending' });
+  const kind = symbolName || category || t('trend.trendingLabel', { defaultValue: 'Trending' });
 
-  if (trend.authorCount && trend.authorCount > 0) {
+  // A symbol reports how many posts used it, across all its aliases.
+  if (!symbolName && trend.authorCount && trend.authorCount > 0) {
     return `${kind} · ${t('trend.peopleCount', {
       count: trend.authorCount,
       formatted: formatCompactNumber(trend.authorCount),
@@ -93,6 +103,28 @@ function getTrendLabel(trend: Trend, t: TFunction): string {
     })}`;
   }
   return kind;
+}
+
+function CashtagTitle({
+  entry,
+  icon: Icon,
+  size,
+  className,
+}: {
+  entry: CashtagDefinition;
+  icon?: BloomIcon;
+  size: number;
+  className: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View className="flex-row items-center gap-0.5">
+      {Icon ? <Icon width={size} height={size} fill={colors.text} /> : null}
+      <Text className={className} numberOfLines={1} accessibilityLabel={`$${entry.symbol}`}>
+        {Icon ? entry.symbol : cashtagMark(entry)}
+      </Text>
+    </View>
+  );
 }
 
 interface TrendItemRowProps {
@@ -124,6 +156,9 @@ export const TrendItemRow = memo(function TrendItemRow({
   const theme = useTheme();
   const { t } = useTranslation();
   const isLarge = size === 'large';
+  const symbol = trend.type === 'cashtag' ? cashtagTrendSymbol(trend.text) : undefined;
+  const ticker = symbol && `$${symbol.symbol}`;
+  const titleClass = `text-foreground font-bold ${isLarge ? 'text-[16px]' : 'text-[14px]'}`;
   const series = trend.series && trend.series.length >= MIN_POLYLINE_POINTS ? trend.series : null;
   const DirectionIcon = series ? null : DIRECTION_ICON[trend.direction || 'flat'];
   const badge = getTrendBadge(trend, t);
@@ -146,11 +181,12 @@ export const TrendItemRow = memo(function TrendItemRow({
   );
 
   return (
-    <TouchableOpacity
-      className={`web:cursor-pointer flex-row items-center justify-between ${isLarge ? 'py-3' : 'py-1.5'} ${showBorder ? 'border-border' : ''}`}
-      style={showBorder && styles.itemBorder}
+    <WidgetItemRow
       onPress={() => onPress(trend)}
-      activeOpacity={0.7}
+      label={ticker ?? trend.text}
+      actions={getMenuActions?.(trend)}
+      large={isLarge}
+      showBorder={showBorder}
     >
       {/*
         Top-aligned, not centred: the title may now wrap to two lines, and a
@@ -169,7 +205,7 @@ export const TrendItemRow = memo(function TrendItemRow({
         <View className="flex-1 mr-3">
           <View className="flex-row items-center mb-0.5">
             <Text className={`text-muted-foreground ${isLarge ? 'text-[13px]' : 'text-[12px]'}`}>
-              {getTrendLabel(trend, t)}
+              {getTrendLabel(trend, t, symbol?.name)}
             </Text>
             {badge ? (
               <View
@@ -202,12 +238,23 @@ export const TrendItemRow = memo(function TrendItemRow({
             multi-word name would otherwise be cut mid-word. Two lines is the
             cap — beyond that a runaway name would push the whole list down.
           */}
-          <Text
-            className={`text-foreground font-bold ${isLarge ? 'text-[16px]' : 'text-[14px]'}`}
-            numberOfLines={2}
-          >
-            {trend.displayName || trend.text}
-          </Text>
+          {symbol ? (
+            <CashtagTitle
+              entry={symbol}
+              icon={cashtagIcon(symbol)}
+              size={isLarge ? 16 : 14}
+              className={titleClass}
+            />
+          ) : (
+            <Text className={titleClass} numberOfLines={2}>
+              {trend.displayName || trend.text}
+            </Text>
+          )}
+          {symbol?.market ? (
+            <Suspense fallback={<Skeleton.Text style={{ lineHeight: 16, width: 100 }} />}>
+              <FaircoinTrendPrice />
+            </Suspense>
+          ) : null}
           {trend.description ? (
             <Text
               className={`text-muted-foreground ${isLarge ? 'text-[13px] mt-1' : 'text-[12px] mt-0.5'}`}
@@ -247,8 +294,7 @@ export const TrendItemRow = memo(function TrendItemRow({
           </View>
         ) : null}
       </View>
-      {getMenuActions ? <WidgetItemMenu label={trend.text} {...getMenuActions(trend)} /> : null}
-    </TouchableOpacity>
+    </WidgetItemRow>
   );
 });
 

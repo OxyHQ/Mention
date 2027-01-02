@@ -2,7 +2,8 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useTranslation } from 'react-i18next';
-import { usePathname, useRouter } from '@/lib/navigation/router';
+import { useRouter } from '@/lib/navigation/router';
+import { useSectionPathname } from '@/lib/navigation/SectionSlot';
 import type { ProfileData } from '@/hooks/useProfileData';
 import { connectionTabFromPathname } from './profileTabRoute';
 
@@ -15,7 +16,7 @@ export function ConnectionsHeader({
   profileData: ProfileData | null;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useSectionPathname();
   const data = profileData;
   const { t } = useTranslation();
   const handle =

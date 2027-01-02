@@ -15,10 +15,10 @@ import * as WebBrowser from 'expo-web-browser';
 import type { SheetPreparedCheckout } from '@peable.to/sdk/checkout/ui';
 import { loadPeableCheckoutUi, PeableSheetCheckout } from './peableCheckoutUi';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
+import { includesPlus } from '@/lib/mentionPlusAccess';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import {
   checkoutUrl,
-  includesPlus,
   type PlusCadence,
   type PlusOffer,
   type PlusOfferBinding,

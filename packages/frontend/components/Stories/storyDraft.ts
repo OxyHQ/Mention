@@ -1,6 +1,7 @@
 import type { ImagePickerAsset } from 'expo-image-picker';
 import type { HydratedPost } from '@mention/shared-types/post';
 import {
+  MAX_STORY_ANSWER_LENGTH,
   MAX_STORY_TEXT_LENGTH,
   type CreateStoryRequest,
   type StoryMediaFit,
@@ -8,6 +9,8 @@ import {
 import { toReaderText } from '@mention/shared-types/textEntities';
 import type { LocalCapture } from '@/components/Camera/useCaptureUpload';
 import type { StoryFrame } from './tray';
+import type { StoryStickerDraft } from './StoryMedia';
+import { isFileId, storyOverlays, type DraftLayer } from './storyLayerDraft';
 
 export const backgrounds = [
   ['#6d28d9', '#db2777'],
@@ -31,7 +34,48 @@ export interface StoryDraft {
   words: string;
   media?: StoryCapture;
   post?: HydratedPost;
+  sticker?: StoryStickerDraft;
+  layers?: DraftLayer[];
   colors: readonly [string, string];
+}
+
+export function validStorySticker(sticker: StoryStickerDraft) {
+  if (sticker.kind === 'add_yours') {
+    return (
+      !!sticker.overlayId.trim() && !!sticker.prompt.trim() && sticker.prompt.trim().length <= 80
+    );
+  }
+  const answer = sticker.answer.trim();
+  const question = sticker.question.trim();
+  return (
+    !!answer && !!question && answer.length <= MAX_STORY_ANSWER_LENGTH && question.length <= 80
+  );
+}
+
+/** Share the question and the chosen words only. The respondent's identity
+ * and the private response id never enter an editable layer. */
+export function seedLayers(sticker?: StoryStickerDraft): DraftLayer[] {
+  if (sticker?.kind !== 'answer' || !validStorySticker(sticker)) return [];
+  return [
+    {
+      id: 'answer',
+      rotation: 0,
+      kind: 'question',
+      x: 0.5,
+      y: 0.45,
+      text: sticker.question.trim(),
+      question: { answer: sticker.answer.trim() },
+    },
+  ];
+}
+
+function draftLayers({ layers, sticker, words, media }: StoryDraft): DraftLayer[] {
+  const content = layers ?? seedLayers(sticker);
+  const caption = words.trim();
+  // A colour story's caption sits below the shared response. A photo or
+  // movie already has a caption field of its own.
+  if (media || !caption || !content.some((layer) => layer.question?.answer)) return content;
+  return [...content, { id: 'caption', kind: 'text', rotation: 0, x: 0.5, y: 0.75, text: caption }];
 }
 
 export function galleryCapture(asset: ImagePickerAsset): StoryCapture | undefined {
@@ -40,6 +84,7 @@ export function galleryCapture(asset: ImagePickerAsset): StoryCapture | undefine
   return {
     kind,
     uri: asset.uri,
+    ...(kind === 'image' && asset.file ? { file: asset.file } : {}),
     mimeType: asset.mimeType || (kind === 'video' ? 'video/mp4' : 'image/jpeg'),
     fit: 'contain',
     width: Number.isInteger(asset.width) && asset.width > 0 ? asset.width : undefined,
@@ -51,9 +96,11 @@ export function galleryCapture(asset: ImagePickerAsset): StoryCapture | undefine
   };
 }
 
-export function storyPreview({ post, media, words, colors }: StoryDraft): StoryFrame {
+export function storyPreview(draft: StoryDraft): StoryFrame {
+  const { post, media, words, colors } = draft;
   const [background, backgroundEnd] = colors;
-  const base = { background, backgroundEnd, fit: 'cover' as const, overlays: [] };
+  const overlays = draftLayers(draft);
+  const base = { background, backgroundEnd, fit: 'cover' as const, overlays };
   if (post) {
     const assets = post.content.media ?? [];
     const text = toReaderText(post.content.text ?? '').trim();
@@ -72,28 +119,48 @@ export function storyPreview({ post, media, words, colors }: StoryDraft): StoryF
     };
   }
   if (media) {
-    return { kind: media.kind, text: words.trim(), url: media.uri, fit: media.fit, overlays: [] };
+    return { kind: media.kind, text: words.trim(), url: media.uri, fit: media.fit, overlays };
   }
-  return { ...base, kind: 'text', text: words.trim() };
+  return {
+    ...base,
+    kind: 'text',
+    text: overlays.some((layer) => layer.id === 'caption' || layer.question?.answer)
+      ? undefined
+      : words.trim(),
+  };
 }
 
 /** Only the uploaded asset id or public post reference goes over the wire.
  * A caption belongs to a photo or movie. The shared post keeps its own text. */
 export function storyRequest(
-  { post, media, words, colors }: StoryDraft,
+  draft: StoryDraft,
   audience: 'everyone' | 'close_friends',
   mediaId?: string,
+  uploads?: ReadonlyMap<string, string>,
 ): CreateStoryRequest | undefined {
+  const { post, media, words, colors, sticker } = draft;
   const [background, backgroundEnd] = colors;
-  if (post) {
-    if (!post.id || post.metadata?.visibility !== 'public' || media) return;
-    return { kind: 'post', sharedPostId: post.id, background, backgroundEnd, audience };
-  }
   const text = words.trim();
-  if (text.length > MAX_STORY_TEXT_LENGTH) return;
+  if (text.length > MAX_STORY_TEXT_LENGTH || (sticker && !validStorySticker(sticker))) return;
+  const overlays = storyOverlays(draftLayers(draft), uploads);
+  if (!overlays) return;
+  const attachment = {
+    ...(sticker?.kind === 'add_yours' ? { respondsTo: { overlayId: sticker.overlayId } } : {}),
+    ...(overlays.length ? { overlays } : {}),
+  };
+  if (post) {
+    if (!post.id || post.metadata?.visibility !== 'public' || media || sticker) return;
+    return {
+      kind: 'post',
+      sharedPostId: post.id,
+      background,
+      backgroundEnd,
+      audience,
+      ...attachment,
+    };
+  }
   if (media) {
-    if (!mediaId || mediaId.trim() !== mediaId || /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(mediaId))
-      return;
+    if (!isFileId(mediaId)) return;
     return {
       kind: media.kind,
       mediaId,
@@ -103,7 +170,17 @@ export function storyRequest(
       height: media.height,
       duration: media.duration,
       audience,
+      ...attachment,
     };
   }
-  if (text) return { kind: 'text', text, background, backgroundEnd, audience };
+  if (text || overlays.length) {
+    return {
+      kind: 'text',
+      ...(text && !overlays.some((entry) => entry.question?.answer) ? { text } : {}),
+      background,
+      backgroundEnd,
+      audience,
+      ...attachment,
+    };
+  }
 }

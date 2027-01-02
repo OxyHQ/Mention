@@ -1,7 +1,7 @@
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
+import { useIsFocused, useRouter, useLocalSearchParams } from '@/lib/navigation/router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@oxy.so/bloom/button';
@@ -9,6 +9,7 @@ import { Card } from '@oxy.so/bloom/card';
 import { Chip } from '@oxy.so/bloom/chip';
 import { Field } from '@oxy.so/bloom/field';
 import { InputGroup, InputGroupAddon } from '@oxy.so/bloom/input-group';
+import { useHardwareBack } from '@oxy.so/bloom/overlay/back';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView, useScreenBack } from '@oxy.so/bloom/screen';
 import { TextField, TextFieldInput } from '@oxy.so/bloom/text-field';
@@ -37,6 +38,7 @@ export default function JobApplyScreen() {
   const { t } = useTranslation();
   const { user, oxyServices, showBottomSheet } = useAuth();
   const back = useScreenBack();
+  const focused = useIsFocused();
   const queryClient = useQueryClient();
 
   const jobQuery = useQuery({
@@ -137,10 +139,14 @@ export default function JobApplyScreen() {
     },
   });
 
+  // Review is a local step. Yield Android Back to the stack on edit or while covered.
+  const onBack = () => (step === 'review' ? setStep('edit') : back?.());
+  useHardwareBack(focused && step === 'review' ? onBack : undefined);
+
   const header = (
     <PageHeader
       title={t('jobs.apply.title', { defaultValue: 'Apply' })}
-      onBack={() => (step === 'review' ? setStep('edit') : back?.())}
+      onBack={onBack}
       backLabel={t('common.back', { defaultValue: 'Back' })}
     />
   );

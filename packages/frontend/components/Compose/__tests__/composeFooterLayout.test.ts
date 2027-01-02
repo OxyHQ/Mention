@@ -76,16 +76,17 @@ describe('the composer footer', () => {
 });
 
 describe('the composer header', () => {
-  it('gives the composer TAB a close control, not just the pushed composer', () => {
-    // "New post" (the tab) had no way out; "Reply" (pushed) had a back arrow.
-    const header = screen.slice(
-      screen.indexOf('{/* Header */}'),
-      screen.indexOf('styles.headerTitle'),
+  it('keeps the screen exit, mode, draft and clear handlers connected to the measured header', () => {
+    const body = keyboardAvoidingBody();
+    const header = body.slice(
+      body.indexOf('<ComposeHeader'),
+      body.indexOf('{/* Editing indicator */}'),
     );
-    expect(header).toMatch(/presentation === 'tab' \?/);
-    expect(header).toContain('leadingIcon={OxyClose}');
-    expect(header).toContain('testID="compose-close"');
-    expect(header).toContain('leadingIcon={OxyArrowLeft}');
-    expect(header).not.toMatch(/\) : null\}\s*$/);
+    expect(header).toContain('presentation={presentation}');
+    expect(header).toContain('onDismiss={dismiss}');
+    expect(header).toContain('onToggleModeOptions={() => setShowModeToggle(');
+    expect(header).toContain('draftsDisabled={switchingDraft || isPosting}');
+    expect(header).toContain('onOpenDrafts={() => {');
+    expect(header).toContain('onClear={() => clearAllControl.open()}');
   });
 });

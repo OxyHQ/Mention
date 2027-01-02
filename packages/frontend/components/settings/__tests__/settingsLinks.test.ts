@@ -27,15 +27,31 @@ describe('settings links never enter the native stack', () => {
     expect(opened).toEqual(['appearance', undefined]);
   });
 
-  it('opens Watch history inside Privacy for direct and native links', () => {
+  it('opens photo upload quality from web, warm and cold app links', () => {
     const pages: (string | undefined)[] = [];
     unsubscribe = onSettingsRequest((page) => pages.push(page));
-    expect(requestSettings('/settings/privacy/watch-history')).toBe(true);
+    expect(requestSettings('/settings/upload-quality')).toBe(true);
     expect(
-      redirectSystemPath({ path: 'mention://settings/privacy/watch-history', initial: false }),
+      redirectSystemPath({ path: 'mention://settings/upload-quality', initial: false }),
     ).toBeNull();
-    expect(pages).toEqual(['privacy/watch-history', 'privacy/watch-history']);
+    expect(redirectSystemPath({ path: 'mention://settings/upload-quality', initial: true })).toBe(
+      '/',
+    );
+    expect(pages).toEqual(['upload-quality', 'upload-quality', 'upload-quality']);
   });
+
+  it.each(['watch-history', 'close-friends'])(
+    'opens %s inside Privacy for direct and native links',
+    (page) => {
+      const pages: (string | undefined)[] = [];
+      unsubscribe = onSettingsRequest((page) => pages.push(page));
+      expect(requestSettings(`/settings/privacy/${page}`)).toBe(true);
+      expect(
+        redirectSystemPath({ path: `mention://settings/privacy/${page}`, initial: false }),
+      ).toBeNull();
+      expect(pages).toEqual([`privacy/${page}`, `privacy/${page}`]);
+    },
+  );
 
   it('leaves every other link to the router', () => {
     const opened: (string | undefined)[] = [];
@@ -47,6 +63,14 @@ describe('settings links never enter the native stack', () => {
       'https://mention.earth/settings/nope',
     );
     expect(opened).toEqual([]);
+  });
+
+  it('drops a queued settings page if a newer deep link arrives before mount', () => {
+    expect(redirectSystemPath({ path: 'mention://settings/language', initial: true })).toBe('/');
+    expect(redirectSystemPath({ path: 'mention://app', initial: false })).toBe('/');
+    const open = jest.fn();
+    unsubscribe = onSettingsRequest(open);
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('holds a cold-start request until the provider mounts', () => {

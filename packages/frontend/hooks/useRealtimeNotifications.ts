@@ -1,4 +1,6 @@
 import { useEffect, useCallback, useState } from 'react';
+import { STORY_STICKER_EVENT } from '@mention/shared-types/realtime';
+import { emitStorySticker } from '@/lib/storyStickerEvents';
 import { useQueryClient } from '@tanstack/react-query';
 import { createLogger } from '@oxy.so/core/logger';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -103,6 +105,10 @@ export const useRealtimeNotifications = () => {
 
       current.on('connect', () => {
         logger.info('Connected to notifications socket');
+      });
+
+      current.on(STORY_STICKER_EVENT, (event: unknown) => {
+        if (socket === current) emitStorySticker(userId, event);
       });
 
       current.on(

@@ -12,12 +12,15 @@
 type Store = typeof import('../videoMuteStore');
 
 const mockStorage = new Map<string, unknown>();
+const mockStorageGet = jest.fn(async (key: string) =>
+  mockStorage.has(key) ? mockStorage.get(key) : null,
+);
 const mockPlatform = { OS: 'web' as 'web' | 'ios' };
 
 jest.mock('react-native', () => ({ Platform: mockPlatform }));
 jest.mock('../../utils/storage', () => ({
   Storage: {
-    get: async (key: string) => (mockStorage.has(key) ? mockStorage.get(key) : null),
+    get: mockStorageGet,
     set: async (key: string, value: unknown) => {
       mockStorage.set(key, value);
     },
@@ -135,6 +138,57 @@ describe('videoMuteStore on web', () => {
     } finally {
       if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor);
     }
+  });
+});
+
+describe('deliberate card previews', () => {
+  it('keeps feed autoplay silent while allowing hover sound after activation', async () => {
+    const { useVideoMuteStore: store, previewMuted } = loadStore();
+    await store.getState().loadMutedState();
+    expect(previewMuted(store.getState())).toBe(true);
+    setUserActivation(true);
+    expect(previewMuted(store.getState())).toBe(false);
+    expect(store.getState().isMuted).toBe(true);
+    expect(mockStorage.has(KEY)).toBe(false);
+  });
+
+  it('honors an explicit mute on other previews and a later visit', async () => {
+    setUserActivation(true);
+    const { useVideoMuteStore: store, previewMuted } = loadStore();
+    expect(previewMuted(store.getState())).toBe(true);
+    await store.getState().setMuted(true);
+    expect(previewMuted(store.getState())).toBe(true);
+    const next = loadStore().useVideoMuteStore;
+    await next.getState().loadMutedState();
+    expect(previewMuted(next.getState())).toBe(true);
+    await next.getState().setMuted(false);
+    expect(previewMuted(next.getState())).toBe(false);
+  });
+
+  it.each([false, true])(
+    'ends a failed read without losing a newer mute choice (%s)',
+    async (press) => {
+      setUserActivation(true);
+      const { useVideoMuteStore: store, previewMuted } = loadStore();
+      mockStorageGet.mockRejectedValueOnce(new Error('storage unavailable'));
+      const hydration = store.getState().loadMutedState();
+      if (press) await store.getState().setMuted(true);
+      await hydration;
+      expect(store.getState().isLoading).toBe(false);
+      expect(previewMuted(store.getState())).toBe(press);
+      expect(store.getState().preferredMuted).toBe(press ? true : null);
+    },
+  );
+
+  it('does not overwrite a press that beats storage hydration', async () => {
+    mockStorage.set(KEY, true);
+    setUserActivation(true);
+    const { useVideoMuteStore: store, previewMuted } = loadStore();
+    const hydration = store.getState().loadMutedState();
+    await store.getState().setMuted(false);
+    await hydration;
+    expect(previewMuted(store.getState())).toBe(false);
+    expect(mockStorage.get(KEY)).toBe(false);
   });
 });
 

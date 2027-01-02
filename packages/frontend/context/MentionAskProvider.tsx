@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { usePathname } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { GemieAskProvider, type GemieAsk } from '@gemies/sdk/ask/lean';
-import { englishCopy } from '@gemies/sdk/model';
+import { useAliaProposals } from './aliaProposals';
 import { insightsChartCards } from '@/components/insights/insightsChartCards';
 
 /** Bridges Oxy's support action to the same Alia sheet used by the app. */
@@ -24,24 +24,15 @@ export const MentionAskProvider: React.FC<{
   const { t, i18n } = useTranslation();
   const pathname = usePathname() || '/';
 
-  const welcomeSuggestions = useMemo(
-    () => [
-      { id: 'news', text: t('alia.suggestion.news') },
-      { id: 'write', text: t('alia.suggestion.write') },
-      { id: 'discover', text: t('alia.suggestion.discover') },
-    ],
-    [t],
-  );
+  const { cards } = useAliaProposals(t);
 
-  // The words the sheet draws itself (a refused turn, the usage limit) in the person's language:
-  // Mention's catalogue answers the keys it has under `gemies.*`, the SDK's English the rest.
+  // Let the lazy sheet resolve unhandled keys in its active language. Importing the SDK
+  // catalogue here would also load its model and dictionaries before anyone opens Alia.
   const labels = useMemo(
     () => ({
       sendFailed: t('gemies.sendFailed'),
       t: (key: string, params?: Record<string, unknown>) =>
-        i18n.exists(`gemies.${key}`)
-          ? String(i18n.t(`gemies.${key}`, params))
-          : englishCopy(key, params),
+        i18n.exists(`gemies.${key}`) ? String(i18n.t(`gemies.${key}`, params)) : key,
     }),
     // `t` changes with the language, which is what the labels follow.
     [t, i18n],
@@ -52,8 +43,9 @@ export const MentionAskProvider: React.FC<{
       labels={labels}
       ref={askRef}
       app="mention"
+      preload={false}
       clientContext={`${t('alia.clientContext')} ${t('alia.onScreen', { path: pathname })}`}
-      welcomeSuggestions={welcomeSuggestions}
+      welcomeCards={cards}
       chartCards={insightsChartCards}
     >
       {children}

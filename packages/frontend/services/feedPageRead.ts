@@ -15,6 +15,12 @@ export function requestFeedPage(
   cursor: FeedPageParam,
   signal?: AbortSignal,
 ): Promise<FeedPageResponse> {
+  if (feed.type.startsWith('topicstat|') && feed.filters?.statSourceHandles) {
+    const handles = feed.filters.statSourceHandles;
+    return import('./topicSourceFeed').then(({ readTopicSourcePage }) =>
+      readTopicSourcePage(feed, handles, signal),
+    );
+  }
   const request: ExtendedFeedRequest = {
     type: feed.type,
     limit: FEED_PAGE_SIZE,

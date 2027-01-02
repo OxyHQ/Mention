@@ -624,7 +624,7 @@ const Feed = (props: FeedProps) => {
     feedRows.length === 0 && hasAuxiliaryRows ? core.emptyState : core.footer;
 
   return (
-    <FeedErrorBoundary>
+    <FeedErrorBoundary resetKey={feedState.feedScrollKey}>
       <View
         className={scrollEnabled === false ? undefined : 'flex-1'}
         style={[FEED_CONTAINER_BASE_STYLE, scrollEnabled !== false && containerStyle]}

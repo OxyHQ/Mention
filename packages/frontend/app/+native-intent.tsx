@@ -1,4 +1,5 @@
-import { requestSettings } from '@/components/settings/settingsRoutes';
+import { legacyFeedLocation } from '@/lib/legacyFeedLocation';
+import { handleSettingsLink } from '@/components/settings/settingsRoutes';
 
 /**
  * The path an incoming URL addresses: `https://mention.earth/settings` and
@@ -30,9 +31,11 @@ export function redirectSystemPath({
 }): string | null {
   try {
     const target = linkPath(path);
+    if (handleSettingsLink(target)) return initial ? '/' : null;
     // The installation QR opens Home when the app already handles the link.
     if (/^\/app\/?(?:[?#].*)?$/.test(target)) return '/';
-    if (requestSettings(target)) return initial ? '/' : null;
+    const feed = legacyFeedLocation(target);
+    if (feed) return feed;
     // The web Worker handles these same legacy links. Never pass arbitrary
     // incoming URL parameters to the external messaging app.
     const chat = /^\/messages(?:\/([A-Za-z0-9_-]+))?\/?(?:[?#].*)?$/.exec(target);

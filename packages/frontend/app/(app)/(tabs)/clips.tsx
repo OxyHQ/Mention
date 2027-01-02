@@ -1,3 +1,4 @@
+import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { clamp } from '@oxy.so/utils/text';
 import { VideoSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
@@ -100,6 +101,7 @@ import {
   videoPlayerKey,
   type VideoPlayerKey,
 } from '@/stores/videoPlayerRegistry';
+import { useRecommendationFeedback } from '@/hooks/useRecommendationFeedback';
 import { useVideoFeed, type VideoFeedTab } from '@/hooks/useVideoFeed';
 import { resolveFeedDescriptor } from '@/utils/feedTelemetry';
 import { webUrl } from '@/utils/webUrl';
@@ -318,6 +320,7 @@ interface VideoItemProps {
   onRepost: (postId: string, isReposted: boolean) => void;
   onSave: (postId: string, isSaved: boolean) => void;
   onShare: (post: VideoPost) => void;
+  onShowLess?: () => void;
   onSendInAllo: (post: VideoPost, clipIndex: number) => void;
   muted: boolean;
   onMutedChange: (muted: boolean) => void;
@@ -775,6 +778,7 @@ const VideoItem = memo<VideoItemProps>(
     onRepost,
     onSave,
     onShare,
+    onShowLess,
     onSendInAllo,
     muted,
     onMutedChange,
@@ -835,10 +839,8 @@ const VideoItem = memo<VideoItemProps>(
       () => item.user?.name?.displayName ?? '',
       [item.user?.name?.displayName],
     );
-    const userHandle = useMemo(
-      () => getNormalizedUserHandle(item.user) || t('common.unknown'),
-      [item.user, t],
-    );
+    const profileHandle = getNormalizedUserHandle(item.user) ?? undefined;
+    const userHandle = profileHandle || t('common.unknown');
     const postText = useMemo(() => item.content?.text?.trim() || '', [item.content?.text]);
 
     const handleProfilePress = useCallback(() => {
@@ -947,20 +949,24 @@ const VideoItem = memo<VideoItemProps>(
             <View style={styles.userInfo} pointerEvents="box-none">
               <View style={styles.userHeaderRow} pointerEvents="box-none">
                 <Pressable onPress={handleProfilePress} style={styles.userHeader}>
-                  <Avatar
-                    source={item.user?.avatar ?? undefined}
-                    size={32}
-                    variant={MEDIA_VARIANT_AVATAR}
-                    style={styles.userAvatar}
-                  />
-                  <View style={styles.userNameContainer}>
-                    <UserName
-                      name={userName || userHandle}
-                      trustScore={trustScoreOf(item.user)}
-                      accountId={item.user?.id}
-                      isFederated={item.user?.isFederated}
-                      style={{ name: styles.userFullName }}
+                  <ProfileHoverCard username={profileHandle} style={{ alignSelf: 'center' }}>
+                    <Avatar
+                      source={item.user?.avatar ?? undefined}
+                      size={32}
+                      variant={MEDIA_VARIANT_AVATAR}
+                      style={styles.userAvatar}
                     />
+                  </ProfileHoverCard>
+                  <View style={styles.userNameContainer}>
+                    <ProfileHoverCard username={profileHandle} style={{ maxWidth: '100%' }}>
+                      <UserName
+                        name={userName || userHandle}
+                        trustScore={trustScoreOf(item.user)}
+                        accountId={item.user?.id}
+                        isFederated={item.user?.isFederated}
+                        style={{ name: styles.userFullName }}
+                      />
+                    </ProfileHoverCard>
                     <View style={styles.soundRow} pointerEvents="none">
                       <OxyMusic2 width={13} height={13} fill="#FFFFFF" />
                       <Text style={styles.soundText} numberOfLines={1}>
@@ -1018,6 +1024,7 @@ const VideoItem = memo<VideoItemProps>(
               onRepost={() => onRepost(item.id, item.viewerState.isReposted)}
               onSave={() => onSave(item.id, item.viewerState.isSaved)}
               onShare={() => onShare(item)}
+              onShowLess={onShowLess}
               postId={item.id}
               clipIndex={item.mediaIndex}
               promotionAction={
@@ -1673,6 +1680,12 @@ export function ClipsReel() {
 
   const activeVideoPost = posts[currentVisibleIndex];
   const activeVideoPostId = activeVideoPost?.id;
+  // A link to a particular clip is a reader choice, not a recommendation.
+  const { showLess } = useRecommendationFeedback(
+    canUsePrivateApi && isFocused ? viewerId : undefined,
+    activeVideoPost,
+    target?.postId === activeVideoPostId ? undefined : activeFeed,
+  );
   const visibleMedia = activeVideoPost?.mediaIndex;
   useEffect(() => {
     if (
@@ -1812,6 +1825,7 @@ export function ClipsReel() {
         onRepost={handleRepost}
         onSave={handleSave}
         onShare={handleShare}
+        onShowLess={index === currentVisibleIndex ? showLess : undefined}
         onSendInAllo={interactions.sendInAllo}
         muted={globalMuted}
         onMutedChange={handleMuteChange}
@@ -1838,6 +1852,7 @@ export function ClipsReel() {
       handleRepost,
       handleSave,
       handleShare,
+      showLess,
       interactions.sendInAllo,
       globalMuted,
       handleMuteChange,
@@ -1948,6 +1963,7 @@ export function ClipsReel() {
                       onRepost={handleRepost}
                       onSave={handleSave}
                       onShare={handleShare}
+                      onShowLess={index === currentVisibleIndex ? showLess : undefined}
                       onSendInAllo={interactions.sendInAllo}
                       muted={globalMuted}
                       onMutedChange={handleMuteChange}

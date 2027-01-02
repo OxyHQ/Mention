@@ -10,22 +10,9 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 /**
- * Your interests — a searchable grid of topics, where selecting one FOLLOWS it.
- *
- * This screen used to write a list of slugs to `interests.tags` on the profile
- * settings. Nothing read that field: the feed learns topics from behaviour, not
- * from it. A chip now creates a real edge in the user-owned follow graph
- * instead, which every Oxy application shares — so a topic picked here is picked
- * everywhere, and giving it up here gives it up everywhere.
- *
- * `interests.tags` is deliberately left alone rather than migrated or
- * dual-written. Writing both would make two sources of truth for one intention,
- * and whichever one a future reader picked would be a coin flip.
- *
- * The topics are Oxy's (`GET /topics` proxies to the Oxy API) and so is the kind
- * — `oxy.topic` is seeded as a platform kind — so Mention registers nothing at
- * all here. See `services/followGraph.ts`. The grid itself is
- * {@link TopicPicker}, shared with the first-run `/welcome` flow.
+ * Search the same catalogue as Welcome. Oxy owns each topic follow.
+ * Mention also records the accepted choice for its own feed ranking.
+ * Friends and family is a local ranking preference with no public target.
  */
 export default function InterestsSettingsScreen() {
   const { t } = useTranslation();

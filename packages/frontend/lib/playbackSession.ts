@@ -1,5 +1,5 @@
-import { createPlaybackSession } from '@oxy.so/bloom/audio-player';
+import { createPlaybackSession } from '@oxy.so/bloom/video-playback';
 
 // Watch and short profile previews share one owner for explicit playback.
-// A passive video preview can observe this session without taking it over.
+// Bloom also admits a single passive card when the foreground is free.
 export const playbackSession = createPlaybackSession();

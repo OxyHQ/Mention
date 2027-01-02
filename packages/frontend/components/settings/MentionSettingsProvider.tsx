@@ -42,7 +42,16 @@ export function MentionSettingsProvider({ children }: PropsWithChildren) {
     active.current = true;
     setOpenRequest((request) => request + 1);
   }, []);
-  useEffect(() => onSettingsRequest(open), [open]);
+  useEffect(
+    () =>
+      onSettingsRequest(open, () => {
+        if (!active.current) return;
+        active.current = false;
+        pendingAction.current = null;
+        control.close();
+      }),
+    [open, control],
+  );
   const close = useCallback(() => control.close(), [control]);
   const afterClose = useCallback(
     (action: () => void) => {
@@ -58,8 +67,11 @@ export function MentionSettingsProvider({ children }: PropsWithChildren) {
   const navigate = useCallback(
     (route: string) => {
       const next = settingsPageFromRoute(route);
-      if (next) open(next);
-      else afterClose(() => router.navigate(route as Href));
+      if (!next) return afterClose(() => router.navigate(route as Href));
+      // A link inside a settings page is a step in the current dialog.
+      // Reopening it would reset Bloom's Back history to the destination.
+      if (active.current && !pendingAction.current && next.includes('/')) setPage(next);
+      else open(next);
     },
     [open, afterClose, router],
   );
@@ -81,6 +93,7 @@ export function MentionSettingsProvider({ children }: PropsWithChildren) {
           <MentionSettingsModal
             control={control}
             openRequest={openRequest}
+            active={active}
             page={page}
             initialView={initialView}
             onPageChange={setPage}

@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "Suggerimenti sui cashtag",
     "hashtagSuggestions": "Hashtag suggeriti",
     "hashtagPosts_one": "{{count}} post",
     "hashtagPosts_many": "{{count}} di post",
@@ -773,11 +774,6 @@
     "profile": "Profilo"
   },
   "error": {
-    "boundary": {
-      "title": "Ops! Qualcosa è andato storto",
-      "message": "Ci scusiamo per l'inconveniente. Per favore riprova.",
-      "retry": "Riprova"
-    },
     "fetch_trends": "Errore durante il caricamento dei trend"
   },
   "notification": {
@@ -852,7 +848,16 @@
     "deleted": "Notifica eliminata",
     "settings": "Impostazioni delle notifiche",
     "signInRequired": "Accedi per vedere la tua attività",
-    "signInRequiredDesc": "Menzioni, follow, mi piace e altro compariranno qui dopo l'accesso."
+    "signInRequiredDesc": "Menzioni, follow, mi piace e altro compariranno qui dopo l'accesso.",
+    "moderation": {
+      "decided_inconclusive": "Il tuo ricorso è stato deciso senza un risultato chiaro",
+      "decided_overturned": "Il tuo ricorso ha avuto successo: la restrizione sul tuo contenuto è stata annullata",
+      "decided_upheld": "Il tuo ricorso è stato deciso: la restrizione sul tuo contenuto resta",
+      "lifted": "La restrizione sul tuo contenuto è stata revocata",
+      "restricted": "Il tuo contenuto è stato limitato",
+      "title": "Moderazione",
+      "updated": "C'è un aggiornamento su una decisione di moderazione riguardo ai tuoi contenuti"
+    }
   },
   "collab": {
     "inviteCollaborators": "Invita collaboratori",
@@ -1000,7 +1005,7 @@
       "openOnInstance": "Apri @{{handle}} sulla sua istanza di origine",
       "share": "Condividi il profilo di @{{handle}}",
       "more": "Altre opzioni per @{{handle}}",
-      "askAlia": "Chiedi a Gemies di @{{handle}}"
+      "askAlia": "Chiedi ad Alia di @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo non è installata. Scarica Allo per scrivere a @{{handle}}, oppure continua sul web."
@@ -1228,6 +1233,7 @@
       "private": "Privato",
       "followersOnly": "Solo follower",
       "tagsAndMentions": "Tag e menzioni",
+      "closeFriendsDesc": "Scegli chi può vedere le storie che condividi con gli amici più stretti.",
       "restrictedProfiles": "Profili limitati",
       "blockedProfiles": "Profili bloccati",
       "hiddenWords": "Parole nascoste",
@@ -1385,7 +1391,16 @@
         "openPost": "Apri il post",
         "title": "Al tocco su \"Leggi di più\""
       },
-      "title": "Aspetto"
+      "title": "Aspetto",
+      "rail": {
+        "title": "Barra laterale",
+        "faircoinPrice": "Prezzo di FairCoin",
+        "faircoinPriceDescription": "Mostra il prezzo di FAIR accanto alla timeline sugli schermi ampi."
+      },
+      "goldEthosCheck": {
+        "title": "Spunta di verifica dorata",
+        "description": "Mostra la spunta Ethos in oro finché hai Mention Plus."
+      }
     },
     "account": {
       "exportData": "Esporta i tuoi dati",
@@ -1424,6 +1439,15 @@
       "username": "Nome utente"
     },
     "accentColor": "Colore d'accento",
+    "uploadQuality": {
+      "title": "Qualità delle foto caricate",
+      "description": "Il lato lungo è limitato a 1280 px in qualità standard e a 2560 px in HD. Si applica alle foto JPEG e PNG compatibili della fotocamera, delle storie e del menu Condividi. I video e i file scelti in Oxy restano invariati.",
+      "signInRequired": "Accedi per scegliere la qualità delle foto caricate",
+      "choose": "Scegli",
+      "standard": "Standard",
+      "original": "Originale",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "Preferenze contenuti esterni",
       "banner": "I contenuti esterni possono consentire ai siti web di raccogliere informazioni su di te e sul tuo dispositivo. Nessuna informazione viene inviata o richiesta finché non premi il pulsante \"play\".",
@@ -1584,7 +1608,7 @@
     "unknown": "sconosciuto",
     "someone": "Qualcuno",
     "close": "Chiudi",
-    "add": "Add",
+    "add": "Aggiungi",
     "loading": "Loading…",
     "view": "View",
     "actions": "Azioni",
@@ -1768,6 +1792,17 @@
     "notFound": "Storia non trovata",
     "reveal": "Svela",
     "addToStory": "Aggiungi alla tua storia",
+    "closeFriends": {
+      "edit": "Modifica la lista degli amici più stretti",
+      "search": "Cerca persone da aggiungere",
+      "description": "Solo le persone in questa lista possono vedere le storie che condividi con gli amici più stretti.",
+      "addLabel": "Aggiungi {{name}} alla lista degli amici più stretti",
+      "removeLabel": "Rimuovi {{name}} dalla lista degli amici più stretti",
+      "listTitle": "La tua lista ({{total}})",
+      "empty": "Nessuna persona da mostrare",
+      "emptyDesc": "Aggiorna la lista o cerca qualcuno da aggiungere.",
+      "full": "La lista degli amici più stretti è piena. Rimuovi qualcuno per aggiungere un’altra persona."
+    },
     "create": {
       "title": "Nuova storia",
       "wordsPlaceholder": "Inizia a scrivere…",
@@ -1778,17 +1813,156 @@
       "closeFriendsShort": "Amici più stretti",
       "closeFriendsDetail": "Solo le persone nella tua lista di amici più stretti",
       "yourStoryDetail": "Tutte le persone che vedono le tue storie",
+      "draftHere": "Hai una bozza di storia su questo dispositivo.",
+      "draftResume": "Riprendi la bozza",
+      "draftNew": "Crea una nuova storia",
+      "draftUnavailable": "Impossibile aprire la bozza. Controlla che i file siano ancora disponibili e riprova.",
+      "draftEditing": "Modifica la bozza della storia",
+      "draftDetail": "Puoi salvare una bozza di storia per account su questo dispositivo.",
+      "draftSaved": "Bozza della storia salvata su questo dispositivo",
+      "draftReplaceTitle": "Sostituire la bozza salvata?",
+      "draftReplaceDetail": "La bozza precedente andrà persa. Gli originali nella galleria resteranno invariati.",
+      "draftReplace": "Sostituisci la bozza",
+      "draftDiscard": "Annulla le modifiche",
       "discardTitle": "Eliminare questa storia?",
       "discard": "Elimina",
       "keepEditing": "Continua a modificare",
       "failed": "Non è stato possibile condividere la tua storia. Riprova.",
       "shared": "La tua storia è online",
       "sharing": "Condivisione…",
-      "addCaption": "Aggiungi una didascalia…"
+      "addCaption": "Aggiungi una didascalia…",
+      "sticker": {
+        "location": "Luogo",
+        "mention": "@menzione",
+        "music": "Musica",
+        "photo": "Foto",
+        "gif": "GIF",
+        "addYours": "Tocca a te",
+        "frames": "Cornici",
+        "reveal": "Svela",
+        "addYoursMusic": "Tocca a te con musica",
+        "questions": "Domande",
+        "avatar": "Avatar",
+        "addYoursTemplates": "Modelli Tocca a te",
+        "emoji": "Reazione emoji",
+        "poll": "Sondaggio",
+        "link": "Link",
+        "slider": "Cursore emoji",
+        "hashtag": "#hashtag",
+        "countdown": "Conto alla rovescia",
+        "sticker": "Sticker"
+      },
+      "full": "Questa storia non ne accetta altri",
+      "stickers": "Sticker",
+      "done": "Fine",
+      "pollQuestion": "Domanda",
+      "pollQuestionPlaceholder": "Fai una domanda…",
+      "pollOption": "Opzione {{n}}",
+      "pollAdd": "Aggiungi un'opzione",
+      "countdownWhen": "Dagli un nome e scegli un orario futuro",
+      "countdownName": "Nome del conto alla rovescia",
+      "countdownPlaceholder": "Giorno del lancio",
+      "countdownDay": "Giorno",
+      "link": "Aggiungi un link",
+      "linkField": "esempio.it",
+      "hashtagPlaceholder": "#hashtag",
+      "questionPrompt": "Domanda",
+      "questionPlaceholder": "Fammi una domanda",
+      "sliderQuestion": "Domanda",
+      "sliderPlaceholder": "Fai una domanda…",
+      "prompt": "Invito",
+      "addYoursPlaceholder": "Mostra cosa vedi adesso",
+      "templatePlaceholder": "Rendila tua",
+      "revealPrompt": "Invito",
+      "revealPlaceholder": "Indovina cos'è 👀",
+      "badLink": "Non sembra un link",
+      "revealHint": "La tua storia resta sfocata finché qualcuno non ti manda un messaggio",
+      "mentionSearch": "Cerca persone",
+      "placeSearch": "Cerca luoghi",
+      "noPeople": "Nessuno trovato",
+      "noPlaces": "Nessun luogo trovato",
+      "stopSnippet": "Ferma",
+      "playSnippet": "Riproduci",
+      "addYoursMusicPlaceholder": "Aggiungi la tua canzone dell'estate",
+      "songStart": "Inizia a",
+      "otherSong": "Scegli un'altra canzone",
+      "songSearch": "Cerca musica",
+      "noSongs": "Nessuna canzone trovata",
+      "frameCaption": "Didascalia",
+      "frameCaptionPlaceholder": "Scrivi una didascalia",
+      "gifs": "GIF",
+      "noAvatar": "Aggiungi prima una foto profilo",
+      "traySearch": "Cerca",
+      "allStickers": "Tutti gli sticker"
+    },
+    "addYours": {
+      "none": "Partecipa per primo"
+    },
+    "liveRoomLabel_one": "{{name}}, in diretta con {{count}} persona",
+    "liveRoomLabel_many": "{{name}}, in diretta con {{count}} persone",
+    "liveRoomLabel_other": "{{name}}, in diretta con {{count}} persone",
+    "delete": {
+      "message": "Verrà rimossa per tutti.",
+      "title": "Eliminare questa storia?"
+    },
+    "like": "Mi piace",
+    "liked": "Ti piace",
+    "menu": {
+      "delete": "Elimina storia",
+      "mute": "Silenzia storie",
+      "report": "Segnala storia"
+    },
+    "muted": "Non vedrai più le sue storie nella barra",
+    "noViewers": "Nessuno ha ancora visto questa storia",
+    "reactionSent": "Reazione inviata",
+    "replySent": "Risposta inviata in privato",
+    "seenBy": "Vista da {{count}}",
+    "unlike": "Non mi piace più",
+    "openProfile": "Guarda le storie di {{name}}",
+    "loadFailed": "Impossibile caricare la storia. Riprova.",
+    "notFoundDetail": "Potrebbe essere scaduta o non essere condivisa con te.",
+    "sticker": {
+      "poll": "Sondaggio",
+      "question": "Fammi una domanda",
+      "answer": "La tua risposta",
+      "answerPrivate": "Solo l’autore può vedere chi ha risposto. Può condividere la tua risposta senza il tuo nome.",
+      "answerSent": "Risposta inviata",
+      "slider": "Cursore emoji",
+      "average": "Media del {{value}}",
+      "countdown": "Conto alla rovescia",
+      "ended": "Conto alla rovescia terminato",
+      "remind": "Ricordamelo",
+      "unremind": "Annulla promemoria",
+      "addYours": "Tocca a te",
+      "responses": "Risposte",
+      "empty": "Ancora nessuna risposta",
+      "hide": "Nascondi risposta",
+      "react": "Reagisci con {{emoji}}"
     }
   },
   "header": {
-    "askAlia": "Chiedi a Gemies",
+    "askAlia": "Chiedi ad Alia",
+    "alia": {
+      "answering": "Alia sta rispondendo",
+      "you": "Tu",
+      "restore": "Torna alla chiamata",
+      "end": "Termina chiamata",
+      "live": "Microfono attivo",
+      "mute": "Disattiva il microfono",
+      "unmute": "Attiva il microfono",
+      "muted": "Microfono disattivato",
+      "suggestions": {
+        "idea": {
+          "draft": "Aiutami a ragionare su un’idea. Chiedimi cosa ho in mente.",
+          "text": "Aiutami a sviluppare un’idea."
+        },
+        "start": {
+          "draft": "Aiutami a scegliere un primo passo. Chiedimi cosa voglio ottenere.",
+          "text": "Da dove posso iniziare?"
+        }
+      },
+      "useSuggestion": "Usa suggerimento"
+    },
     "hideTabs": "Nascondi schede",
     "showTabs": "Mostra schede",
     "refresh": "Aggiorna"
@@ -2243,7 +2417,135 @@
     "show": "Mostra",
     "warn": "Avvisa",
     "blur": "Sfoca",
-    "hide": "Nascondi"
+    "hide": "Nascondi",
+    "appeal": {
+      "counter": {
+        "address": "Indirizzo postale",
+        "claim": "Reclamo {{reference}}",
+        "description": "Che cosa è stato rimosso",
+        "email": "Email",
+        "error": {
+          "description": "Descrivilo con almeno 10 caratteri.",
+          "email": "Inserisci un indirizzo email valido.",
+          "explanation": "Spiegalo con almeno 20 caratteri.",
+          "generic": "Non è stato possibile presentare la tua contronotifica. Riprova.",
+          "invalid": "Alcuni campi vanno ricontrollati.",
+          "phone": "Inserisci un numero con solo cifre, spazi e + ( ) . -",
+          "required": "Compila questo campo.",
+          "statement": "Conferma questa dichiarazione per continuare."
+        },
+        "explanation": "Perché pensi che sia stato un errore?",
+        "intro": "È stato rimosso dopo un reclamo per violazione del diritto d'autore (17 U.S.C. § 512). Se ritieni che sia stato rimosso per errore o per un'identificazione sbagliata, puoi presentare una contronotifica.",
+        "location": "Dove compariva (un link o il punto nell'app)",
+        "name": "Il tuo nome",
+        "phone": "Telefono",
+        "scheduled": "Il ripristino è previsto per il {{date}}.",
+        "send": "Presenta la contronotifica",
+        "sent": "Contronotifica presentata",
+        "signature": "Firma: il tuo nome legale completo",
+        "state": {
+          "filed": "La tua contronotifica è stata presentata e inviata a chi ha fatto il reclamo.",
+          "reinstated": "Il contenuto è stato ripristinato.",
+          "suit": "Chi ha fatto il reclamo ha avviato una causa, quindi il contenuto resta rimosso."
+        },
+        "statusTitle": "La tua contronotifica",
+        "timing": "Il contenuto è previsto in ripristino da 10 a 14 giorni lavorativi dopo la presentazione, a meno che chi ha fatto il reclamo non avvii una causa.",
+        "title": "Presenta una contronotifica"
+      },
+      "decision": {
+        "authority": "Ordinato da un'autorità pubblica",
+        "automated": "Deciso automaticamente",
+        "jury": "Deciso da una giuria di revisori della community",
+        "staff": "Deciso da un membro dello staff"
+      },
+      "decisionAutomated": "Un sistema automatico ha preso questa decisione.",
+      "detectionAutomated": "Un sistema automatico ha trovato questo contenuto.",
+      "error": {
+        "closed": "Il tempo per fare ricorso contro questa decisione è scaduto.",
+        "exists": "Hai già fatto ricorso contro questa decisione.",
+        "generic": "Non è stato possibile inviare il tuo ricorso. Riprova.",
+        "notAppealable": "Questa decisione non può essere impugnata qui.",
+        "unavailable": "Il servizio della giuria non è raggiungibile. Non è stato inviato nulla: riprova tra un momento."
+      },
+      "filedOn": "Presentato il {{date}}",
+      "form": {
+        "deadline": "Puoi fare ricorso fino al {{date}}.",
+        "intro": "Una giuria di revisori della community esamina il tuo ricorso. Non va allo staff di Oxy.",
+        "more": "Racconta di più ai revisori (facoltativo)",
+        "reason": "Perché non sei d'accordo?",
+        "send": "Invia il ricorso",
+        "title": "Fai ricorso contro questa decisione"
+      },
+      "ground": {
+        "illegal": "Contenuto illecito",
+        "terms": "Violazione dei termini"
+      },
+      "how": "Come è stato deciso",
+      "loadFailed": "Impossibile caricare questa decisione",
+      "noEnd": "Non ha una data di fine.",
+      "notAppealable": "Questa decisione non può essere impugnata qui",
+      "notFound": "Decisione non trovata",
+      "notFoundDesc": "Potrebbe appartenere a un altro account. Accedi con l'account interessato.",
+      "openLink": "Apri",
+      "otherWays": "Altri modi per contestarla",
+      "reason": {
+        "context_missing": "Manca il contesto",
+        "exception_applies": "Si applica un'eccezione",
+        "finding_incorrect": "La conclusione non è corretta",
+        "not_responsible": "Non ne sono responsabile",
+        "policy_misapplied": "Le regole sono state applicate male",
+        "procedural_error": "C'è stato un errore di procedura"
+      },
+      "redressOnly": "Ordinato da {{authority}}. L'ordine di un'autorità pubblica non viene esaminato dalla giuria della community, quindi non puoi impugnarlo qui.",
+      "redressOnlyState": "Ordinato da {{authority}} ({{state}}). L'ordine di un'autorità pubblica non viene esaminato dalla giuria della community, quindi non puoi impugnarlo qui.",
+      "redressTitle": "Dove chiedere tutela",
+      "redressWhere": "Per contestarla, chiedi tutela davanti a quell'autorità o a un tribunale. Le opzioni sono elencate qui sotto.",
+      "reference": "Riferimento {{reference}}",
+      "restriction": {
+        "account_limited": "Account limitato",
+        "account_suspended": "Account sospeso",
+        "account_terminated": "Account chiuso",
+        "content_demoted": "Contenuto mostrato meno spesso",
+        "content_disabled": "Contenuto disattivato",
+        "content_geo_restricted": "Contenuto nascosto in alcuni paesi",
+        "content_removed": "Contenuto rimosso",
+        "other": "Restrizione"
+      },
+      "scope": {
+        "countries": "In {{countries}}",
+        "worldwide": "Ovunque"
+      },
+      "scopeTitle": "Dove e per quanto tempo",
+      "sent": "Ricorso inviato",
+      "signInRequired": "Accedi per vedere questa decisione",
+      "signInRequiredDesc": "Una decisione sui tuoi contenuti viene mostrata solo alla persona che riguarda.",
+      "since": "Dal {{date}}",
+      "status": {
+        "inconclusive": "Deciso: nessun risultato chiaro",
+        "open": "Aperto: i revisori della community lo stanno esaminando",
+        "overturned": "Deciso: la restrizione è stata annullata",
+        "upheld": "Deciso: la restrizione è confermata"
+      },
+      "statusTitle": "Il tuo ricorso",
+      "theAuthority": "l'autorità che l'ha emesso",
+      "timeline": {
+        "appealOpened": "Ricorso presentato",
+        "counterNoticeFiled": "Contronotifica presentata",
+        "inconclusive": "Ricorso deciso: nessun risultato chiaro",
+        "lifted": "Restrizione revocata",
+        "noticeReleased": "Questo avviso ti è stato consegnato",
+        "overturned": "Ricorso deciso: la restrizione è stata annullata",
+        "reinstated": "Contenuto ripristinato",
+        "restricted": "Limitato",
+        "scheduled": "Il ripristino è previsto per il {{date}}",
+        "suitFiled": "Chi ha fatto il reclamo ha avviato una causa: il contenuto resta rimosso",
+        "upheld": "Ricorso deciso: la restrizione è confermata"
+      },
+      "timelineTitle": "Che cosa è successo",
+      "title": "Decisione di moderazione",
+      "until": "Fino al {{date}}.",
+      "why": "Perché"
+    }
   },
   "feed": {
     "caughtUp": "Hai visto tutto.",
@@ -2337,6 +2639,11 @@
       "noContentWarning": {
         "label": "Nessun avviso sui contenuti",
         "description": "Tiene fuori dai consigli i post dietro un avviso sui contenuti, a meno che tu non segua l’autore."
+      },
+      "lessLikeThis": {
+        "title": "Post di cui hai chiesto di vedere meno",
+        "unavailable": "Questo post non è più disponibile",
+        "loadFailed": "Impossibile caricarli"
       }
     },
     "interstitial": {
@@ -2371,7 +2678,19 @@
   "report": {
     "contextPlaceholder": "Fornisci più contesto...",
     "failed": "Impossibile inviare la segnalazione.",
-    "thankYou": "Grazie per aver contribuito a mantenere sicura la nostra comunità."
+    "thankYou": "Grazie per aver contribuito a mantenere sicura la nostra comunità.",
+    "chooseReason": "Seleziona almeno un motivo per la segnalazione:",
+    "details": "Dettagli aggiuntivi (facoltativo)",
+    "submit": "Invia segnalazione",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Incitamento all’odio",
+      "harassment": "Molestie o bullismo",
+      "misinformation": "Disinformazione",
+      "explicit_content": "Contenuti espliciti",
+      "child_safety": "Sicurezza dei minori",
+      "other": "Altro"
+    }
   },
   "widgets": {
     "notifications": "Widget notifiche",
@@ -2527,7 +2846,13 @@
     "userMuted": "@{{username}} è stato silenziato",
     "thankYouReport": "Grazie per aver contribuito a mantenere sicura la nostra comunità.",
     "failedToSubmitReport": "Impossibile inviare la segnalazione. Riprova.",
-    "readInAnotherLanguage": "Leggi in un’altra lingua"
+    "readInAnotherLanguage": "Leggi in un’altra lingua",
+    "lessLikeThis": "Mostra meno contenuti simili",
+    "lessLikeThisDone": "Ricevuto. Grazie per avercelo detto.",
+    "lessLikeThisUndo": "Annulla",
+    "lessLikeThisUndone": "Annullato. Il post ritorna quando il feed si aggiorna.",
+    "lessLikeThisFailed": "Impossibile salvare. Riprova.",
+    "lessLikeThisUndoFailed": "Impossibile annullare. Riprova."
   },
   "replyPreferences": {
     "linear": "Lineare",
@@ -2746,12 +3071,7 @@
   },
   "alia": {
     "clientContext": "La persona sta usando Mention, un social network di post, risposte, liste e feed, e ti chiede aiuto.",
-    "onScreen": "Si trova nella schermata {{path}}.",
-    "suggestion": {
-      "news": "Di cosa parlano tutti oggi?",
-      "write": "Aiutami a scrivere un post",
-      "discover": "Suggeriscimi account e argomenti da seguire"
-    }
+    "onScreen": "Si trova nella schermata {{path}}."
   },
   "communities": {
     "title": "Community",
@@ -2924,6 +3244,23 @@
     "open": "Apri community",
     "empty": "Non ci sono ancora community."
   },
+  "videoUpload": {
+    "fromOxy": "Scegli un video da Oxy",
+    "visibility": "Chi può vedere il video",
+    "onlyMe": "Solo io",
+    "watch": "Il video si aprirà nella sezione «Guarda».",
+    "clips": "Il video si aprirà nella sezione «Clip».",
+    "discardTitle": "Scartare questo video?",
+    "discardMessage": "Il caricamento in corso si interromperà e perderai le modifiche.",
+    "cancelled": "Caricamento interrotto. Puoi riprenderlo o scegliere un altro video.",
+    "reviewReplies": "Controlla le risposte prima di mostrarle",
+    "coverFrame": "Usa il fotogramma attuale come copertina",
+    "coverChosen": "Copertina a {{time}}",
+    "coverAutomatic": "Usa la copertina automatica",
+    "coverFailed": "Il video manterrà la copertina automatica.",
+    "scheduleRequiresPlus": "Per programmare i post serve Mention+.",
+    "unconfirmed": "Non abbiamo potuto confermare la pubblicazione del video. Controlla i tuoi post prima di riprovare."
+  },
   "videos": {
     "download": "Scarica",
     "downloadFailed": "Impossibile scaricare questo video.",
@@ -2983,7 +3320,7 @@
       "forYou": "Per te",
       "following": "Seguito"
     },
-    "askAlia": "Chiedi a Gemies di questo video",
+    "askAlia": "Chiedi a Alia di questo video",
     "askAliaPrompt": "Parlami di questo video su Mention: «{{title}}» ({{link}})"
   },
   "insights": {
@@ -3126,7 +3463,8 @@
       "hashtags": "Hashtag",
       "lists": "Liste",
       "saved": "Salvati",
-      "starterPacks": "Starter pack"
+      "starterPacks": "Starter pack",
+      "videos": "Video"
     },
     "sections": {
       "posts": "Post",
@@ -3152,6 +3490,30 @@
     "suggestions": {
       "goToProfile": "Vai a @{{handle}}",
       "completeOperator": "Completa {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filtri",
+      "active": "Filtri attivi",
+      "uploadDate": "Data di caricamento",
+      "duration": "Durata",
+      "orientation": "Orientamento",
+      "sortBy": "Ordina per",
+      "anyTime": "In qualsiasi momento",
+      "anyDuration": "Qualsiasi durata",
+      "anyOrientation": "Qualsiasi orientamento",
+      "short": "Meno di 4 minuti",
+      "medium": "4-20 minuti",
+      "long": "Più di 20 minuti",
+      "hour": "Ultima ora",
+      "today": "Oggi",
+      "week": "Questa settimana",
+      "month": "Questo mese",
+      "year": "Quest'anno",
+      "relevance": "Pertinenza",
+      "date": "Data di caricamento",
+      "views": "Visualizzazioni",
+      "landscape": "Orizzontale",
+      "vertical": "Verticale"
     }
   },
   "connections": {
@@ -3707,26 +4069,51 @@
     "finish": "Fatto",
     "interests": {
       "title": "Cosa ti interessa?",
-      "description": "Scegli qualche argomento. Danno forma al tuo feed e ti seguono in tutte le app Oxy."
+      "friends": "Amici e famiglia",
+      "friendsHint": "In «Per te» vedrai più post delle persone che segui.",
+      "description": "Scegli un argomento per scoprire altri temi e persone. Tocca un nome per seguire quella persona."
     },
     "people": {
       "title": "Trova persone da seguire",
-      "description": "Segui uno starter pack con un tocco, o scegli le persone una per una.",
-      "packsTitle": "Starter pack",
+      "description": "Segui un pacchetto iniziale con un tocco, o scegli le persone una per una.",
+      "packsTitle": "Pacchetti iniziali",
       "suggestionsTitle": "Persone che potrebbero piacerti",
       "packsDescription": "Segui un intero gruppo in una volta.",
       "suggestionsDescription": "Account scelti in base ai tuoi interessi.",
-      "loadError": "Impossibile caricare i pacchetti di partenza.",
-      "signInToFollow": "Accedi per seguire un pacchetto di partenza.",
+      "loadError": "Impossibile caricare i pacchetti iniziali.",
+      "signInToFollow": "Accedi per seguire un pacchetto iniziale.",
       "followAll": "Segui tutti",
-      "followingAll": "Segui tutti"
+      "followingAll": "Segui tutti",
+      "followNamed": "Segui {{name}}",
+      "peopleError": "Impossibile caricare i suggerimenti.",
+      "packMembers_one": "{{count}} account",
+      "packMembers_other": "{{count}} account",
+      "selected_one": "{{count}} da seguire",
+      "selected_other": "{{count}} da seguire",
+      "packMembers_many": "{{count}} di account",
+      "selected_many": "{{count}} da seguire"
     },
     "profile": {
       "title": "Rendilo tuo",
       "description": "Aggiungi una foto e una bio così le persone sanno chi stanno seguendo.",
       "heading": "Il tuo profilo",
       "body": "Una foto e una breve bio aiutano le persone a ricambiare il follow. Puoi cambiarle quando vuoi nelle Impostazioni.",
-      "edit": "Modifica profilo"
+      "edit": "Modifica profilo",
+      "bioPlaceholder": "Qui comparirà la tua bio.",
+      "photoSet": "Aggiunta"
+    },
+    "notNow": "Non ora",
+    "preview": "Anteprima",
+    "done": {
+      "title": "Tutto pronto",
+      "body": "Il tuo feed è pronto. Puoi cambiare i tuoi interessi e chi segui in qualsiasi momento.",
+      "cta": "Vai al mio feed",
+      "topics_one": "{{count}} argomento",
+      "topics_other": "{{count}} argomenti",
+      "people_one": "{{count}} persona",
+      "people_other": "{{count}} persone",
+      "topics_many": "{{count}} di argomenti",
+      "people_many": "{{count}} di persone"
     }
   },
   "privateMentions": {
@@ -3883,7 +4270,15 @@
       "unavailable": "Questa playlist non è disponibile",
       "unavailableDetail": "Potrebbe essere privata o è stata eliminata.",
       "titleField": "Titolo",
-      "visibility": "Visibilità"
+      "visibility": "Visibilità",
+      "edit": "Modifica playlist",
+      "delete": "Elimina playlist",
+      "deleteTitle": "Eliminare questa playlist?",
+      "deleteMessage": "La playlist viene eliminata per tutti. I video restano.",
+      "failed": "Impossibile modificare questa playlist. Riprova.",
+      "moveUp": "Sposta su",
+      "moveDown": "Sposta giù",
+      "remove": "Rimuovi da {{name}}"
     },
     "copyLinkAt": "Copia link a {{time}}"
   },
@@ -3902,7 +4297,11 @@
   },
   "getTheApp": {
     "scan": "Scansiona per scaricare l'app",
-    "title": "Scarica l'app"
+    "title": "Scarica l'app",
+    "googlePlay": "Scarica da Google Play",
+    "install": "Installa l’app web",
+    "installFailed": "Impossibile aprire la finestra di installazione.",
+    "shareFailed": "Impossibile condividere il link."
   },
   "ethos": {
     "notice": {
@@ -3924,6 +4323,39 @@
       "pending": "Il minimo salirà a {minimum} il {date}.",
       "appealHint": "Se pensi sia un errore, puoi fare ricorso.",
       "appeal": "Fai ricorso"
+    }
+  },
+  "topicContext": {
+    "label": "Contesto da Mention",
+    "asOf": "Aggiornato al {{date}}",
+    "stat": {
+      "source": "Fonte",
+      "accounts": "Account ufficiali delle fonti",
+      "sources": "Fonti",
+      "relatedPosts": "Post correlati",
+      "noMatches": "Ancora nessun post su questa cifra.",
+      "noPosts": "Non ci sono ancora post degli account della fonte disponibili qui.",
+      "reports": "Ultimi rapporti",
+      "reportsEmpty": "Nessun rapporto da mostrare al momento.",
+      "reportsError": "Impossibile caricare i rapporti al momento.",
+      "unavailable": "Queste informazioni non sono disponibili."
+    }
+  },
+  "faircoin": {
+    "marketCap": "Capitalizzazione {{amount}}",
+    "marketCapLabel": "Capitalizzazione",
+    "supply": "Offerta circolante",
+    "liquidity": "Liquidità",
+    "volume24h": "Volume 24 h",
+    "source": "Dati dall'explorer di FairCoin",
+    "getFair": "Ottieni FAIR",
+    "chartLabel": "Grafico del prezzo di FairCoin",
+    "range": {
+      "day": "1G",
+      "week": "1S",
+      "month": "1M",
+      "year": "1A",
+      "all": "TUTTO"
     }
   },
   "promotion": {

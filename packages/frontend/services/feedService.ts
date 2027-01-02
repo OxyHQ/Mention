@@ -26,11 +26,7 @@ import type {
   LinkPreviewResponse,
 } from '@mention/shared-types';
 
-import {
-  MAX_WIDGET_HANDOFF_POSTS,
-  prefetchFollowingWidgetFeed,
-  syncFeedWidget,
-} from '../modules/mention-widgets/feedWidgetSync';
+import { feedWidget } from '../modules/mention-widgets/feedWidget';
 import { type FeedFilters, feedThreadParentId, normalizeFeedFilters } from '../utils/feedUtils';
 import { authenticatedClient, publicClient } from '../utils/api';
 import { BOOST_AMOUNT_PARAM } from '@mention/shared-types/post';
@@ -1090,19 +1086,21 @@ class FeedService {
       // account the server actually authorized (decoded from the bearer the
       // request carried), and a change across the round trip means a switch
       // raced it. `syncFeedWidget` refuses to attribute the page in that case.
-      const viewerIdBefore = readViewerId();
+      const viewerIdBefore = feedWidget ? readViewerId() : null;
       const response = await readFeedPage<FeedDataResponse>('/feed/mtn', {
         params,
         signal: options?.signal,
       });
       const feed = hasFeedDataEnvelope(response) ? response.data : response;
 
+      if (!feedWidget) return feed;
+
       // Hand the page to whichever home-screen widget draws this feed. Costs no
       // request — the app already has the posts — and is a no-op off Android,
       // for every other descriptor, past the first page, and when the widget is
       // not placed. Never awaited: nothing the app renders depends on it.
       const viewerIdAfter = readViewerId();
-      syncFeedWidget(
+      feedWidget.syncFeedWidget(
         {
           descriptor,
           cursor: options?.cursor,
@@ -1119,12 +1117,12 @@ class FeedService {
       // timeline for it. Unlike the handoff this spends a request; both gates
       // live natively (`followingWidgetNeedsFeed`) and answer `false` for
       // anyone without the widget. Never awaited.
-      prefetchFollowingWidgetFeed({
+      const limit = feedWidget.MAX_WIDGET_HANDOFF_POSTS;
+      feedWidget.prefetchFollowingWidgetFeed({
         descriptor,
         cursor: options?.cursor,
         viewerId: viewerIdAfter,
-        fetchFollowingPage: () =>
-          this.getMtnFeed('following_direct', { limit: MAX_WIDGET_HANDOFF_POSTS }),
+        fetchFollowingPage: () => this.getMtnFeed('following_direct', { limit }),
       });
 
       return feed;

@@ -17,7 +17,7 @@ import { useShareIntent } from 'expo-share-intent';
 import type { ImperativeRouter } from 'expo-router';
 
 import { logger } from '@oxy.so/core/logger';
-import { oxyServices } from '@/lib/oxyServices';
+import { uploadLocalMedia, uploadOwner } from '@/components/Uploads/localUpload';
 import { setPendingShareMedia, type PendingShareMediaItem } from '@/utils/pendingShareMedia';
 
 export interface UseShareIntentRouterArgs {
@@ -65,30 +65,35 @@ export const useShareIntentRouter = ({
         .slice(0, MAX_SHARE_FILES);
 
       const uploaded: PendingShareMediaItem[] = [];
+      const owner = uploadOwner();
       for (const file of mediaFiles) {
+        if (!owner?.active()) break;
         try {
-          // Upload privately; the authorized publication path decides its audience.
-          const result = (await oxyServices.assets.upload(
+          const result = await uploadLocalMedia(
             {
               uri: file.path,
-              type: file.mimeType,
+              kind: file.mimeType.startsWith('image/') ? 'image' : 'video',
+              mimeType: file.mimeType,
               name: file.fileName ?? undefined,
             },
-            { visibility: 'private' },
-          )) as { file?: { id?: unknown; contentType?: unknown } } | undefined;
+            owner,
+          );
           const id = result?.file?.id;
-          if (typeof id === 'string' && id.length > 0) {
-            const contentType =
-              typeof result?.file?.contentType === 'string'
-                ? result.file.contentType
-                : file.mimeType;
-            uploaded.push({ id, contentType });
+          if (result && typeof id === 'string' && id.length > 0) {
+            const mime =
+              result.file.mime ?? ('contentType' in result.file ? result.file.contentType : null);
+            uploaded.push({ id, contentType: typeof mime === 'string' ? mime : file.mimeType });
           }
         } catch (uploadError) {
           logger.warn('share-intent media upload failed', { error: uploadError });
         }
       }
 
+      if (mediaFiles.length > 0 && !owner?.active()) {
+        resetShareIntent();
+        processingRef.current = false;
+        return;
+      }
       if (uploaded.length > 0) {
         setPendingShareMedia(uploaded);
       }

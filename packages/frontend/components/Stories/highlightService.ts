@@ -14,37 +14,13 @@ import { useSyncExternalStore } from 'react';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { authenticatedClient } from '@/utils/api';
-import { storySession } from './storySession';
+import { readStory } from './storyRead';
 
 const base = '/stories/highlights';
 const detail = (id: string) => `${base}/${encodeURIComponent(id)}`;
 
 export function useStoryReader() {
   return useSyncExternalStore(subscribeAccount, currentAccountId, () => null);
-}
-
-// Cancel in-flight work on either unmount or an account switch. Rechecking the
-// id alone would accept a stale response if A switched to B and back to A.
-async function read<T>(viewer: string, signal: AbortSignal, path: string, cursor?: string) {
-  if (signal.aborted) throw new Error('Story read cancelled');
-  const session = storySession(viewer);
-  if (!session) throw new Error('Story reader changed');
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  signal.addEventListener('abort', abort);
-  session.signal.addEventListener('abort', abort);
-  try {
-    const { data } = await authenticatedClient.get<T>(path, {
-      signal: controller.signal,
-      ...(cursor ? { params: { cursor } } : {}),
-    });
-    if (controller.signal.aborted) throw new Error('Story read cancelled');
-    return data;
-  } finally {
-    signal.removeEventListener('abort', abort);
-    session.signal.removeEventListener('abort', abort);
-    session.onClosed();
-  }
 }
 
 export function uniqueStories(items: HydratedStory[]) {
@@ -60,7 +36,7 @@ export function useStoryArchive(viewer: string) {
   return useInfiniteQuery({
     queryKey: viewerQueryKeys.storyArchive(viewer),
     queryFn: ({ signal, pageParam }) =>
-      read<StoryArchiveResponse>(viewer, signal, '/stories/archive', pageParam),
+      readStory<StoryArchiveResponse>(viewer, signal, '/stories/archive', pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: ({ nextCursor }, _pages, _cursor, cursors) =>
       nextCursor && !cursors.includes(nextCursor) ? nextCursor : undefined,
@@ -75,7 +51,7 @@ export function useStoryHighlights(viewer: string, author: string) {
     queryKey: viewerQueryKeys.storyHighlights(viewer, author),
     queryFn: async ({ signal }) => {
       const path = `${base}/users/${encodeURIComponent(author)}`;
-      return (await read<StoryHighlightsResponse>(viewer, signal, path)).highlights;
+      return (await readStory<StoryHighlightsResponse>(viewer, signal, path)).highlights;
     },
     retry: false,
     gcTime: 0,
@@ -88,7 +64,7 @@ export async function readHighlight(
   id: string,
   signal: AbortSignal,
 ) {
-  const data = await read<StoryHighlightResponse>(viewer, signal, detail(id));
+  const data = await readStory<StoryHighlightResponse>(viewer, signal, detail(id));
   if (data.highlight.id !== id || data.user.id !== author || data.isOwn !== (viewer === author)) {
     throw new Error('Highlight unavailable');
   }

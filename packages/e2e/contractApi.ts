@@ -36,7 +36,7 @@ export async function installContractApi(context: BrowserContext): Promise<strin
   await context.route(
     (url) => url.origin === API_ORIGIN,
     async (route) => {
-      const { pathname } = new URL(route.request().url());
+      const { pathname, searchParams } = new URL(route.request().url());
       const method = route.request().method();
       if (method === 'GET' || method === 'HEAD') {
         let json: unknown;
@@ -45,16 +45,19 @@ export async function installContractApi(context: BrowserContext): Promise<strin
         else if (pathname === '/recommendations')
           json = { recommendations: [], nextCursor: null, nextOffset: null, hasMore: false };
         else if (pathname === '/lanes') json = { data: [] };
+        // Profile chrome is opt-in. Creator fixtures can supply their own eligibility.
+        else if (method === 'GET' && /^\/tips\/creators\/[^/]+$/.test(pathname))
+          json = { tipsEnabled: false };
+        // Searches are otherwise independent of whether an optional notice matches.
+        // Detail and report reads still require explicit fixtures.
+        else if (pathname === '/topic-context' && searchParams.get('surface') === 'search')
+          json = { topics: [] };
         else if (/^\/profile\/design\/[^/]+$/.test(pathname))
           json = { privacy: { profileVisibility: 'public' } };
         else if (/^\/feed\/user\/[^/]+\/pinned$/.test(pathname)) json = { item: null };
         else if (/^\/commerce\/accounts\/[^/]+$/.test(pathname)) json = { state: 'disconnected' };
         else if (/^\/feed\/replies\/[^/]+$/.test(pathname)) json = { items: [], hasMore: false };
         else if (/^\/feed\/thread-continuations\/[^/]+$/.test(pathname)) json = { items: [] };
-        // The profile hover card's activity heatmap. A pointer resting on an
-        // author's name opens the card after its delay, also when that name was
-        // just clicked to navigate (the feed stays mounted under the profile).
-        else if (/^\/statistics\/user\/[^/]+\/activity$/.test(pathname)) json = { activity: [] };
         if (json !== undefined) {
           await route.fulfill({ json });
           return;

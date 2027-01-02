@@ -23,11 +23,14 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.pinnedPost(viewerId, 'profile-1'),
       viewerQueryKeys.scheduledPosts(viewerId),
       viewerQueryKeys.privateMentions(viewerId),
+      viewerQueryKeys.recommendationFeedback(viewerId, 'mine'),
+      viewerQueryKeys.recommendationFeedback(viewerId, 'availability'),
       viewerQueryKeys.privateMentionParticipants(viewerId, ['user-1']),
       viewerQueryKeys.feedsRoot(viewerId),
       viewerQueryKeys.feed(viewerId, 'custom', undefined, { customFeedId: 'feed-1' }),
       viewerQueryKeys.search(viewerId, 'posts', 'query', true),
       viewerQueryKeys.searchHistory(viewerId),
+      viewerQueryKeys.uploadQuality(viewerId, 'session-a'),
       viewerQueryKeys.livePresence(viewerId),
       viewerQueryKeys.savedPostsRoot(viewerId),
       viewerQueryKeys.savedPosts(viewerId, 'query', 'work'),
@@ -73,6 +76,7 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.appearanceForUser(viewerId, 'user-1'),
       viewerQueryKeys.muteWords(viewerId),
       viewerQueryKeys.storyTray(viewerId),
+      viewerQueryKeys.storyRooms(viewerId),
       viewerQueryKeys.storyArchive(viewerId),
       viewerQueryKeys.storyCoverImages(viewerId),
       viewerQueryKeys.storyHighlights(viewerId, 'author'),
@@ -94,6 +98,7 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.profilePlaylists(viewerId, 'author', false),
       viewerQueryKeys.playlistCovers(viewerId, ['movie']),
       viewerQueryKeys.playlist(viewerId, 'mix'),
+      viewerQueryKeys.playlistMemberships(viewerId),
       viewerQueryKeys.playlistsContaining(viewerId, 'movie'),
       viewerQueryKeys.playlistOrder(viewerId, 'mix'),
       viewerQueryKeys.watchFollowing(viewerId, 'en'),
@@ -112,10 +117,14 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.insights(viewerId, null, 30),
       viewerQueryKeys.recommendationFilters(viewerId),
       viewerQueryKeys.recommendations(viewerId, 'agent'),
+      viewerQueryKeys.topicRecommendations(viewerId, 'agent', 'travel'),
+      viewerQueryKeys.welcomeProfileFollow(viewerId, 'account-a'),
+      viewerQueryKeys.welcomeProfileFollow(viewerId),
+      viewerQueryKeys.toggleTopic(viewerId),
       viewerQueryKeys.infiniteRecommendations(viewerId, 'agent'),
       viewerQueryKeys.newestUsers(viewerId),
       viewerQueryKeys.viewerFollowing(viewerId),
-      viewerQueryKeys.postActivity(viewerId, 'profile-1'),
+      viewerQueryKeys.mutedAccount(viewerId, 'profile-1'),
       viewerQueryKeys.federatedProfile(viewerId, 'alice@example.com'),
       viewerQueryKeys.liveUsers(viewerId),
       viewerQueryKeys.profileMediaSearch(viewerId, 'song', 'query'),
@@ -130,6 +139,9 @@ describe('viewer-scoped private cache', () => {
   it('keeps A and B on distinct query and storage keys', () => {
     expect(viewerQueryKeys.search('viewer-a', 'saved', 'oxy', true)).not.toEqual(
       viewerQueryKeys.search('viewer-b', 'saved', 'oxy', true),
+    );
+    expect(viewerQueryKeys.uploadQuality('viewer-a', 'session-a')).not.toEqual(
+      viewerQueryKeys.uploadQuality('viewer-a', 'session-b'),
     );
     expect(viewerQueryKeys.livePresence('viewer-a')).not.toEqual(
       viewerQueryKeys.livePresence('viewer-b'),
@@ -196,7 +208,10 @@ describe('viewer-scoped private cache', () => {
     expect(viewerQueryKeys.profileFeeds('viewer-a', undefined, true)).toContain('');
     expect(viewerQueryKeys.profileStarterPacks('viewer-a', undefined, true)).toContain('');
     expect(viewerQueryKeys.profileLists('viewer-a', undefined, true)).toContain('');
-    expect(viewerQueryKeys.postActivity('viewer-a', undefined)).toContain('');
+    expect(viewerQueryKeys.mutedAccount('viewer-a', 'profile-1')).toEqual([
+      ...viewerQueryKeys.mutedAccounts('viewer-a'),
+      'profile-1',
+    ]);
     expect(viewerQueryKeys.lanesForOwner('viewer-a', undefined)).toContain('');
     expect(
       viewerQueryKeys.feedInterstitial('viewer-a', 'suggested-starter-packs', 'subject-1'),
@@ -208,6 +223,7 @@ describe('viewer-scoped private cache', () => {
       publicQueryKeys.all(),
       publicQueryKeys.commerceProducts('chair'),
       publicQueryKeys.ethosRules(),
+      publicQueryKeys.tipEligibility('creator'),
       publicQueryKeys.ethosCheck('author'),
       publicQueryKeys.customFeedReviews('feed-1'),
       publicQueryKeys.externalActorResolve('alice@example.com'),
@@ -215,6 +231,8 @@ describe('viewer-scoped private cache', () => {
       publicQueryKeys.feedModules(),
       publicQueryKeys.marketplaceCategories(),
       publicQueryKeys.topicCatalogue('climate'),
+      publicQueryKeys.localizedTopicCatalogue('climate', 'es'),
+      publicQueryKeys.relatedTopics('es', 'climate'),
       publicQueryKeys.trendingHistory(),
       publicQueryKeys.trendSummary('kremer trade'),
       publicQueryKeys.trendGraph(null, null),
@@ -224,6 +242,12 @@ describe('viewer-scoped private cache', () => {
       expect(key.slice(0, 2)).toEqual(['mention', 'public']);
       expect(key).not.toContain('viewer-a');
     });
+  });
+
+  it('checks each creator separately without storing the viewer in the key', () => {
+    expect(publicQueryKeys.tipEligibility('one')).not.toEqual(
+      publicQueryKeys.tipEligibility('two'),
+    );
   });
 
   it('keeps an author’s public Ethos checks separate from private standing and other authors', () => {

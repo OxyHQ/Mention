@@ -350,10 +350,12 @@ describe('useProfileData — the viewer’s own profile', () => {
         oxyUserId: 'viewer-1',
         postsCount: 2,
         profileHeaderImage: 'new-banner',
+        profileHeaderImageDark: 'dark-banner',
       });
 
     const snapshots: {
       bannerUrl?: string;
+      bannerDarkUrl?: string;
       displayName: string | null;
       postsCount?: number;
     }[] = [];
@@ -361,6 +363,7 @@ describe('useProfileData — the viewer’s own profile', () => {
       const result = useProfileData('nate');
       snapshots.push({
         bannerUrl: result.data?.design.bannerUrl,
+        bannerDarkUrl: result.data?.design.bannerDarkUrl,
         displayName: result.data?.design.displayName ?? null,
         postsCount: result.data?.postsCount,
       });
@@ -387,6 +390,7 @@ describe('useProfileData — the viewer’s own profile', () => {
     expect(mockLoadAppearance).toHaveBeenCalledTimes(2);
     expect(snapshots[snapshots.length - 1]).toEqual({
       bannerUrl: 'https://cloud.oxy.so/new-banner',
+      bannerDarkUrl: 'https://cloud.oxy.so/dark-banner',
       displayName: 'Nate refreshed',
       postsCount: 2,
     });

@@ -92,11 +92,8 @@ export function WatchVideoShelves({ inset, wide }: ShelfProps) {
         title={t('watch.tabs.clips')}
         inset={inset}
         width={wide ? 164 : 138}
-        action={
-          <Button size="sm" appearance="plain" onPress={() => router.push('/watch/clips')}>
-            {t('videos.openClips')}
-          </Button>
-        }
+        mediaAspectRatio={9 / 16}
+        onShowAll={() => router.push('/watch/clips')}
       >
         {clipPreviews.map((video) => (
           <VideoPreviewCard key={video.post.id} clip video={video} locale={locale} t={t} />

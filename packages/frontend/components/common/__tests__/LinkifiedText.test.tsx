@@ -113,6 +113,11 @@ describe('LinkifiedText', () => {
       '/mention?uri=https%3A%2F%2Fflipboard.com%2F%40forbes%2Fleadership-bs0je34pz',
     ],
     ['a hashtag', 'hey #expo', '#expo', '/hashtag/expo'],
+    ['a ticker', 'buy $FAIR.', '⊜FAIR', '/search?q=%24FAIR'],
+    ['a signed ticker', 'hello ⊜FAIR', '⊜FAIR', '/search?q=%24FAIR'],
+    ['a ticker hashtag', 'hello #FAIR', '#FAIR', '/search?q=%24FAIR'],
+    ['a name hashtag', 'hello #FairCoin', '#FairCoin', '/search?q=%24FAIR'],
+    ['an unregistered ticker', 'hello $BRK.B', '$BRK.B', '/search/%24BRK.B'],
   ])('makes %s a real link to its page', (_label, text, label, href) => {
     // An `href` is what makes it an `<a href>` on web — the thing a crawler
     // follows from a post to the profile it mentions. A press handler alone
@@ -127,6 +132,7 @@ describe('LinkifiedText', () => {
     );
     expect(link.props.href).toBe(href);
     expect(link.props.role).toBe('link');
+    if (label === '⊜FAIR') expect(link.props.accessibilityLabel).toBe('$FAIR');
   });
 
   it.each([

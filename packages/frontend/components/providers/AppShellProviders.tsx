@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import { VideoPlaybackProvider } from '@oxy.so/bloom/video-playback';
+import { playbackSession } from '@/lib/playbackSession';
 import { MentionNavigation } from '@/components/navigation/MentionNavigation';
 import { useAgeProtections } from '@/hooks/useAgeProtections';
 import { CommunityNoteProvider } from './CommunityNoteProvider';
@@ -23,7 +24,10 @@ export const AppShellProviders = memo(function AppShellProviders({
   // One playback authority for the whole app: only a visible, focused,
   // foregrounded player may play, and only one may be audible.
   return (
-    <VideoPlaybackProvider autoplay={autoplay === 'never' ? false : undefined}>
+    <VideoPlaybackProvider
+      session={playbackSession}
+      autoplay={autoplay === 'never' ? false : undefined}
+    >
       {/* Navigation, sheets and feed rows share one standing query per viewer. */}
       <PostingAccessProvider>
         <MentionNavigation>

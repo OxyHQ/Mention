@@ -170,6 +170,20 @@ describe('postsStore keeps a post’s createdAt (#1140 item 23)', () => {
     usePostsStore.getState().resetViewerState({ clearCachedData: true });
   });
 
+  it('returns the confirmed post only when requested without resending a publication', async () => {
+    const post = original(ownerView);
+    const request = { content: { text: 'Sample' } };
+    mockFeedService.createPost.mockResolvedValue({ success: true, post });
+    const { createPost } = usePostsStore.getState();
+    await expect(createPost(request)).resolves.toEqual({ id: ORIGINAL_ID });
+    await expect(createPost(request, { includePost: true })).resolves.toEqual({
+      id: ORIGINAL_ID,
+      post,
+    });
+    expect(mockFeedService.createPost).toHaveBeenCalledTimes(2);
+    expect(mockFeedService.createPost).toHaveBeenLastCalledWith(request);
+  });
+
   it('through publish, the realtime echo, a boost, counters, and the profile feed', async () => {
     const store = () => usePostsStore.getState();
 

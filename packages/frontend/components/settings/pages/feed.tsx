@@ -10,7 +10,8 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { Switch } from '@oxy.so/bloom/switch';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
 import { settingsStyles } from '@/components/settings/settingsStyles';
-import { useCallback } from 'react';
+import { useFeedbackHistory, useRecommendationFeedback } from '@/hooks/useRecommendationFeedback';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
@@ -60,7 +61,7 @@ const PRESETS = {
 export default function FeedSettingsScreen() {
   const { t } = useTranslation();
 
-  const { isPrivateApiPending, canUsePrivateApi } = useAuth();
+  const { user, isPrivateApiPending, canUsePrivateApi } = useAuth();
   // Server state is the only state — every control below writes straight
   // through, so there is no draft to reconcile and no save button.
   const { settings, isLoading, isSaving, preview, save } = useFeedSettings();
@@ -395,6 +396,8 @@ export default function FeedSettingsScreen() {
           </GroupedSection>
         </SettingsSection>
 
+        {user?.id ? <RecommendationHistory key={user.id} viewer={user.id} /> : null}
+
         {/* Reset */}
         <SettingsSection>
           <GroupedSection>
@@ -419,5 +422,83 @@ export default function FeedSettingsScreen() {
         </SettingsSection>
       </View>
     </View>
+  );
+}
+
+/** History survives the server switching new feedback off. A withdrawn or
+ * private post has no hydrated body but the reader can still undo its entry. */
+function RecommendationHistory({ viewer }: { viewer: string }) {
+  const { t } = useTranslation();
+  const history = useFeedbackHistory(viewer);
+  const { undo } = useRecommendationFeedback(viewer);
+  const [undoing, setUndoing] = useState<string | null>(null);
+  const entries = history.data?.pages.flatMap((page) => page.items) ?? [];
+  if (!entries.length && !history.isError) return null;
+  const undoLabel = t('postActions.lessLikeThisUndo');
+  return (
+    <SettingsSection label={t('feed.tuning.lessLikeThis.title')}>
+      <GroupedSection>
+        {entries.map(({ postId, post }) => {
+          const title =
+            post?.user.name?.displayName ||
+            post?.user.username ||
+            t('feed.tuning.lessLikeThis.unavailable');
+          const excerpt = post?.metadata.isSensitive
+            ? t('post.sensitiveContent')
+            : post?.metadata.spoilerText?.trim() || post?.content.text;
+          return (
+            <GroupedSectionItem
+              key={postId}
+              wrapControl
+              title={title}
+              description={excerpt}
+              rightElement={
+                <Button
+                  size="sm"
+                  appearance="subtle"
+                  disabled={undoing !== null}
+                  accessibilityLabel={`${undoLabel} · ${title}`}
+                  onPress={async () => {
+                    setUndoing(postId);
+                    try {
+                      await undo(postId);
+                    } finally {
+                      setUndoing(null);
+                    }
+                  }}
+                >
+                  {undoing === postId ? <Loading variant="inline" size="sm" /> : undoLabel}
+                </Button>
+              }
+            />
+          );
+        })}
+        {history.isError ? (
+          <GroupedSectionItem
+            wrapControl
+            title={t('feed.tuning.lessLikeThis.loadFailed')}
+            rightElement={
+              <Button
+                size="sm"
+                appearance="subtle"
+                onPress={() =>
+                  history.isFetchNextPageError ? history.fetchNextPage() : history.refetch()
+                }
+              >
+                {t('common.retry')}
+              </Button>
+            }
+          />
+        ) : history.hasNextPage ? (
+          <Button
+            appearance="plain"
+            disabled={history.isFetchingNextPage}
+            onPress={() => history.fetchNextPage()}
+          >
+            {t('common.loadMore')}
+          </Button>
+        ) : null}
+      </GroupedSection>
+    </SettingsSection>
   );
 }

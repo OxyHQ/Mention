@@ -137,11 +137,6 @@
       "measured": "0% statements",
       "reason": "The neutral default of a platform split; the native fork is where the work happens. Kept on the critical list because a deep link landing in the wrong composer is a data-loss bug."
     },
-    "lib/shareIntent.native.ts": {
-      "since": "2026-08-15",
-      "measured": "0%",
-      "reason": "No direct test. expo-share-intent's module surface needs a mock nobody has written; utils/composeIntent.ts, at 97%, is the parser it feeds."
-    },
     "db/cacheLifecycle.ts": {
       "since": "2026-08-15",
       "measured": "83.87% statements / 54.54% branches",
@@ -230,7 +225,7 @@
   ],
   "expectedCounts": {
     "unenforceable": 5,
-    "belowBarExemptions": 3,
+    "belowBarExemptions": 2,
     "criticalPaths": 32,
     "snapshotAssertions": 0
   }

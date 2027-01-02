@@ -257,6 +257,22 @@ function PrivacySettingsScreen() {
           <GroupedSection>
             <GroupedSectionItem
               wrapControl
+              title={t('stories.create.closeFriendsShort')}
+              description={t('settings.privacy.closeFriendsDesc')}
+              rightElement={
+                <Button
+                  size="sm"
+                  appearance="subtle"
+                  tone="neutral"
+                  onPress={() => router.push('/settings/privacy/close-friends')}
+                  accessibilityLabel={t('stories.create.closeFriendsShort')}
+                >
+                  {t('common.open')}
+                </Button>
+              }
+            />
+            <GroupedSectionItem
+              wrapControl
               title={t('settings.privacy.restrictedProfiles')}
               description={t('settings.privacy.restrictedProfilesDesc', {
                 defaultValue: 'Limit interactions from specific people',

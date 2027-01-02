@@ -1,5 +1,5 @@
-export function clipAddress(postId: string, mediaIndex?: number) {
-  const base = `/clips/${encodeURIComponent(postId)}`;
+export function clipAddress(postId: string, mediaIndex?: number): `/clips/${string}` {
+  const base = `/clips/${encodeURIComponent(postId)}` as const;
   return mediaIndex === undefined ? base : `${base}/${mediaIndex}`;
 }
 

@@ -1,18 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { AssetUploadStageProgress } from '@oxy.so/core';
 import { logger } from '@oxy.so/core/logger';
 
-import { oxyServices } from '@/lib/oxyServices';
+import {
+  uploadLocalMedia,
+  uploadOwner,
+  type UploadOwner,
+  type LocalCapture,
+} from '@/components/Uploads/localUpload';
 import { toComposerMediaType, type ComposerMediaItem } from '@/utils/composeUtils';
 
-/** A capture that has not left the device yet. */
-export interface LocalCapture {
-  /** `file://` URI of the photo or video the camera just wrote. */
-  uri: string;
-  kind: 'image' | 'video';
-  /** Best-known MIME type. The server re-derives its own; this is the hint. */
-  mimeType: string;
-}
+export type { LocalCapture } from '@/components/Uploads/localUpload';
 
 /**
  * A capture, uploaded, as the composer's own media item.
@@ -25,6 +23,8 @@ export interface LocalCapture {
 export interface UploadedCapture {
   media: ComposerMediaItem;
   contentType: string;
+  /** Poster edits affect the file itself. Never offer them for linked assets. */
+  unlinked?: boolean;
 }
 
 /**
@@ -43,78 +43,74 @@ export function useCaptureUpload(active = true) {
   const [failed, setFailed] = useState(false);
   const [progress, setProgress] = useState<AssetUploadStageProgress | null>(null);
   const inFlight = useRef<AbortController | null>(null);
-  useEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    if (!active) return;
+    return () => {
       inFlight.current?.abort();
       inFlight.current = null;
-    },
-    [],
-  );
-  useEffect(() => {
-    if (!active) {
-      inFlight.current?.abort();
-      inFlight.current = null;
-      setBusy(false);
-      setProgress(null);
-    }
+    };
   }, [active]);
-  const cache = useRef<{ uri: string; result: UploadedCapture } | null>(null);
+  if (!active && busy) {
+    setBusy(false);
+    setProgress(null);
+  }
+  const cache = useRef<{ uri: string; owner: UploadOwner; result: UploadedCapture } | null>(null);
 
   const upload = useCallback(
     async (capture: LocalCapture): Promise<UploadedCapture | null> => {
       if (!active) return null;
-      if (cache.current?.uri === capture.uri) return cache.current.result;
-      if (inFlight.current) return null;
+      if (cache.current?.uri === capture.uri && cache.current.owner.active())
+        return cache.current.result;
+      const owner = uploadOwner();
+      if (!owner || inFlight.current) return null;
       const controller = new AbortController();
       inFlight.current = controller;
       setProgress(null);
       setBusy(true);
       setFailed(false);
       try {
-        // Upload privately; the authorized publication path decides its audience.
-        const response = (await oxyServices.assets.upload(
-          {
-            uri: capture.uri,
-            type: capture.mimeType,
-            name: capture.uri.split('/').pop() ?? undefined,
+        const response = await uploadLocalMedia(capture, owner, {
+          signal: controller.signal,
+          onStageProgress: (next) => {
+            if (controller.signal.aborted || inFlight.current !== controller || !owner.active())
+              return;
+            // Native progress can fire much faster than a visible percentage changes.
+            setProgress((previous) =>
+              previous?.phase === next.phase &&
+              Math.floor((previous.loaded / previous.total) * 100) ===
+                Math.floor((next.loaded / next.total) * 100)
+                ? previous
+                : next,
+            );
           },
-          {
-            visibility: 'private',
-            signal: controller.signal,
-            onStageProgress: (next) => {
-              if (controller.signal.aborted || inFlight.current !== controller) return;
-              // Native progress can fire much faster than a visible percentage changes.
-              setProgress((previous) =>
-                previous?.phase === next.phase &&
-                Math.floor((previous.loaded / previous.total) * 100) ===
-                  Math.floor((next.loaded / next.total) * 100)
-                  ? previous
-                  : next,
-              );
-            },
-          },
-        )) as { file?: { id?: unknown; contentType?: unknown } } | undefined;
+        });
 
-        if (controller.signal.aborted) return null;
+        if (controller.signal.aborted || !owner.active()) return null;
         const id = response?.file?.id;
-        if (typeof id !== 'string' || id.length === 0) {
+        if (!response || typeof id !== 'string' || !id.trim()) {
           // A response with no id is a failed upload wearing a success's clothes.
           // Publishing a post whose media never arrived is worse than saying so.
           setFailed(true);
           return null;
         }
-        const contentType =
-          typeof response?.file?.contentType === 'string'
-            ? response.file.contentType
-            : capture.mimeType;
+        const mime =
+          response.file.mime ??
+          ('contentType' in response.file ? response.file.contentType : undefined);
+        const contentType = typeof mime === 'string' ? mime : capture.mimeType;
+        if (capture.kind === 'video' && !contentType.startsWith('video/')) {
+          setFailed(true);
+          return null;
+        }
+        const links = response?.file?.links;
         const result: UploadedCapture = {
           media: { id, type: toComposerMediaType(capture.kind, contentType) },
           contentType,
+          ...(Array.isArray(links) && links.length === 0 ? { unlinked: true } : {}),
         };
-        cache.current = { uri: capture.uri, result };
+        cache.current = { uri: capture.uri, owner, result };
         return result;
       } catch (error) {
-        if (controller.signal.aborted) return null;
+        if (controller.signal.aborted || !owner.active()) return null;
         logger.warn('capture upload failed', { error });
         setFailed(true);
         return null;

@@ -57,6 +57,8 @@ export function webMayPlayWithSound(): boolean {
 
 interface VideoMuteStore {
   isMuted: boolean;
+  /** The actual viewer choice, independent of the silent default for feed autoplay. */
+  preferredMuted: boolean | null;
   isLoading: boolean;
   setMuted: (muted: boolean) => Promise<void>;
   toggleMuted: () => Promise<void>;
@@ -66,6 +68,7 @@ interface VideoMuteStore {
 export const useVideoMuteStore = create<VideoMuteStore>((set, get) => ({
   isMuted: getDefaultMutedState(), // Platform-specific default
   isLoading: true,
+  preferredMuted: null,
 
   setMuted: async (muted: boolean) => {
     // Unmuting without a gesture behind it would make the next autoplay a
@@ -75,7 +78,7 @@ export const useVideoMuteStore = create<VideoMuteStore>((set, get) => ({
       set({ isMuted: true });
       return;
     }
-    set({ isMuted: muted });
+    set({ isMuted: muted, preferredMuted: muted, isLoading: false });
     await Storage.set(VIDEO_MUTE_STORAGE_KEY, muted);
   },
 
@@ -91,10 +94,21 @@ export const useVideoMuteStore = create<VideoMuteStore>((set, get) => ({
       const preferred = savedMuted !== null ? savedMuted : getDefaultMutedState();
       // A fresh web page has had no gesture yet, so it always starts muted; the
       // viewer's unmute brings the sound back (see `webMayPlayWithSound`).
-      set({ isMuted: preferred || !webMayPlayWithSound(), isLoading: false });
+      if (get().isLoading) {
+        set({
+          isMuted: preferred || !webMayPlayWithSound(),
+          preferredMuted: savedMuted,
+          isLoading: false,
+        });
+      }
     } catch (error) {
       logger.error('Failed to load muted state', error);
-      set({ isMuted: getDefaultMutedState(), isLoading: false });
+      if (get().isLoading) set({ isLoading: false });
     }
   },
 }));
+
+/** Hover is deliberate, unlike a timeline scrolling past an autoplay slot. */
+export function previewMuted(state: VideoMuteStore): boolean {
+  return state.isLoading || state.preferredMuted === true || !webMayPlayWithSound();
+}

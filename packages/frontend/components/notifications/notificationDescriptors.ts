@@ -1,6 +1,7 @@
 import type { Theme } from '@oxy.so/bloom/theme';
 import { formatFairBaseUnits } from '@mention/shared-types/tips';
 import type { TRawNotification } from '@/types/validation';
+import { isRecord } from '@/utils/isRecord';
 
 import type { BloomIconComponent } from '@oxy.so/bloom';
 import { RiAtLine } from '@oxy.so/bloom/icons/RiAtLine';
@@ -13,6 +14,7 @@ import { RiHand } from '@oxy.so/bloom/icons/RiHand';
 import { RiHandCoinLine } from '@oxy.so/bloom/icons/RiHandCoinLine';
 import { OxyHeart3Fill } from '@oxy.so/bloom/icons/OxyHeart3Fill';
 import { OxyLock } from '@oxy.so/bloom/icons/OxyLock';
+import { RiShieldCheckLine } from '@oxy.so/bloom/icons/RiShieldCheckLine';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { OxyRepost } from '@oxy.so/bloom/icons/OxyRepost';
 import { OxyUserAddFill } from '@oxy.so/bloom/icons/OxyUserAddFill';
@@ -178,6 +180,30 @@ const DESCRIPTORS: Record<string, NotificationDescriptor> = {
     hasPreview: false,
     actionPhrase: (t) =>
       t('collab.actionDeclined', { defaultValue: 'declined your collaboration invite' }),
+  },
+  moderation: {
+    icon: RiShieldCheckLine,
+    colorToken: 'primary',
+    hasPreview: false,
+    // New statements can arrive via the socket before the inbox supplies
+    // an event. Never guess whether the restriction still holds.
+    actionPhrase: (t, notification) => {
+      const notice = notification?.moderation;
+      switch (isRecord(notice) ? notice.event : undefined) {
+        case 'restricted':
+          return t('notification.moderation.restricted');
+        case 'decided_upheld':
+          return t('notification.moderation.decided_upheld');
+        case 'decided_overturned':
+          return t('notification.moderation.decided_overturned');
+        case 'decided_inconclusive':
+          return t('notification.moderation.decided_inconclusive');
+        case 'lifted':
+          return t('notification.moderation.lifted');
+        default:
+          return t('notification.moderation.updated');
+      }
+    },
   },
   welcome: {
     icon: RiNotification3Fill,

@@ -1,5 +1,6 @@
 import type { MercariaProductListOptions } from '@mercaria.co/sdk';
-import type { FeedType } from '@mention/shared-types';
+import type { FaircoinHistoryRange, FeedType } from '@mention/shared-types';
+import type { PostSearchOptions } from '@/utils/postSearchFilters';
 import { normalizeFeedFilters, type FeedFilters } from '@/utils/feedUtils';
 
 export type ViewerId = string | null | undefined;
@@ -51,6 +52,13 @@ export const publicQueryKeys = {
   profileLinkMentions: (urls: readonly string[]) =>
     [...PUBLIC_ROOT, 'profile-link-mentions', [...urls].sort().join('\n')] as const,
   marketplaceCategories: () => [...PUBLIC_ROOT, 'marketplace-categories'] as const,
+  // Public notices and attributions are localized. The report list is language-neutral.
+  topicContext: (surface: string, query: string, hashtag: string, locale: string) =>
+    [...PUBLIC_ROOT, 'topic-context', surface, query, hashtag, locale] as const,
+  topicContextStat: (topicId: string, statId: string, locale: string) =>
+    [...PUBLIC_ROOT, 'topic-context-stat', topicId, statId, locale] as const,
+  topicContextReports: (topicId: string, statId: string) =>
+    [...PUBLIC_ROOT, 'topic-context-reports', topicId, statId] as const,
   /**
    * One post's correction trail. Public because the endpoint is: a publication's
    * corrections are addressed to whoever read the post, so the answer does not
@@ -69,6 +77,14 @@ export const publicQueryKeys = {
    * of it is a separate, viewer-scoped key.
    */
   topicCatalogue: (query: string) => [...PUBLIC_ROOT, 'topic-catalogue', query] as const,
+  localizedTopicCatalogue: (query: string, locale?: string) =>
+    [...publicQueryKeys.topicCatalogue(query), locale] as const,
+  relatedTopics: (locale?: string, seed?: string) =>
+    [...publicQueryKeys.topicCatalogue(''), 'related', locale, seed] as const,
+  faircoin: () => [...PUBLIC_ROOT, 'faircoin'] as const,
+  faircoinMarket: () => [...publicQueryKeys.faircoin(), 'market'] as const,
+  faircoinHistory: (range: FaircoinHistoryRange) =>
+    [...publicQueryKeys.faircoin(), 'history', range] as const,
   trendingHistory: () => [...PUBLIC_ROOT, 'trending-history'] as const,
   /**
    * The generated summary of one trend, keyed by its TERM (the stable identity)
@@ -172,8 +188,10 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'playlist-covers', postIds] as const,
   playlist: (viewerId: ViewerId, id: string) =>
     [...viewerQueryKeys.all(viewerId), 'playlist', id] as const,
+  playlistMemberships: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.all(viewerId), 'playlists-containing'] as const,
   playlistsContaining: (viewerId: ViewerId, postId: string) =>
-    [...viewerQueryKeys.all(viewerId), 'playlists-containing', postId] as const,
+    [...viewerQueryKeys.playlistMemberships(viewerId), postId] as const,
   playlistOrder: (viewerId: ViewerId, id: string) =>
     [...viewerQueryKeys.all(viewerId), 'playlist-order', id] as const,
   watchFollowing: (viewerId: ViewerId, language: string) =>
@@ -301,6 +319,8 @@ export const viewerQueryKeys = {
    * The viewer's private-mention conversations (`GET /posts/private-mentions`).
    * Only their participants may read them, so the key is never shared.
    */
+  recommendationFeedback: (viewerId: ViewerId, scope: 'mine' | 'availability') =>
+    [...viewerQueryKeys.postsRoot(viewerId), 'less-like-this', scope] as const,
   privateMentions: (viewerId: ViewerId) =>
     [...viewerQueryKeys.postsRoot(viewerId), 'private-mentions'] as const,
   /** The batched profile warm-up for the participants those conversations name. */
@@ -357,8 +377,8 @@ export const viewerQueryKeys = {
     tab: string,
     query: string,
     canUsePrivateApi: boolean,
-    /** What narrows the answer (the Posts filters), so part of its identity. */
-    narrowing: Readonly<Record<string, boolean>> | null = null,
+    /** Each set of Posts or Videos filters owns its pages and cursor. */
+    narrowing: Readonly<PostSearchOptions> | null = null,
   ) =>
     [...viewerQueryKeys.all(viewerId), 'search', tab, query, canUsePrivateApi, narrowing] as const,
   /**
@@ -372,6 +392,8 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'search', 'all', query, source] as const,
   searchHistory: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'search-history'] as const,
+  uploadQuality: (viewerId: ViewerId, sessionId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'upload-quality', sessionId] as const,
   livePresence: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'live-presence'] as const,
   savedPostsRoot: (viewerId: ViewerId) =>
@@ -394,6 +416,8 @@ export const viewerQueryKeys = {
   /** The lanes this reader has silenced, grouped by publisher. */
   mutedAccounts: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'muted-accounts'] as const,
+  mutedAccount: (viewerId: ViewerId, profileId: string) =>
+    [...viewerQueryKeys.mutedAccounts(viewerId), profileId] as const,
   mutedLanes: (viewerId: ViewerId) => [...viewerQueryKeys.lanesRoot(viewerId), 'muted'] as const,
   /**
    * A publisher's lanes that HAVE a tab. Reader-agnostic on the server, but
@@ -606,6 +630,10 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'appearance', 'user', userId] as const,
   muteWords: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'mute-words'] as const,
   storyTray: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'story-tray'] as const,
+  // A Home refresh reads both lists. Story writes and room signals target their exact keys.
+  storyRooms: (viewerId: ViewerId) => [...viewerQueryKeys.storyTray(viewerId), 'rooms'] as const,
+  closeFriends: (viewerId: string, epoch: number) =>
+    [...viewerQueryKeys.all(viewerId), 'story-close-friends', epoch] as const,
   storyArchive: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'story-archive'] as const,
   storyCoverImages: (viewerId: ViewerId) =>
@@ -614,6 +642,11 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'story-highlights', author] as const,
   storyHighlight: (viewerId: ViewerId, author: string, id: string) =>
     [...viewerQueryKeys.storyHighlights(viewerId, author), id] as const,
+  profileStories: (viewerId: ViewerId, userId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'profile-stories', userId] as const,
+  // Each link opens a reel, so the same item may be visible at several URLs.
+  storyLink: (viewerId: ViewerId, id?: string) =>
+    [...viewerQueryKeys.all(viewerId), 'story-link', ...(id ? [id] : [])] as const,
   feedPreferences: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'feed-preferences'] as const,
   feedTuning: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'feed-tuning'] as const,
@@ -656,6 +689,12 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'recommendation-filters'] as const,
   recommendations: (viewerId: ViewerId, excludeTypesCsv: string) =>
     [...viewerQueryKeys.all(viewerId), 'recommendations', excludeTypesCsv] as const,
+  topicRecommendations: (viewerId: ViewerId, excludeTypesCsv: string, topic?: string) =>
+    [...viewerQueryKeys.recommendations(viewerId, excludeTypesCsv), 'topic', topic] as const,
+  welcomeProfileFollow: (viewerId: ViewerId, id?: string) =>
+    [...viewerQueryKeys.all(viewerId), 'welcome-profile', ...(id ? [id] : [])] as const,
+  toggleTopic: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.followedTopics(viewerId), 'toggle'] as const,
   infiniteRecommendations: (viewerId: ViewerId, excludeTypesCsv: string) =>
     [...viewerQueryKeys.all(viewerId), 'recommendations', 'infinite', excludeTypesCsv] as const,
   newestUsers: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'newest-users'] as const,
@@ -663,11 +702,11 @@ export const viewerQueryKeys = {
   /** The profiles of a few of the accounts the viewer follows (the video tab's faces). */
   followingProfiles: (viewerId: ViewerId, ids: readonly string[]) =>
     [...viewerQueryKeys.viewerFollowing(viewerId), 'profiles', ids.join(',')] as const,
-  postActivity: (viewerId: ViewerId, userId: string | null | undefined) =>
-    [...viewerQueryKeys.all(viewerId), 'post-activity', userId ?? ''] as const,
   /** Syra podcast shows the viewer is subscribed to (the podcast card's save button). */
   syraPodcastSubscriptions: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'syra-podcast-subscriptions'] as const,
+  topicSourcePosts: (viewerId: ViewerId, handle: string, limit: number) =>
+    [...viewerQueryKeys.all(viewerId), 'topic-source-posts', handle, limit] as const,
   federatedProfile: (viewerId: ViewerId, handle: string) =>
     [...viewerQueryKeys.all(viewerId), 'federated-profile', handle] as const,
   /** A handle Oxy answered under another username, which the SDK's index cannot find. */

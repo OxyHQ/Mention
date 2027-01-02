@@ -1,3 +1,4 @@
+import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FollowButton } from '@/components/FollowButton';
@@ -81,25 +82,29 @@ export function SuggestedProfileCard({
         accessibilityRole={press ? 'link' : undefined}
         style={{ flex: 1, alignItems: 'center', gap: 8 }}
       >
-        <AccountAvatar
-          account={resolved}
-          source={resolved.avatar || undefined}
-          size={AVATAR_SIZE}
-          variant={MEDIA_VARIANT_AVATAR}
-          placeholderColor={getUserPlaceholderColor(resolved)}
-        />
-        <UserName
-          name={nameLabel}
-          handle={handle || undefined}
-          trustScore={resolved.trustScore}
-          accountId={resolved.id}
-          isFederated={resolved.isFederated}
-          kind={resolved.kind}
-          isAgent={resolved.isAgent}
-          isAutomated={resolved.isAutomated}
-          align="center"
-          style={IDENTITY_STYLE}
-        />
+        <ProfileHoverCard username={handle} style={{ alignSelf: 'center', maxWidth: '100%' }}>
+          <AccountAvatar
+            account={resolved}
+            source={resolved.avatar || undefined}
+            size={AVATAR_SIZE}
+            variant={MEDIA_VARIANT_AVATAR}
+            placeholderColor={getUserPlaceholderColor(resolved)}
+          />
+        </ProfileHoverCard>
+        <ProfileHoverCard username={handle} style={{ alignSelf: 'center', maxWidth: '100%' }}>
+          <UserName
+            name={nameLabel}
+            handle={handle || undefined}
+            trustScore={resolved.trustScore}
+            accountId={resolved.id}
+            isFederated={resolved.isFederated}
+            kind={resolved.kind}
+            isAgent={resolved.isAgent}
+            isAutomated={resolved.isAutomated}
+            align="center"
+            style={IDENTITY_STYLE}
+          />
+        </ProfileHoverCard>
         <Text style={[textStyles.handle, styles.bio]} numberOfLines={BIO_LINES}>
           {bio ?? ''}
         </Text>

@@ -136,5 +136,5 @@ export function qualityRows(tracks: readonly { height: number; bitrate?: number 
   });
   return [...best.entries()]
     .sort(([a], [b]) => b - a)
-    .map(([height, index]) => ({ id: String(index), label: `${height}p` }));
+    .map(([height, index]) => ({ id: String(index), height, label: `${height}p` }));
 }

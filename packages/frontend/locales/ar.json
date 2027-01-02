@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "اقتراحات الرموز المالية",
     "hashtagSuggestions": "اقتراحات الوسوم",
     "hashtagPosts_zero": "لا منشورات",
     "hashtagPosts_one": "منشور واحد",
@@ -815,11 +816,6 @@
     "profile": "الملف الشخصي"
   },
   "error": {
-    "boundary": {
-      "title": "عذرًا! حدث خطأ ما",
-      "message": "نعتذر عن الإزعاج. يرجى إعادة المحاولة.",
-      "retry": "إعادة المحاولة"
-    },
     "fetch_trends": "تعذّر تحميل الموضوعات الرائجة"
   },
   "notification": {
@@ -894,7 +890,16 @@
     "deleted": "تم حذف الإشعار",
     "settings": "إعدادات الإشعارات",
     "signInRequired": "سجّل الدخول لعرض نشاطك",
-    "signInRequiredDesc": "ستظهر هنا الإشارات والمتابعات والإعجابات وغيرها بمجرد تسجيل الدخول."
+    "signInRequiredDesc": "ستظهر هنا الإشارات والمتابعات والإعجابات وغيرها بمجرد تسجيل الدخول.",
+    "moderation": {
+      "decided_inconclusive": "تم الفصل في استئنافك دون نتيجة واضحة",
+      "decided_overturned": "نجح استئنافك: أُلغي القيد المفروض على محتواك",
+      "decided_upheld": "تم الفصل في استئنافك: يستمر القيد المفروض على محتواك",
+      "lifted": "رُفع القيد المفروض على محتواك",
+      "restricted": "تم تقييد محتواك",
+      "title": "الإشراف",
+      "updated": "هناك تحديث بشأن قرار إشراف يخص محتواك"
+    }
   },
   "collab": {
     "inviteCollaborators": "دعوة متعاونين",
@@ -1057,7 +1062,7 @@
       "openOnInstance": "فتح @{{handle}} على خادمه الأصلي",
       "share": "مشاركة الملف الشخصي لـ@{{handle}}",
       "more": "خيارات أخرى لـ@{{handle}}",
-      "askAlia": "اسأل Gemies عن @{{handle}}"
+      "askAlia": "اسأل Alia عن @{{handle}}"
     },
     "allo": {
       "notInstalled": "تطبيق Allo غير مثبّت. نزّل Allo لمراسلة @{{handle}}، أو تابع على الويب."
@@ -1291,6 +1296,7 @@
       "private": "خاص",
       "followersOnly": "المتابِعون فقط",
       "tagsAndMentions": "الوسوم والإشارات",
+      "closeFriendsDesc": "اختر من يمكنه رؤية القصص التي تشاركها مع الأصدقاء المقربين.",
       "restrictedProfiles": "الملفات المقيَّدة",
       "blockedProfiles": "الملفات المحظورة",
       "hiddenWords": "الكلمات المخفية",
@@ -1448,7 +1454,16 @@
         "openPost": "فتح المنشور",
         "title": "عند الضغط على «قراءة المزيد»"
       },
-      "title": "المظهر"
+      "title": "المظهر",
+      "rail": {
+        "title": "الشريط الجانبي",
+        "faircoinPrice": "سعر FairCoin",
+        "faircoinPriceDescription": "اعرض سعر FAIR بجانب الخط الزمني على الشاشات العريضة."
+      },
+      "goldEthosCheck": {
+        "title": "علامة التحقق الذهبية",
+        "description": "اعرض علامة التحقق الخاصة بـ Ethos باللون الذهبي ما دام اشتراكك في Mention Plus نشطًا."
+      }
     },
     "account": {
       "exportData": "تصدير بياناتك",
@@ -1490,6 +1505,15 @@
       "username": "اسم المستخدم"
     },
     "accentColor": "لون التمييز",
+    "uploadQuality": {
+      "title": "جودة رفع الصور",
+      "description": "الحد الأقصى للضلع الأطول هو ١٢٨٠ بكسل بالجودة العادية و٢٥٦٠ بكسل بجودة HD. ينطبق هذا على صور JPEG وPNG المدعومة من الكاميرا والقصص وقائمة المشاركة. تظل مقاطع الفيديو والملفات المختارة في Oxy كما هي.",
+      "signInRequired": "سجّل الدخول لاختيار جودة رفع الصور",
+      "choose": "اختر",
+      "standard": "عادية",
+      "original": "أصلية",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "تفضيلات الوسائط الخارجية",
       "banner": "قد تسمح الوسائط الخارجية للمواقع بجمع معلومات عنك وعن جهازك. ولا تُرسَل أي معلومات ولا تُطلَب حتى تضغط زر \"التشغيل\".",
@@ -1650,7 +1674,7 @@
     "unknown": "غير معروف",
     "someone": "شخص ما",
     "close": "إغلاق",
-    "add": "Add",
+    "add": "إضافة",
     "loading": "Loading…",
     "view": "View",
     "actions": "الإجراءات",
@@ -1837,6 +1861,17 @@
     "notFound": "القصة غير موجودة",
     "reveal": "كشف",
     "addToStory": "أضف إلى قصتك",
+    "closeFriends": {
+      "edit": "تعديل قائمة الأصدقاء المقربين",
+      "search": "البحث عن أشخاص لإضافتهم",
+      "description": "وحدهم الأشخاص في هذه القائمة يمكنهم رؤية القصص التي تشاركها مع الأصدقاء المقربين.",
+      "addLabel": "إضافة {{name}} إلى قائمة الأصدقاء المقربين",
+      "removeLabel": "إزالة {{name}} من قائمة الأصدقاء المقربين",
+      "listTitle": "قائمتك ({{total}})",
+      "empty": "لا يوجد أشخاص لعرضهم",
+      "emptyDesc": "حدّث القائمة أو ابحث عن شخص لإضافته.",
+      "full": "قائمة الأصدقاء المقربين ممتلئة. أزل شخصًا من القائمة لتتمكن من إضافة شخص آخر."
+    },
     "create": {
       "title": "قصة جديدة",
       "wordsPlaceholder": "ابدأ الكتابة…",
@@ -1847,17 +1882,159 @@
       "closeFriendsShort": "الأصدقاء المقربون",
       "closeFriendsDetail": "فقط الأشخاص في قائمة الأصدقاء المقربين",
       "yourStoryDetail": "كل من يشاهد قصصك",
+      "draftHere": "لديك مسودة قصة على هذا الجهاز.",
+      "draftResume": "متابعة تعديل المسودة",
+      "draftNew": "إنشاء قصة جديدة",
+      "draftUnavailable": "تعذّر فتح المسودة. تأكّد من أن ملفاتها ما زالت متاحة ثم حاول مرة أخرى.",
+      "draftEditing": "تعديل مسودة القصة",
+      "draftDetail": "يمكنك حفظ مسودة قصة واحدة لكل حساب على هذا الجهاز.",
+      "draftSaved": "تم حفظ مسودة القصة على هذا الجهاز",
+      "draftReplaceTitle": "هل تريد استبدال المسودة المحفوظة؟",
+      "draftReplaceDetail": "ستفقد مسودة القصة السابقة. ستبقى الملفات الأصلية في المعرض كما هي.",
+      "draftReplace": "استبدال المسودة",
+      "draftDiscard": "تجاهل التغييرات",
       "discardTitle": "تجاهل هذه القصة؟",
       "discard": "تجاهل",
       "keepEditing": "متابعة التعديل",
       "failed": "تعذّرت مشاركة قصتك. حاول مرة أخرى.",
       "shared": "تم نشر قصتك",
       "sharing": "جارٍ المشاركة…",
-      "addCaption": "أضف تعليقًا…"
+      "addCaption": "أضف تعليقًا…",
+      "sticker": {
+        "location": "الموقع",
+        "mention": "@إشارة",
+        "music": "موسيقى",
+        "photo": "صورة",
+        "gif": "GIF",
+        "addYours": "دورك",
+        "frames": "إطارات",
+        "reveal": "كشف",
+        "addYoursMusic": "دورك مع موسيقى",
+        "questions": "أسئلة",
+        "avatar": "أفاتار",
+        "addYoursTemplates": "قوالب دورك",
+        "emoji": "تفاعل بالإيموجي",
+        "poll": "استطلاع",
+        "link": "رابط",
+        "slider": "شريط الإيموجي",
+        "hashtag": "#وسم",
+        "countdown": "عد تنازلي",
+        "sticker": "ملصق"
+      },
+      "full": "لا تقبل هذه القصة المزيد من هذه",
+      "stickers": "ملصقات",
+      "done": "تم",
+      "pollQuestion": "السؤال",
+      "pollQuestionPlaceholder": "اطرح سؤالًا…",
+      "pollOption": "الخيار {{n}}",
+      "pollAdd": "إضافة خيار",
+      "countdownWhen": "سمِّه واختر وقتًا في المستقبل",
+      "countdownName": "اسم العد التنازلي",
+      "countdownPlaceholder": "يوم الإطلاق",
+      "countdownDay": "اليوم",
+      "link": "إضافة رابط",
+      "linkField": "example.com",
+      "hashtagPlaceholder": "#وسم",
+      "questionPrompt": "السؤال",
+      "questionPlaceholder": "اسألني سؤالًا",
+      "sliderQuestion": "السؤال",
+      "sliderPlaceholder": "اطرح سؤالًا…",
+      "prompt": "الدعوة",
+      "addYoursPlaceholder": "أرنا ما تراه الآن",
+      "templatePlaceholder": "اجعلها على طريقتك",
+      "revealPrompt": "الدعوة",
+      "revealPlaceholder": "خمّن ما هذا 👀",
+      "badLink": "لا يبدو هذا رابطًا",
+      "revealHint": "تبقى قصتك ضبابية حتى يرسل لك أحدهم رسالة",
+      "mentionSearch": "البحث عن أشخاص",
+      "placeSearch": "البحث عن أماكن",
+      "noPeople": "لم يُعثر على أحد",
+      "noPlaces": "لم يُعثر على أماكن",
+      "stopSnippet": "إيقاف",
+      "playSnippet": "تشغيل",
+      "addYoursMusicPlaceholder": "أضف أغنية صيفك",
+      "songStart": "يبدأ عند",
+      "otherSong": "اختيار أغنية أخرى",
+      "songSearch": "البحث عن موسيقى",
+      "noSongs": "لم يُعثر على أغانٍ",
+      "frameCaption": "التعليق",
+      "frameCaptionPlaceholder": "اكتب تعليقًا",
+      "gifs": "GIF",
+      "noAvatar": "أضف صورة ملف شخصي أولًا",
+      "traySearch": "بحث",
+      "allStickers": "كل الملصقات"
+    },
+    "addYours": {
+      "none": "كن أول من يشارك"
+    },
+    "liveRoomLabel_zero": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "liveRoomLabel_one": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "liveRoomLabel_two": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "liveRoomLabel_few": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "liveRoomLabel_many": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "liveRoomLabel_other": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "delete": {
+      "message": "ستتم إزالتها للجميع.",
+      "title": "هل تريد حذف هذه القصة؟"
+    },
+    "like": "إعجاب",
+    "liked": "أعجبك",
+    "menu": {
+      "delete": "حذف القصة",
+      "mute": "كتم القصص",
+      "report": "الإبلاغ عن القصة"
+    },
+    "muted": "لن ترى قصصهم في شريطك بعد الآن",
+    "noViewers": "لم يشاهد أحد هذه القصة بعد",
+    "reactionSent": "تم إرسال التفاعل",
+    "replySent": "تم إرسال الرد بشكل خاص",
+    "seenBy": "شاهدها {{count}}",
+    "unlike": "إلغاء الإعجاب",
+    "openProfile": "عرض قصص {{name}}",
+    "loadFailed": "تعذّر تحميل القصة. حاول مرة أخرى.",
+    "notFoundDetail": "ربما انتهت صلاحيتها أو أنها غير مشاركة معك.",
+    "sticker": {
+      "poll": "استطلاع رأي",
+      "question": "اطرح عليّ سؤالًا",
+      "answer": "إجابتك",
+      "answerPrivate": "وحده صاحب القصة يعرف من أجاب. ويمكنه مشاركة إجابتك من دون اسمك.",
+      "answerSent": "تم إرسال الإجابة",
+      "slider": "شريط تمرير الرموز التعبيرية",
+      "average": "المتوسط {{value}}",
+      "countdown": "العد التنازلي",
+      "ended": "انتهى العد التنازلي",
+      "remind": "ذكّرني",
+      "unremind": "إلغاء التذكير",
+      "addYours": "حان دورك",
+      "responses": "الردود",
+      "empty": "لا توجد ردود بعد",
+      "hide": "إخفاء الرد",
+      "react": "تفاعل باستخدام {{emoji}}"
     }
   },
   "header": {
-    "askAlia": "اسأل Gemies",
+    "askAlia": "اسأل Alia",
+    "alia": {
+      "answering": "Alia تجيب",
+      "you": "أنت",
+      "restore": "العودة إلى المكالمة",
+      "end": "إنهاء المكالمة",
+      "live": "الميكروفون قيد التشغيل",
+      "mute": "كتم الميكروفون",
+      "unmute": "إلغاء كتم الميكروفون",
+      "muted": "الميكروفون مكتوم",
+      "suggestions": {
+        "idea": {
+          "draft": "ساعدني في ترتيب أفكاري حول فكرة. اسألني عمّا يدور في ذهني.",
+          "text": "ساعدني في تطوير فكرة."
+        },
+        "start": {
+          "draft": "ساعدني في اختيار الخطوة الأولى. اسألني عمّا أريد تحقيقه.",
+          "text": "من أين أبدأ؟"
+        }
+      },
+      "useSuggestion": "استخدم هذا الاقتراح"
+    },
     "hideTabs": "إخفاء علامات التبويب",
     "showTabs": "إظهار علامات التبويب",
     "refresh": "تحديث"
@@ -2318,7 +2495,135 @@
     "show": "إظهار",
     "warn": "تحذير",
     "blur": "تمويه",
-    "hide": "إخفاء"
+    "hide": "إخفاء",
+    "appeal": {
+      "counter": {
+        "address": "العنوان البريدي",
+        "claim": "المطالبة {{reference}}",
+        "description": "ما الذي أُزيل",
+        "email": "البريد الإلكتروني",
+        "error": {
+          "description": "صِفه بما لا يقل عن 10 أحرف.",
+          "email": "أدخل عنوان بريد إلكتروني صالحًا.",
+          "explanation": "اشرح ذلك بما لا يقل عن 20 حرفًا.",
+          "generic": "تعذّر تقديم إشعارك المضاد. حاول مرة أخرى.",
+          "invalid": "بعض الحقول تحتاج إلى مراجعة أخرى.",
+          "phone": "أدخل رقم هاتف يتكوّن من أرقام ومسافات والرموز + ( ) . - فقط.",
+          "required": "املأ هذا الحقل.",
+          "statement": "أكّد هذا الإقرار للمتابعة."
+        },
+        "explanation": "لماذا تعتقد أنه كان خطأً؟",
+        "intro": "أُزيل هذا بعد مطالبة بحقوق النشر (17 U.S.C. § 512). إذا كنت تعتقد أنه أُزيل بالخطأ أو بسبب تحديد خاطئ، فيمكنك تقديم إشعار مضاد.",
+        "location": "أين ظهر (رابط أو مكان في التطبيق)",
+        "name": "اسمك",
+        "phone": "الهاتف",
+        "scheduled": "من المقرر أن يعود في {{date}}.",
+        "send": "تقديم إشعار مضاد",
+        "sent": "تم تقديم الإشعار المضاد",
+        "signature": "التوقيع: اسمك القانوني الكامل",
+        "state": {
+          "filed": "تم تقديم إشعارك المضاد وإرساله إلى صاحب المطالبة.",
+          "reinstated": "تمت استعادة المحتوى.",
+          "suit": "رفع صاحب المطالبة دعوى قضائية، لذلك يظل المحتوى محذوفًا."
+        },
+        "statusTitle": "إشعارك المضاد",
+        "timing": "من المقرر أن يعود المحتوى بعد 10 إلى 14 يوم عمل من تقديمك، ما لم يرفع صاحب المطالبة دعوى قضائية.",
+        "title": "تقديم إشعار مضاد"
+      },
+      "decision": {
+        "authority": "بأمر من سلطة عامة",
+        "automated": "تم القرار تلقائيًا",
+        "jury": "قرّرته هيئة محلفين من مراجعي المجتمع",
+        "staff": "قرّره أحد أعضاء الفريق"
+      },
+      "decisionAutomated": "اتخذ نظام آلي هذا القرار.",
+      "detectionAutomated": "عثر نظام آلي على هذا المحتوى.",
+      "error": {
+        "closed": "انقضت مهلة الاستئناف على هذا القرار.",
+        "exists": "لقد استأنفت هذا القرار بالفعل.",
+        "generic": "تعذّر إرسال استئنافك. حاول مرة أخرى.",
+        "notAppealable": "لا يمكن استئناف هذا القرار هنا.",
+        "unavailable": "تعذّر الوصول إلى خدمة هيئة المحلفين. لم يُرسل شيء: حاول مجددًا بعد قليل."
+      },
+      "filedOn": "قُدّم في {{date}}",
+      "form": {
+        "deadline": "يمكنك الاستئناف حتى {{date}}.",
+        "intro": "تنظر هيئة محلفين من مراجعي المجتمع في استئنافك. ولا يذهب إلى فريق Oxy.",
+        "more": "أخبر المراجعين بالمزيد (اختياري)",
+        "reason": "لماذا لا توافق؟",
+        "send": "إرسال الاستئناف",
+        "title": "استئناف هذا القرار"
+      },
+      "ground": {
+        "illegal": "محتوى غير قانوني",
+        "terms": "مخالفة الشروط"
+      },
+      "how": "كيف تم اتخاذ القرار",
+      "loadFailed": "تعذّر تحميل هذا القرار",
+      "noEnd": "ليس له تاريخ انتهاء.",
+      "notAppealable": "لا يمكن استئناف هذا القرار هنا",
+      "notFound": "القرار غير موجود",
+      "notFoundDesc": "قد يخص حسابًا آخر. سجّل الدخول بالحساب المعني به.",
+      "openLink": "فتح",
+      "otherWays": "طرق أخرى للاعتراض",
+      "reason": {
+        "context_missing": "السياق ناقص",
+        "exception_applies": "ينطبق استثناء",
+        "finding_incorrect": "الاستنتاج غير صحيح",
+        "not_responsible": "لست مسؤولًا عن هذا",
+        "policy_misapplied": "طُبّقت القواعد بشكل خاطئ",
+        "procedural_error": "حدث خطأ في الإجراءات"
+      },
+      "redressOnly": "بأمر من {{authority}}. أمر السلطة العامة لا تراجعه هيئة محلفين المجتمع، لذلك لا يمكنك استئنافه هنا.",
+      "redressOnlyState": "بأمر من {{authority}} ({{state}}). أمر السلطة العامة لا تراجعه هيئة محلفين المجتمع، لذلك لا يمكنك استئنافه هنا.",
+      "redressTitle": "أين تطلب الانتصاف",
+      "redressWhere": "للاعتراض عليه، اطلب الانتصاف لدى تلك السلطة أو أمام محكمة. الخيارات مدرجة أدناه.",
+      "reference": "المرجع {{reference}}",
+      "restriction": {
+        "account_limited": "تم تقييد الحساب",
+        "account_suspended": "تم تعليق الحساب",
+        "account_terminated": "تم إغلاق الحساب",
+        "content_demoted": "يظهر المحتوى بدرجة أقل",
+        "content_disabled": "تم تعطيل المحتوى",
+        "content_geo_restricted": "المحتوى مخفي في بعض البلدان",
+        "content_removed": "تمت إزالة المحتوى",
+        "other": "قيد"
+      },
+      "scope": {
+        "countries": "في {{countries}}",
+        "worldwide": "في كل مكان"
+      },
+      "scopeTitle": "أين ولأي مدة",
+      "sent": "تم إرسال الاستئناف",
+      "signInRequired": "سجّل الدخول لرؤية هذا القرار",
+      "signInRequiredDesc": "لا يُعرض القرار المتعلق بمحتواك إلا للشخص المعني به.",
+      "since": "منذ {{date}}",
+      "status": {
+        "inconclusive": "تم القرار: لا نتيجة واضحة",
+        "open": "مفتوح: مراجعو المجتمع ينظرون فيه",
+        "overturned": "تم القرار: أُلغي القيد",
+        "upheld": "تم القرار: أُبقي على القيد"
+      },
+      "statusTitle": "استئنافك",
+      "theAuthority": "السلطة التي أصدرته",
+      "timeline": {
+        "appealOpened": "تم تقديم الاستئناف",
+        "counterNoticeFiled": "تم تقديم الإشعار المضاد",
+        "inconclusive": "تم الفصل في الاستئناف: لا نتيجة واضحة",
+        "lifted": "رُفع القيد",
+        "noticeReleased": "سُلّم هذا الإشعار إليك",
+        "overturned": "تم الفصل في الاستئناف: أُلغي القيد",
+        "reinstated": "تمت استعادة المحتوى",
+        "restricted": "مقيّد",
+        "scheduled": "من المقرر أن يعود في {{date}}",
+        "suitFiled": "رفع صاحب المطالبة دعوى قضائية: يظل المحتوى محذوفًا",
+        "upheld": "تم الفصل في الاستئناف: أُبقي على القيد"
+      },
+      "timelineTitle": "ما الذي حدث",
+      "title": "قرار الإشراف",
+      "until": "حتى {{date}}.",
+      "why": "لماذا"
+    }
   },
   "feed": {
     "caughtUp": "لقد شاهدت كل شيء.",
@@ -2415,6 +2720,11 @@
       "noContentWarning": {
         "label": "بلا تحذيرات محتوى",
         "description": "يُبقي المنشورات المخفية خلف تحذير محتوى خارج توصياتك، إلا إذا كنت تتابع صاحبها."
+      },
+      "lessLikeThis": {
+        "title": "منشورات طلبت رؤية أقل منها",
+        "unavailable": "لم يعد هذا المنشور متاحًا",
+        "loadFailed": "تعذّر تحميلها"
       }
     },
     "interstitial": {
@@ -2449,7 +2759,19 @@
   "report": {
     "contextPlaceholder": "أضف مزيدًا من التفاصيل...",
     "failed": "فشل إرسال البلاغ.",
-    "thankYou": "شكرًا لمساعدتك في الحفاظ على أمان مجتمعنا."
+    "thankYou": "شكرًا لمساعدتك في الحفاظ على أمان مجتمعنا.",
+    "chooseReason": "اختر سببًا واحدًا على الأقل للإبلاغ:",
+    "details": "تفاصيل إضافية (اختياري)",
+    "submit": "إرسال البلاغ",
+    "categories": {
+      "spam": "رسائل مزعجة",
+      "hate_speech": "خطاب الكراهية",
+      "harassment": "التحرش أو التنمّر",
+      "misinformation": "معلومات مضللة",
+      "explicit_content": "محتوى صريح",
+      "child_safety": "سلامة الأطفال",
+      "other": "أخرى"
+    }
   },
   "widgets": {
     "notifications": "أداة الإشعارات",
@@ -2605,7 +2927,13 @@
     "userMuted": "تم كتم @{{username}}",
     "thankYouReport": "شكرًا لمساعدتك في الحفاظ على أمان مجتمعنا.",
     "failedToSubmitReport": "فشل إرسال البلاغ. يرجى إعادة المحاولة.",
-    "readInAnotherLanguage": "القراءة بلغة أخرى"
+    "readInAnotherLanguage": "القراءة بلغة أخرى",
+    "lessLikeThis": "عرض أقل من هذا النوع",
+    "lessLikeThisDone": "تم. شكرًا لإخبارنا.",
+    "lessLikeThisUndo": "تراجع",
+    "lessLikeThisUndone": "تم التراجع. سيعود المنشور عند تحديث الموجز.",
+    "lessLikeThisFailed": "تعذّر الحفظ. حاول مرة أخرى.",
+    "lessLikeThisUndoFailed": "تعذّر التراجع. حاول مرة أخرى."
   },
   "replyPreferences": {
     "linear": "خطّي",
@@ -2824,12 +3152,7 @@
   },
   "alia": {
     "clientContext": "يستخدم الشخص Mention، وهي شبكة اجتماعية للمنشورات والردود والقوائم والخلاصات، ويطلب مساعدتك.",
-    "onScreen": "هو الآن في الشاشة {{path}}.",
-    "suggestion": {
-      "news": "عمَّ يتحدث الجميع اليوم؟",
-      "write": "ساعدني في كتابة منشور",
-      "discover": "اقترح حسابات ومواضيع للمتابعة"
-    }
+    "onScreen": "هو الآن في الشاشة {{path}}."
   },
   "communities": {
     "title": "المجتمعات",
@@ -3002,6 +3325,23 @@
     "open": "فتح المجتمع",
     "empty": "لا توجد مجتمعات بعد."
   },
+  "videoUpload": {
+    "fromOxy": "اختيار فيديو من Oxy",
+    "visibility": "من يمكنه مشاهدة الفيديو",
+    "onlyMe": "أنا فقط",
+    "watch": "سيفتح هذا الفيديو في قسم «المشاهدة».",
+    "clips": "سيفتح هذا الفيديو في قسم «مقاطع قصيرة».",
+    "discardTitle": "هل تريد تجاهل هذا الفيديو؟",
+    "discardMessage": "سيتوقف أي رفع جارٍ وستفقد تغييراتك.",
+    "cancelled": "توقف الرفع. يمكنك استئنافه أو اختيار فيديو آخر.",
+    "reviewReplies": "مراجعة الردود قبل ظهورها",
+    "coverFrame": "استخدام الإطار الحالي كصورة غلاف",
+    "coverChosen": "صورة الغلاف عند {{time}}",
+    "coverAutomatic": "استخدام صورة غلاف تلقائية",
+    "coverFailed": "سيحتفظ الفيديو بصورة الغلاف المختارة تلقائيًا.",
+    "scheduleRequiresPlus": "تتطلب جدولة المنشورات اشتراكًا في Mention+.",
+    "unconfirmed": "تعذّر التأكد من نشر الفيديو. تحقّق من منشوراتك قبل إعادة المحاولة."
+  },
   "videos": {
     "download": "تنزيل",
     "downloadFailed": "تعذّر تنزيل هذا الفيديو.",
@@ -3064,7 +3404,7 @@
       "forYou": "لك",
       "following": "أتابعه"
     },
-    "askAlia": "اسأل Gemies عن هذا الفيديو",
+    "askAlia": "اسأل Alia عن هذا الفيديو",
     "askAliaPrompt": "حدّثني عن هذا الفيديو على Mention: «{{title}}» ({{link}})"
   },
   "insights": {
@@ -3210,7 +3550,8 @@
       "hashtags": "الوسوم",
       "lists": "القوائم",
       "saved": "المحفوظات",
-      "starterPacks": "حزم البداية"
+      "starterPacks": "حزم البداية",
+      "videos": "الفيديوهات"
     },
     "sections": {
       "posts": "المنشورات",
@@ -3236,6 +3577,30 @@
     "suggestions": {
       "goToProfile": "الانتقال إلى @{{handle}}",
       "completeOperator": "إكمال {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "عوامل التصفية",
+      "active": "عوامل التصفية المطبقة",
+      "uploadDate": "تاريخ التحميل",
+      "duration": "المدة",
+      "orientation": "الاتجاه",
+      "sortBy": "الترتيب حسب",
+      "anyTime": "أي وقت",
+      "anyDuration": "أي مدة",
+      "anyOrientation": "أي اتجاه",
+      "short": "أقل من 4 دقائق",
+      "medium": "من 4 إلى 20 دقيقة",
+      "long": "أكثر من 20 دقيقة",
+      "hour": "آخر ساعة",
+      "today": "اليوم",
+      "week": "هذا الأسبوع",
+      "month": "هذا الشهر",
+      "year": "هذا العام",
+      "relevance": "الصلة",
+      "date": "تاريخ التحميل",
+      "views": "عدد المشاهدات",
+      "landscape": "أفقي",
+      "vertical": "عمودي"
     }
   },
   "connections": {
@@ -3808,7 +4173,9 @@
     "finish": "تم",
     "interests": {
       "title": "ما الذي يهمك؟",
-      "description": "اختر بعض المواضيع. فهي تشكّل خلاصتك وترافقك في كل تطبيقات Oxy."
+      "friends": "الأصدقاء والعائلة",
+      "friendsHint": "سترى المزيد من منشورات من تتابعهم في «لك».",
+      "description": "اختر موضوعًا لاكتشاف مواضيع وأشخاص آخرين. اضغط على اسم لمتابعة صاحبه."
     },
     "people": {
       "title": "اعثر على أشخاص لتتابعهم",
@@ -3820,14 +4187,49 @@
       "loadError": "تعذّر تحميل حزم البداية.",
       "signInToFollow": "سجّل الدخول لمتابعة حزمة بداية.",
       "followAll": "متابعة الجميع",
-      "followingAll": "تتابع الجميع"
+      "followingAll": "تتابع الجميع",
+      "followNamed": "متابعة {{name}}",
+      "peopleError": "تعذّر تحميل الاقتراحات.",
+      "packMembers_zero": "لا حسابات",
+      "packMembers_one": "حساب واحد",
+      "packMembers_two": "حسابان",
+      "packMembers_few": "{{count}} حسابات",
+      "packMembers_many": "{{count}} حسابًا",
+      "packMembers_other": "{{count}} حساب",
+      "selected_zero": "لا أحد للمتابعة",
+      "selected_one": "شخص واحد للمتابعة",
+      "selected_two": "شخصان للمتابعة",
+      "selected_few": "{{count}} أشخاص للمتابعة",
+      "selected_many": "{{count}} شخصًا للمتابعة",
+      "selected_other": "{{count}} شخص للمتابعة"
     },
     "profile": {
       "title": "اجعله خاصًا بك",
       "description": "أضف صورة ونبذة ليعرف الناس من يتابعون.",
       "heading": "ملفك الشخصي",
       "body": "تساعد الصورة والنبذة القصيرة الناس على متابعتك بالمقابل. يمكنك تغييرهما في أي وقت من الإعدادات.",
-      "edit": "تعديل الملف الشخصي"
+      "edit": "تعديل الملف الشخصي",
+      "bioPlaceholder": "ستظهر نبذتك هنا.",
+      "photoSet": "أُضيفت"
+    },
+    "notNow": "ليس الآن",
+    "preview": "معاينة",
+    "done": {
+      "title": "كل شيء جاهز",
+      "body": "خلاصتك جاهزة. يمكنك تغيير اهتماماتك ومن تتابع في أي وقت.",
+      "cta": "اذهب إلى خلاصتي",
+      "topics_zero": "لا مواضيع",
+      "topics_one": "موضوع واحد",
+      "topics_two": "موضوعان",
+      "topics_few": "{{count}} مواضيع",
+      "topics_many": "{{count}} موضوعًا",
+      "topics_other": "{{count}} موضوع",
+      "people_zero": "لا أحد",
+      "people_one": "شخص واحد",
+      "people_two": "شخصان",
+      "people_few": "{{count}} أشخاص",
+      "people_many": "{{count}} شخصًا",
+      "people_other": "{{count}} شخص"
     }
   },
   "privateMentions": {
@@ -3987,7 +4389,15 @@
       "unavailable": "قائمة التشغيل هذه غير متاحة",
       "unavailableDetail": "قد تكون خاصة، أو تم حذفها.",
       "titleField": "العنوان",
-      "visibility": "الظهور"
+      "visibility": "الظهور",
+      "edit": "تعديل قائمة التشغيل",
+      "delete": "حذف قائمة التشغيل",
+      "deleteTitle": "حذف قائمة التشغيل هذه؟",
+      "deleteMessage": "تُحذف قائمة التشغيل للجميع. تبقى الفيديوهات.",
+      "failed": "تعذّر تغيير قائمة التشغيل هذه. حاول مرة أخرى.",
+      "moveUp": "نقل لأعلى",
+      "moveDown": "نقل لأسفل",
+      "remove": "إزالة من {{name}}"
     },
     "copyLinkAt": "نسخ الرابط عند {{time}}"
   },
@@ -4006,7 +4416,11 @@
   },
   "getTheApp": {
     "scan": "امسح الرمز للحصول على التطبيق",
-    "title": "احصل على التطبيق"
+    "title": "احصل على التطبيق",
+    "googlePlay": "التنزيل من Google Play",
+    "install": "تثبيت تطبيق الويب",
+    "installFailed": "تعذّر فتح نافذة التثبيت.",
+    "shareFailed": "تعذّرت مشاركة الرابط."
   },
   "ethos": {
     "notice": {
@@ -4028,6 +4442,39 @@
       "pending": "سيرتفع الحد الأدنى إلى {minimum} في {date}.",
       "appealHint": "إذا كنت تعتقد أن هذا خطأ، يمكنك الاستئناف.",
       "appeal": "استئناف"
+    }
+  },
+  "topicContext": {
+    "label": "سياق من Mention",
+    "asOf": "حتى {{date}}",
+    "stat": {
+      "source": "المصدر",
+      "accounts": "الحسابات الرسمية للمصادر",
+      "sources": "المصادر",
+      "relatedPosts": "منشورات ذات صلة",
+      "noMatches": "لا توجد منشورات عن هذا الرقم بعد.",
+      "noPosts": "منشورات حسابات المصدر غير متاحة هنا بعد.",
+      "reports": "أحدث التقارير",
+      "reportsEmpty": "لا توجد تقارير لعرضها الآن.",
+      "reportsError": "تعذّر تحميل التقارير الآن.",
+      "unavailable": "هذه المعلومات غير متاحة."
+    }
+  },
+  "faircoin": {
+    "marketCap": "القيمة السوقية {{amount}}",
+    "marketCapLabel": "القيمة السوقية",
+    "supply": "المعروض المتداول",
+    "liquidity": "السيولة",
+    "volume24h": "حجم التداول خلال 24 ساعة",
+    "source": "بيانات من مستكشف FairCoin",
+    "getFair": "احصل على FAIR",
+    "chartLabel": "مخطط سعر FairCoin",
+    "range": {
+      "day": "1ي",
+      "week": "1أ",
+      "month": "1ش",
+      "year": "1س",
+      "all": "الكل"
     }
   },
   "promotion": {

@@ -26,6 +26,9 @@ const routes = routePatterns([
   '(app)/chat/[id].tsx',
   '(app)/chat/ch/[handle].tsx',
   '(app)/explore/index.tsx',
+  '(app)/feeds/view.tsx',
+  '(app)/topic-context/[topicId]/[statId].tsx',
+  '(app)/t/[name]/stats/[statId].tsx',
   '(app)/settings/index.tsx',
   '(app)/[username]/index.tsx',
   '(app)/[username]/about.tsx',
@@ -278,11 +281,21 @@ test('Expo app routes require a real screen, including @ profiles, tabs and web-
     '/watch/singularity?mode=details',
     '/watch/01a26ed0-7a94-7156-87de-bf5746534894/2?t=30',
     '/settings/',
+    '/topic-context/example-topic/example-stat',
+    '/t/example-trend/stats/example-stat',
+    '/feeds/view?descriptor=trending',
   ]) {
     assert.equal((await request(path)).status, 200, path);
   }
   for (const path of [
     '/garbage',
+    '/topic-context/example-topic',
+    '/topic-context/example-topic/example-stat/extra',
+    '/t/example-trend/stats',
+    '/t/example-trend/stats/example-stat/extra',
+    '/feeds/view/trend%7Cliteral/unencoded',
+    '/feeds/view/trend%7C%ZZ',
+    '/feeds/view/trend%7Cbad%0D%0Aheader',
     '/notifications',
     '/_layout',
     '/hidden',
@@ -324,6 +337,29 @@ test('real error pages preserve the origin status and headers, HEAD has no body'
   assert.equal(head.status, 503);
   assert.equal(head.headers.get('retry-after'), '60');
   assert.equal(head.body, null);
+});
+
+test('legacy descriptor paths use a single encoded query on the Expo feed screen', async (t) => {
+  const { request, requests } = fixture(t, () => parts({ document: 'app' }));
+  const descriptors = [
+    'following',
+    'trend|#C++ & 東京?sort=top|latest',
+    'feedgen|at://did:plc:example/app.bsky.feed.generator/alpha',
+  ];
+  for (const descriptor of descriptors) {
+    const encoded = encodeURIComponent(descriptor);
+    const path = `/feeds/view/${encoded}/?descriptor=following&title=spoof`;
+    const response = await request(path);
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('location'), `/feeds/view?descriptor=${encoded}`);
+  }
+  const head = await request('/feeds/view/trend%7CC++', { method: 'HEAD' });
+  assert.equal(head.headers.get('location'), '/feeds/view?descriptor=trend%7CC%2B%2B');
+  assert.equal(head.body, null);
+  assert.equal(requests.length, 0);
+  const current = await request('/feeds/view?descriptor=trending&title=Trending');
+  assert.equal(current.status, 200);
+  assert.equal(current.headers.get('location'), null);
 });
 
 test('canonical and chat redirects keep the reader on the apex', async (t) => {

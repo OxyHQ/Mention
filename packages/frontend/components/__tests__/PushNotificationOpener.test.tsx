@@ -152,3 +152,16 @@ it('does not let a disposed A listener mark a push after A→B→A', async () =>
   });
   expect(mockMarkAsRead).toHaveBeenCalledWith('n2', 'viewer');
 });
+
+it('opens the private statement from a moderation push and never copies the payload into the link', async () => {
+  mockColdOpen = {
+    notificationId: 'n2',
+    type: 'moderation',
+    entityType: 'statement',
+    entityId: 'fixture-id',
+    actorId: 'system',
+  };
+  await mount();
+  expect(mockMarkAsRead).toHaveBeenCalledWith('n2', 'viewer');
+  expect(mockPush).toHaveBeenCalledWith('/moderation/appeal/fixture-id');
+});

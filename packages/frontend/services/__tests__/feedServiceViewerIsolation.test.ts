@@ -4,6 +4,18 @@ import { PostVisibility } from '@mention/shared-types/post';
 const mockAuthenticatedGet = jest.fn();
 const mockPublicGet = jest.fn();
 const mockGetAccessToken = jest.fn();
+const mockViewerId = jest.fn();
+const mockFollowingNeedsFeed = jest.fn().mockResolvedValue(false);
+const mockPublishFollowing = jest.fn().mockResolvedValue(undefined);
+
+jest.mock('@/modules/mention-widgets/feedWidget', () =>
+  jest.requireActual('@/modules/mention-widgets/feedWidget.android'),
+);
+jest.mock('@/modules/mention-widgets/index', () => ({
+  publishTrendingWidgetFeed: jest.fn().mockResolvedValue(undefined),
+  publishFollowingWidgetFeed: (...args: unknown[]) => mockPublishFollowing(...args),
+  followingWidgetNeedsFeed: () => mockFollowingNeedsFeed(),
+}));
 
 jest.mock('@/utils/api', () => ({
   authenticatedClient: {
@@ -17,6 +29,9 @@ jest.mock('@/utils/api', () => ({
 
 jest.mock('@/lib/oxyServices', () => ({
   oxyServices: {
+    get session() {
+      return { userId: mockViewerId() };
+    },
     http: {
       getAccessToken: () => mockGetAccessToken(),
     },
@@ -108,6 +123,34 @@ describe('feedService viewer request isolation', () => {
     mockPublicGet.mockRejectedValue(
       new Error('authenticated feed unexpectedly fell back to public'),
     );
+  });
+
+  it('refills a stale Android widget for the active viewer, and drops a late page after switching', async () => {
+    mockViewerId.mockReturnValue('viewer-a');
+    mockGetAccessToken.mockReturnValue('token-a');
+    const following = { items: [viewerPost('viewer-a', true)], hasMore: false };
+    const late = deferred<{ data: typeof following }>();
+    mockFollowingNeedsFeed.mockResolvedValueOnce(true);
+    mockAuthenticatedGet
+      .mockResolvedValueOnce({ data: { items: [], hasMore: false } })
+      .mockResolvedValueOnce({ data: following })
+      .mockReturnValueOnce(late.promise);
+
+    setFeedViewerRequestScope('viewer-a');
+    await feedService.getMtnFeed('explore');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mockAuthenticatedGet).toHaveBeenCalledTimes(2);
+    expect(mockPublishFollowing).toHaveBeenCalledWith(
+      'viewer-a',
+      expect.stringContaining('post-1'),
+    );
+
+    const page = feedService.getMtnFeed('following_direct');
+    mockViewerId.mockReturnValue('viewer-b');
+    setFeedViewerRequestScope('viewer-b');
+    late.resolve({ data: following });
+    await page;
+    expect(mockPublishFollowing).toHaveBeenCalledTimes(1);
   });
 
   it('does not let B inherit A pending personalized feed promise', async () => {

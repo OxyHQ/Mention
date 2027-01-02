@@ -1,7 +1,7 @@
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 
-/** A sheet outlives the row that opened it, but never its account. */
-export function storySession(viewer: string) {
+/** A sheet or read outlives its row, but never its reader. Null is a public read. */
+export function storySession(viewer: string | null) {
   if (currentAccountId() !== viewer) return null;
   const controller = new AbortController();
   const unsubscribe = subscribeAccount(() => {

@@ -1418,14 +1418,13 @@ describe('SimilarAccountsInterstitial', () => {
 // ── Trending topics ─────────────────────────────────────────────────────────
 
 /**
- * The rows of the trends band: a trend row's pressable carries neither an
- * accessible name (the ⋯ button does) nor a role, so this is the same shape as
- * `profileRowPressables` — the row itself, not the controls beside it.
+ * A trend button gets its name from the row's text. The adjacent menu and
+ * "See more" controls each supply their own label.
  */
 function trendRowPressables(renderer: TestRenderer.ReactTestRenderer): ReactTestInstance[] {
   return pressables(renderer).filter(
     (node) =>
-      node.props.accessibilityLabel === undefined && node.props.accessibilityRole === undefined,
+      node.props.accessibilityLabel === undefined && node.props.accessibilityRole === 'button',
   );
 }
 

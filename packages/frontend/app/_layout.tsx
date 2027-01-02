@@ -7,6 +7,7 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import { preventNativeSplashAutoHide } from '@oxy.so/expo-splash';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
+import { AppRootErrorBoundary } from '@/components/AppRootErrorBoundary';
 import { BloomProvider } from '@oxy.so/bloom/provider';
 import { NativeThemeBridge } from '@/components/providers/NativeThemeBridge';
 import { expoRouterScrollAdapter } from '@oxy.so/bloom/scroll/expo-router';
@@ -88,6 +89,14 @@ function resolveImageSource(fileId: string, variant?: string): string | undefine
 }
 
 export default function RootLayout() {
+  return (
+    <AppRootErrorBoundary>
+      <RootContent />
+    </AppRootErrorBoundary>
+  );
+}
+
+function RootContent() {
   const { askRef: aliaRef, openAlia } = useMentionAskBridge();
   // State
   const [appIsReady, setAppIsReady] = useState(false);
@@ -187,18 +196,20 @@ export default function RootLayout() {
             tokens. On native this publishes them (and each colour scope's) to
             NativeWind. The web reads the CSS variables Bloom writes. */}
         <NativeThemeBridge>
-          <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
-            {appIsReady ? (
-              <>
-                {Platform.OS !== 'web' && (
-                  <NotificationPermissionGate
-                    permission={notificationPermission}
-                    storage={AsyncStorage}
-                    // The key the pre-Bloom gate wrote, so people who already saw it are not asked again.
-                    storageKey={STORAGE_KEYS.NOTIFICATION_EDUCATION_SHOWN}
-                  />
-                )}
-                <PortalProvider>
+          {/* The account surface and app screens share this portal. SurfaceHost is
+              inside AppProviders, beside the router, and also needs the outlet. */}
+          <PortalProvider>
+            <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
+              {appIsReady ? (
+                <>
+                  {Platform.OS !== 'web' && (
+                    <NotificationPermissionGate
+                      permission={notificationPermission}
+                      storage={AsyncStorage}
+                      // The key the pre-Bloom gate wrote, so people who already saw it are not asked again.
+                      storageKey={STORAGE_KEYS.NOTIFICATION_EDUCATION_SHOWN}
+                    />
+                  )}
                   {/* Wraps the OUTLET too: the Settings modal is portalled into
                     the outlet, so its pages render there, not where the
                     modal is declared. With the outlet outside, every page that
@@ -228,17 +239,17 @@ export default function RootLayout() {
                     {/* Last, so it lays out in the same commit as the first screen. */}
                     {Platform.OS !== 'web' && <NativeSplashRelease />}
                   </MentionSettingsProvider>
-                </PortalProvider>
-              </>
-            ) : Platform.OS === 'web' ? (
-              // WEB: the static splash covers initialization and unmounts the moment
-              // it completes; no animation stands between readiness and the route
-              // tree. Identity and cache ownership are gated below this point, by
-              // `AccountSwitchReset` and `AuthRouter`. NATIVE renders null here —
-              // the held OS splash is on top, so nothing underneath needs to paint.
-              <AppSplashScreen />
-            ) : null}
-          </AppProviders>
+                </>
+              ) : Platform.OS === 'web' ? (
+                // WEB: the static splash covers initialization and unmounts the moment
+                // it completes; no animation stands between readiness and the route
+                // tree. Identity and cache ownership are gated below this point, by
+                // `AccountSwitchReset` and `AuthRouter`. NATIVE renders null here —
+                // the held OS splash is on top, so nothing underneath needs to paint.
+                <AppSplashScreen />
+              ) : null}
+            </AppProviders>
+          </PortalProvider>
         </NativeThemeBridge>
       </BloomProvider>
     </>

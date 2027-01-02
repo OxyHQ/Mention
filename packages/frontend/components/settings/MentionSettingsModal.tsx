@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DialogControlProps } from '@oxy.so/bloom/dialog';
 import { SettingsModal } from '@oxy.so/bloom/settings-modal';
@@ -8,6 +8,7 @@ export interface MentionSettingsModalProps {
   control: DialogControlProps;
   /** Bumped by every `open()`; each new value opens the dialog. */
   openRequest: number;
+  active: RefObject<boolean>;
   page: string;
   initialView: 'navigation' | 'page';
   onPageChange: (page: string) => void;
@@ -26,6 +27,7 @@ export interface MentionSettingsModalProps {
 export default function MentionSettingsModal({
   control,
   openRequest,
+  active,
   page,
   initialView,
   onPageChange,
@@ -36,8 +38,9 @@ export default function MentionSettingsModal({
   // Runs after this module's first commit too, so the request that loaded it
   // opens it: the dialog's imperative handle is attached by then.
   useEffect(() => {
-    if (openRequest) control.open();
-  }, [openRequest, control]);
+    // A newer deep link can arrive while the settings chunk is loading.
+    if (openRequest && active.current) control.open();
+  }, [openRequest, control, active]);
   return (
     <SettingsModal
       initialView={initialView}

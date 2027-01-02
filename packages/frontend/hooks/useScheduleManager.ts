@@ -1,6 +1,7 @@
 import { useState, useCallback, createElement, Suspense } from 'react';
 import type { TFunction } from 'i18next';
 import type { toast as toastFn } from '@oxy.so/bloom/toast';
+import { Loading } from '@oxy.so/bloom/loading';
 import type { ScheduleOption, ScheduleSheetProps } from '@/components/Compose/ScheduleSheet';
 import { presentSheet } from '@/utils/sheet';
 import { addMinutes, formatScheduledLabel } from '@/utils/dateUtils';
@@ -99,7 +100,7 @@ export const useScheduleManager = ({ t, toast }: UseScheduleManagerProps) => {
       void presentSheet((surface) =>
         createElement(
           Suspense,
-          { fallback: null },
+          { fallback: createElement(Loading, { accessibilityLabel: t('common.loading') }) },
           createElement(ScheduleSheetComponent, {
             scheduledAt: scheduledAt,
             options: options,
@@ -117,7 +118,7 @@ export const useScheduleManager = ({ t, toast }: UseScheduleManagerProps) => {
         ),
       );
     },
-    [scheduledAt, handleScheduleSelect, clearSchedule, getScheduleOptions],
+    [scheduledAt, handleScheduleSelect, clearSchedule, getScheduleOptions, t],
   );
 
   return {

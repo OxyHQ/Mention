@@ -62,6 +62,43 @@ it('batches visible ids once and commits only after the authenticated response',
   receipts.stop();
 });
 
+it.each([1499, 1500, 1501])(
+  'flushes a closing viewer exactly once at %i ms without cancelling the last reply',
+  async (elapsed) => {
+    const commit = jest.fn();
+    const receipts = storyReceipts('alice', commit);
+    receipts.add('frame');
+    jest.advanceTimersByTime(elapsed);
+    receipts.finish();
+    receipts.finish();
+    receipts.add('late');
+    jest.advanceTimersByTime(5000);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][1]).toEqual({ ids: ['frame'] });
+    const signal = post.mock.calls[0][2].signal;
+    expect(signal.aborted).toBe(false);
+    await Promise.resolve();
+    expect(commit).toHaveBeenCalledTimes(1);
+    signInAs('bob');
+    expect(signal.aborted).toBe(false);
+  },
+);
+
+it('cancels a closing batch and an older in-flight batch together if the reader changes', async () => {
+  const commit = jest.fn();
+  const receipts = storyReceipts('alice', commit);
+  receipts.add('first');
+  jest.advanceTimersByTime(1500);
+  receipts.add('second');
+  receipts.finish();
+  expect(post.mock.calls.map((args) => args[1].ids)).toEqual([['first'], ['second']]);
+  signInAs('bob');
+  signInAs('alice');
+  await Promise.resolve();
+  expect(post.mock.calls.every((args) => args[2].signal.aborted)).toBe(true);
+  expect(commit).not.toHaveBeenCalled();
+});
+
 it('flushes a full batch immediately and sends the remainder on its own timer', async () => {
   const receipts = storyReceipts('alice', jest.fn());
   for (let n = 0; n <= MAX_STORY_SEEN_BATCH; n++) receipts.add(String(n));

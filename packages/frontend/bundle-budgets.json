@@ -12,6 +12,7 @@
     "initialJavascriptGzipBytes": 1677722
   },
   "deferredSources": {
+    "The common video player loads only when a player is mounted": "/packages/frontend/components/common/VideoPlayer\\.tsx$",
     "The experience history and editor load only when the profile Experience tab opens": "/packages/frontend/components/Profile/(ProfileExperience|ExperienceEditor)\\.tsx$",
     "The composer loads when /compose or /write opens (LazyComposeScreen)": "/packages/frontend/components/Compose/ComposeScreen\\.tsx$",
     "The Boost payer sheet loads when its button is pressed": "/packages/frontend/components/Post/Boost/BoostSheet\\.tsx$",
@@ -25,10 +26,13 @@
     "The video replies panel loads when a video is open (LazyVideoReplies)": "/packages/frontend/components/videos/VideoReplies\\.tsx$",
     "Account, weekly and post insights share an on-demand chunk": "/packages/frontend/components/(?:insights/(?:InsightsView|WeeklyRecapContent)|Post/PostInsightsSheet)\\.tsx$",
     "Dashboard charts stay out of the initial page": "/node_modules/@oxy\\.so/bloom/lib/module/chart-cards/(?:RadarChartCard|ContributionsCard|LineChartCard|BarListCard|primitives/(?:CartesianPlot|ChartRangePill|ChartCardSurface|PeriodChartHeader))\\.js$",
+    "Feed details load with their card": "/packages/frontend/components/discovery/FeedCardContent\\.tsx$",
+    "Starter pack details load with their card": "/packages/frontend/components/discovery/StarterPackCardContent\\.tsx$",
+    "Plan pricing loads on the Plus page": "/packages/frontend/(?:hooks/usePlusOffer|lib/payments/plusCheckout)\\.ts$",
     "Feed recommendation cards load on reaching a slot": "/packages/frontend/components/Feed/interstitials/FeedInterstitial\\.tsx$",
     "The zoom viewer loads when an image is opened": "/node_modules/@oxy\\.so/bloom/lib/module/zoomable-media-gallery/ZoomableMediaGalleryBase\\.js$",
     "The podcast card loads on first display": "/packages/frontend/components/Podcast/PodcastCard\\.tsx$",
-    "The profile hover chart loads only for profiles with activity": "/node_modules/@oxy\\.so/bloom/lib/module/activity-heatmap/ActivityHeatmap\\.js$",
+    "Profile previews load only when a reader hovers or focuses an identity": "/packages/frontend/components/ProfileHoverCard/ProfilePreview\\.tsx$",
     "The story viewer loads on the first selected story": "/packages/frontend/components/Stories/(StoryMedia|StoryDialog)\\.tsx$",
     "The story archive and picker load only on opening the archive or editor": "/packages/frontend/components/Stories/(StoryArchive|ArchiveGrid)\\.tsx$",
     "Profile story highlights load with the signed-in profile": "/packages/frontend/components/Stories/ProfileHighlights\\.tsx$",
@@ -48,7 +52,13 @@
     "LiveKit and the Syra rooms engine load with the first live-room request (LiveFeatureProviders)": "/node_modules/(livekit-client/|@syra\\.fm/sdk/lib/module/live/)",
     "Bloom's settings dialog loads with Mention's (screens outside it use settings-modal/rows)": "/node_modules/@oxy\\.so/bloom/lib/module/settings-modal/SettingsModalBase\\.js$",
     "zod loads with the notification validators (lib/notificationValidation), its one way in; @syra.fm/sdk 0.18+ checks responses without it": "^/node_modules/zod/",
+    "The channel guide and its steps load on request": "/packages/frontend/components/Channels/ChannelInfoDialogContent\\.tsx$",
+    "Alia’s character loads with Help or Watch, wherever her portrait is shown": "/node_modules/@gemies/sdk/src/components/GemieAvatarIcon\\.tsx$",
+    "The Ask Alia launcher leaves the voice session in the on-demand sheet": "/node_modules/@gemies/sdk/src/components/voice/VoiceSession\\.tsx$",
     "The Gemies chat sheet loads on the first question": "/node_modules/@gemies/sdk/src/components/GemieChatSheet\\.tsx$",
-    "Screens two routes share load through one lazy boundary each (components/sharedRouteScreens), never with the page": "/packages/frontend/components/(AccountInfoScreen|WhoToFollowTab|Commerce/ProfileShop|Jobs/JobFormFields|Profile/ConnectionsScreen|OperatedAccounts/OperatedAccount(s|Settings)Screen)\\.tsx$"
+    "Screens two routes share load through one lazy boundary each (components/sharedRouteScreens), never with the page": "/packages/frontend/components/(AccountInfoScreen|TopicContext/TopicStatScreen|WhoToFollowTab|Commerce/ProfileShop|Jobs/JobFormFields|Profile/ConnectionsScreen|OperatedAccounts/OperatedAccount(s|Settings)Screen)\\.tsx$",
+    "The photo encoder loads when resizing a local capture or cropping an avatar": "/node_modules/expo-image-manipulator/",
+    "Market snapshots, quotes and plots load only on a market surface": "/packages/frontend/components/Faircoin/|/chart-cards/(PriceChart|PricePlot)\\.js$",
+    "Defer the federation tutorial and its illustrations until opened": "/packages/frontend/components/Fediverse/FediverseInfoDialogContent\\.tsx$"
   }
 }

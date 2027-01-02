@@ -1,13 +1,20 @@
 import { recoverChunkError } from '@/lib/chunkReload';
 import type React from 'react';
-import { Component, type ReactNode } from 'react';
+import { useFaircoinWidget } from '@/stores/railWidgets';
+import { Component, lazy, Suspense, type ReactNode } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { WhoToFollowWidget } from './WhoToFollowWidget';
 import { TrendsWidget } from './TrendsWidget';
 import { LiveRoomsWidget } from './LiveRoomsWidget';
-import { TopicRailWidgets } from '../topic/TopicWidgets';
+import { TopicWidgets } from '../topic/TopicWidgets';
 import { createLogger } from '@oxy.so/core/logger';
+
+const FaircoinPriceWidget = lazy(() =>
+  import('@/components/Faircoin/Market').then(({ FaircoinPriceWidget }) => ({
+    default: FaircoinPriceWidget,
+  })),
+);
 
 const logger = createLogger('WidgetManager');
 
@@ -53,12 +60,20 @@ interface WidgetManagerProps {
 export function WidgetManager({ screenId, customWidgets = [], topicTerm }: WidgetManagerProps) {
   const { t } = useTranslation();
 
+  const showPrice = useFaircoinWidget();
   const getWidgetsForScreen = (screen: ScreenId): ReactNode[] => {
     switch (screen) {
       case 'home':
         return [
           <LiveRoomsWidget key="live-rooms" divider />,
-          ...(topicTerm ? [<TopicRailWidgets key="topic" term={topicTerm} />] : []),
+          ...(showPrice
+            ? [
+                <Suspense key="faircoin" fallback={null}>
+                  <FaircoinPriceWidget />
+                </Suspense>,
+              ]
+            : []),
+          ...(topicTerm ? [<TopicWidgets key="topic" term={topicTerm} />] : []),
           <TrendsWidget key="trends" divider />,
           <WhoToFollowWidget key="who-to-follow" />,
         ];

@@ -1,4 +1,4 @@
-import { buildCapturePost } from '../postBuilder';
+import { buildCapturePost } from '../buildCapturePost';
 import { createMediaAttachmentKey, type ComposerMediaItem } from '../composeUtils';
 
 /**

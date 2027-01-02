@@ -30,6 +30,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useQueryClient: () => ({}),
+  useQuery: () => ({ isSuccess: true, data: true }),
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -96,14 +97,20 @@ function post(id: string, viewerState: Partial<HydratedPost['viewerState']> = {}
   } as HydratedPost;
 }
 
-function rows(viewPost: HydratedPost, reply?: ReplyHighlight) {
+function rows(
+  viewPost: HydratedPost,
+  reply?: ReplyHighlight,
+  source?: string,
+  isPostDetail = false,
+) {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(
       <PostMenuContent
         post={viewPost}
         reply={reply}
-        isPostDetail={false}
+        source={source}
+        isPostDetail={isPostDetail}
         onOpenArticle={jest.fn()}
         onInsights={jest.fn()}
       />,
@@ -129,6 +136,24 @@ beforeEach(() => {
 });
 
 describe('PostMenuContent', () => {
+  it('offers feedback only on recommended posts of other people and never on the post detail', () => {
+    signInAs('viewer-1');
+    try {
+      function offered(source: string, own = false, detail = false) {
+        const item = post('recommended', { isOwner: own });
+        return rows(item, undefined, source, detail).some(
+          (row) => row.label === 'postActions.lessLikeThis',
+        );
+      }
+      expect(offered('for_you')).toBe(true);
+      expect(offered('following')).toBe(false);
+      expect(offered('for_you', true)).toBe(false);
+      expect(offered('explore', false, true)).toBe(false);
+    } finally {
+      signOutForTests();
+    }
+  });
+
   it.each([false, true])(
     'offers Post info on a boosted post, signed in or not (signed in: %s)',
     (signedIn) => {
@@ -242,14 +267,20 @@ describe('PostMenuContent', () => {
       expect(labels(mine)).not.toContain('tips.action.tip');
     });
 
-    it('asks a signed-out reader to sign in instead of opening the sheet', () => {
-      const signIn = jest.fn().mockResolvedValue(undefined);
-      mockAuth = { user: null, canUsePrivateApi: false, signIn };
-      rows(tippable('tip-3'))
-        .find((row) => row.label === 'tips.action.tip')
-        ?.onPress();
-      expect(signIn).toHaveBeenCalledTimes(1);
-      expect(mockOpenTipSheet).not.toHaveBeenCalled();
-    });
+    it.each([false, true])(
+      'keeps the tip sheet closed while requesting sign-in (cancelled: %s)',
+      async (cancelled) => {
+        const signIn = jest.fn(async () => {
+          if (cancelled) throw new Error('Sign-in cancelled');
+        });
+        mockAuth = { user: null, canUsePrivateApi: false, signIn };
+        rows(tippable('tip-3'))
+          .find((row) => row.label === 'tips.action.tip')
+          ?.onPress();
+        await Promise.resolve();
+        expect(signIn).toHaveBeenCalledTimes(1);
+        expect(mockOpenTipSheet).not.toHaveBeenCalled();
+      },
+    );
   });
 });

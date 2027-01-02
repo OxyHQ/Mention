@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { useLayoutEffect } from 'react';
 import { logger } from '@oxy.so/core/logger';
+import { resetReaderState, setRecommendationFeedback } from '@/stores/readerStateStore';
 import { useVideoFeed, type VideoTarget } from '../useVideoFeed';
 
 type Item = { id: string; mediaId: string; mediaIndex: number };
@@ -50,6 +51,7 @@ beforeEach(() => {
 afterEach(async () => {
   const mounted = renderer;
   if (mounted) await act(async () => mounted.unmount());
+  resetReaderState();
   jest.restoreAllMocks();
 });
 
@@ -274,4 +276,30 @@ describe('reel navigation owns post and media selection', () => {
     await act(async () => pending.resolve({ items: [B] }));
     expect(options.cachePosts).not.toHaveBeenCalled();
   });
+});
+
+it('plays the next ranked clip on dismissal and keeps it selected on undo', async () => {
+  await render();
+  await act(async () => setRecommendationFeedback('b', 'videos'));
+  expect(result.posts).toEqual([C]);
+  await act(async () => setRecommendationFeedback('b', null));
+  expect(result.posts[result.currentVisibleIndex]).toEqual(C);
+  await act(async () => setRecommendationFeedback('b', 'videos'));
+  await act(async () => result.selectFeed('following'));
+  expect(result.posts).toEqual([B, C]);
+  await render({ target: { postId: 'b', mediaIndex: 1 }, navigationEntry: {} });
+  expect(result.posts[result.currentVisibleIndex]).toEqual(B);
+});
+
+it('loads through a fully dismissed page, then falls back to the preceding clip at the end', async () => {
+  const readPage = jest.fn(async (_feed, cursor?: string) =>
+    cursor ? { items: [B, C], hasMore: false } : { items: [A], hasMore: true, nextCursor: 'next' },
+  );
+  await render({ readPage });
+  await act(async () => setRecommendationFeedback('a', 'videos'));
+  expect(result.posts).toEqual([B, C]);
+  await act(async () => result.selectIndex(1));
+  await act(async () => setRecommendationFeedback('c', 'videos'));
+  expect(result.posts[result.currentVisibleIndex]).toEqual(B);
+  expect(readPage).toHaveBeenCalledTimes(2);
 });

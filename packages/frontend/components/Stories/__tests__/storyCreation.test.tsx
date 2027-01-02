@@ -89,3 +89,50 @@ it('preserves direct Allo delivery and drops the whole menu when its owner leave
   expect(send).toHaveBeenCalledTimes(1);
   expect(sheet).not.toHaveBeenCalled();
 });
+
+it('hands the editor only anonymous content and resolves once the sheet exits', async () => {
+  let finish!: () => void;
+  sheet.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve(undefined);
+      }),
+  );
+  const closed = jest.fn();
+  const row = {
+    kind: 'answer',
+    question: 'What?',
+    answer: 'This',
+    user: { id: 'private' },
+    responseId: 'private-id',
+  } as const;
+  const completion = storyCreation.fromSticker('creator', row).then(closed);
+  const [render, request] = sheet.mock.calls[0];
+  let tree!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    const element = render({ dismiss: jest.fn(), present: jest.fn() });
+    if (!isValidElement(element)) throw new Error('No composer');
+    tree = TestRenderer.create(element);
+  });
+  expect(closed).not.toHaveBeenCalled();
+  expect(mockComposer.mock.calls[0][0]).toMatchObject({
+    viewer: 'creator',
+    signal: request.signal,
+    sticker: { kind: 'answer', question: 'What?', answer: 'This' },
+  });
+  expect(JSON.stringify(mockComposer.mock.calls[0][0])).not.toContain('private');
+  finish();
+  await completion;
+  expect(closed).toHaveBeenCalledTimes(1);
+  act(() => tree.unmount());
+});
+
+it('does not open a sticker composer for another reader and cancels on account switch', async () => {
+  const seed = { kind: 'add_yours', overlayId: 'overlay', prompt: 'Your view' } as const;
+  await storyCreation.fromSticker('other', seed);
+  expect(sheet).not.toHaveBeenCalled();
+  await storyCreation.fromSticker('creator', seed);
+  const options = sheet.mock.calls[0][1];
+  signInAs('next');
+  expect(options.signal.aborted).toBe(true);
+});

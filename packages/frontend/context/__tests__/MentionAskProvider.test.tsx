@@ -19,7 +19,6 @@ jest.mock('@gemies/sdk/ask/lean', () => {
   };
 });
 jest.mock('expo-router', () => ({ usePathname: () => '/@ada' }));
-jest.mock('@gemies/sdk/model', () => ({ englishCopy: (key: string) => `sdk-english:${key}` }));
 jest.mock('react-i18next', () => {
   const i18n = {
     exists: (key: string) => key === 'gemies.usageLimit.creditsTitle',
@@ -41,17 +40,32 @@ describe('MentionAskProvider', () => {
     });
     const props = mockProvider.mock.calls.at(-1)?.[0] as unknown as Record<string, unknown>;
     expect(props.app).toBe('mention');
+    expect(props.preload).toBe(false);
     expect(props.clientContext).toBe('alia.clientContext alia.onScreen /@ada');
     // The sheet draws its charts with the insights chunk's cards, so they load once.
     expect(props.chartCards).toBe(insightsChartCards);
-    expect(props.welcomeSuggestions).toEqual([
-      { id: 'news', text: 'alia.suggestion.news' },
-      { id: 'write', text: 'alia.suggestion.write' },
-      { id: 'discover', text: 'alia.suggestion.discover' },
+    expect(props.welcomeSuggestions).toBeUndefined();
+    expect(props.welcomeCards).toEqual([
+      {
+        id: 'proposal-0',
+        icon: '💡',
+        title: 'header.alia.suggestions.idea.text',
+        body: 'header.alia.suggestions.idea.draft',
+        actionLabel: 'header.alia.useSuggestion',
+        prompt: 'header.alia.suggestions.idea.draft',
+      },
+      {
+        id: 'proposal-1',
+        icon: '🧭',
+        title: 'header.alia.suggestions.start.text',
+        body: 'header.alia.suggestions.start.draft',
+        actionLabel: 'header.alia.useSuggestion',
+        prompt: 'header.alia.suggestions.start.draft',
+      },
     ]);
   });
 
-  it('gives the sheet its words in the person’s language, and the SDK’s English for the rest', async () => {
+  it('gives the sheet its words in the person’s language, and leaves missing keys to the SDK', async () => {
     await act(async () => {
       TestRenderer.create(<MentionAskProvider>{null}</MentionAskProvider>);
     });
@@ -63,10 +77,7 @@ describe('MentionAskProvider', () => {
     expect(props.labels.t('usageLimit.creditsTitle')).toBe(
       'mention:gemies.usageLimit.creditsTitle:',
     );
-    // A key Mention does not translate keeps the SDK's own English rather than showing its name.
-    expect(props.labels.t('chat.bloom.scrollToLatest')).toBe(
-      'sdk-english:chat.bloom.scrollToLatest',
-    );
+    expect(props.labels.t('chat.bloom.scrollToLatest')).toBe('chat.bloom.scrollToLatest');
   });
 });
 

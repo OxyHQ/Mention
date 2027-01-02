@@ -204,7 +204,7 @@ function VirtualizedWebFeed(props: FeedProps) {
   });
 
   return (
-    <FeedErrorBoundary>
+    <FeedErrorBoundary resetKey={feedState.feedScrollKey}>
       {newPosts.count > 0 ? (
         <NewPostsPill
           count={newPosts.count}

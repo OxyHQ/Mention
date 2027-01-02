@@ -1,8 +1,9 @@
+import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { lazy, Suspense, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAskGemie } from '@gemies/sdk/ask/lean';
-import { GemieAvatarIcon } from '@gemies/sdk/avatar';
+import { AliaAvatarIcon } from '@/components/navigation/AliaAvatarIcon';
 import { EngagementAction } from '@oxy.so/bloom/engagement-bar';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
@@ -23,6 +24,7 @@ import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { Link, useRouter } from '@/lib/navigation/router';
+import { LinkSurface } from '@/components/common/LinkSurface';
 import { usePostSelector } from '@/stores/postsStore';
 import { useWatchSave } from '@/components/watch/useWatchSave';
 import {
@@ -97,15 +99,21 @@ export function WatchVideoDetails({
     .join(' · ');
   const byline = (
     <>
-      <Avatar source={post.user.avatar ?? undefined} size={36} variant={MEDIA_VARIANT_AVATAR} />
+      <ProfileHoverCard username={handle ?? undefined} style={{ alignSelf: 'center' }}>
+        <Avatar source={post.user.avatar ?? undefined} size={36} variant={MEDIA_VARIANT_AVATAR} />
+      </ProfileHoverCard>
       <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
-          {author}
-        </Text>
-        {handle && author !== `@${handle}` ? (
-          <Text numberOfLines={1} className="text-xs text-muted-foreground">
-            @{handle}
+        <ProfileHoverCard username={handle ?? undefined} style={{ maxWidth: '100%' }}>
+          <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
+            {author}
           </Text>
+        </ProfileHoverCard>
+        {handle && author !== `@${handle}` ? (
+          <ProfileHoverCard username={handle} style={{ maxWidth: '100%' }}>
+            <Text numberOfLines={1} className="text-xs text-muted-foreground">
+              @{handle}
+            </Text>
+          </ProfileHoverCard>
         ) : null}
       </View>
     </>
@@ -126,12 +134,12 @@ export function WatchVideoDetails({
             <View className="flex-row items-center gap-2">
               {profile ? (
                 <Link href={profile} asChild>
-                  <Pressable
+                  <LinkSurface
                     accessibilityRole="link"
                     className="min-w-0 flex-1 flex-row items-center gap-2.5 py-1"
                   >
                     {byline}
-                  </Pressable>
+                  </LinkSurface>
                 </Link>
               ) : (
                 <View className="min-w-0 flex-1 flex-row items-center gap-2.5 py-1">{byline}</View>
@@ -210,7 +218,7 @@ export function WatchVideoDetails({
             extraAction={
               !actionsOnly && !concealed ? (
                 <EngagementAction
-                  icon={GemieAvatarIcon}
+                  icon={AliaAvatarIcon}
                   accessibilityLabel={t('videos.askAlia')}
                   onPress={() =>
                     ask(undefined, {

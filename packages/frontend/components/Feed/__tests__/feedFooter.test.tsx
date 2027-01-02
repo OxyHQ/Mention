@@ -1,4 +1,3 @@
-jest.mock('@oxy.so/bloom/skeleton', () => require('@/test-support/bloomSkeleton'));
 /**
  * A page that failed to load must not look like the end of the feed: with rows
  * on screen the footer offers to ask again, and says nothing otherwise.
@@ -12,27 +11,8 @@ import { FeedFooter } from '../FeedFooter';
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: {} }) }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
-const mockSignIn = jest.fn(() => Promise.resolve());
-const mockOpenAccountDialog = jest.fn();
-const mockAuthState = {
-  isAuthenticated: true,
-  isAuthResolved: true,
-  signIn: () => mockSignIn(),
-};
-
-jest.mock('@oxy.so/services/ui/client', () => ({
-  useAuth: () => mockAuthState,
-  useOxy: () => ({ openAccountDialog: mockOpenAccountDialog }),
-}));
-
-beforeEach(() => {
-  mockAuthState.isAuthenticated = true;
-  mockAuthState.isAuthResolved = true;
-  mockSignIn.mockClear();
-  mockOpenAccountDialog.mockClear();
-});
+jest.mock('@/components/loading/ContentSkeleton', () => ({ FeedSkeleton: 'FeedSkeleton' }));
 
 function render(props: Partial<React.ComponentProps<typeof FeedFooter>>) {
   let tree!: TestRenderer.ReactTestRenderer;
@@ -90,51 +70,19 @@ describe('FeedFooter on a feed that loads on request', () => {
   });
 });
 
-/**
- * Anonymous readers keep paging. The footer is the invitation to join, with
- * Create account as the primary action, and it is not a cap on how many posts
- * they can read.
- */
-describe('FeedFooter for an anonymous reader', () => {
-  const text = (tree: ReturnType<typeof render>) => JSON.stringify(tree.toJSON());
-
-  beforeEach(() => {
-    mockAuthState.isAuthenticated = false;
-    mockAuthState.isAuthResolved = true;
+describe('FeedFooter during public browse', () => {
+  it('keeps account actions out of the feed between pages', () => {
+    expect(render({ hasMore: true }).toJSON()).toBeNull();
   });
 
-  it('offers create account first and sign in second', () => {
-    const tree = render({});
-    expect(text(tree)).toContain('auth.gate.title');
-    const buttons = tree.root.findAllByType('Button' as never);
-    expect(buttons.map((button) => button.props.children)).toEqual([
-      'auth.banner.createAccount',
-      'auth.banner.signIn',
-    ]);
-    expect(buttons[0]?.props.testID).toBe('anonymous-feed-gate-create-account');
-    act(() => buttons[0]?.props.onPress());
-    expect(mockOpenAccountDialog).toHaveBeenCalledWith('signup');
-    expect(mockSignIn).not.toHaveBeenCalled();
-    act(() => buttons[1]?.props.onPress());
-    expect(mockSignIn).toHaveBeenCalledTimes(1);
-    expect(mockOpenAccountDialog).toHaveBeenCalledTimes(1);
+  it('shows only loading feedback while requesting the next page', () => {
+    const tree = render({ isLoadingMore: true, loadOnRequest: true, onRetryLoadMore: jest.fn() });
+    expect(tree.root.findByType('FeedSkeleton' as never).props.count).toBe(2);
+    expect(tree.root.findAllByType('Button' as never)).toHaveLength(0);
   });
 
-  it('stays available while more pages exist, without a load-more stand-in', () => {
-    const tree = render({ hasMore: true, isLoadingMore: true });
-    expect(tree.root.findAllByType('Button' as never)).toHaveLength(2);
-    expect(text(tree)).not.toContain('common.loadMore');
-  });
-
-  it('says nothing before there are rows', () => {
-    expect(render({ hasItems: false }).toJSON()).toBeNull();
-  });
-
-  it('says nothing while the session is still resolving', () => {
-    mockAuthState.isAuthResolved = false;
-    expect(render({}).toJSON()).toBeNull();
-    expect(mockOpenAccountDialog).not.toHaveBeenCalled();
-    expect(mockSignIn).not.toHaveBeenCalled();
+  it('shows nothing until the first page has rows', () => {
+    expect(render({ hasItems: false, isLoadingMore: true }).toJSON()).toBeNull();
   });
 });
 

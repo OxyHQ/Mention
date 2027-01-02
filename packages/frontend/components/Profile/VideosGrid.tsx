@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useMemo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Button } from '@oxy.so/bloom/button';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useCanPost } from '@/hooks/useCanPost';
@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import VideoPosterCell from '@/components/common/VideoPosterCell';
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
 import { Link, useRouter } from '@/lib/navigation/router';
+import { LinkSurface } from '@/components/common/LinkSurface';
 import { useViewCountSelector } from '@/stores/postsStore';
 import { isClipsVideo } from '@mention/shared-types/videoKind';
 import { isVideoMediaRef, readMediaDurationSec } from '@/utils/mediaTypes';
@@ -78,7 +79,7 @@ function ProfileVideoCard({ video, width }: { video: VideoGridEntry; width: numb
 
   return (
     <Link href={destination} asChild>
-      <Pressable
+      <LinkSurface
         accessibilityRole="link"
         accessibilityLabel={[title, boostDisclosure(video.post, t, i18n.language)?.label]
           .filter(Boolean)
@@ -108,7 +109,7 @@ function ProfileVideoCard({ video, width }: { video: VideoGridEntry; width: numb
           </Text>
           <VideoMetadataRow post={video.post} metadata={metadata} />
         </View>
-      </Pressable>
+      </LinkSurface>
     </Link>
   );
 }

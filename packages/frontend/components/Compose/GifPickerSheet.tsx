@@ -12,8 +12,8 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Search } from '@oxy.so/bloom/search';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
-import VideoPlayer from '@/components/common/VideoPlayer';
-import { api, authenticatedClient } from '@/utils/api';
+import VideoPlayer from '@/components/common/VideoPlayerSlot';
+import { searchGifs, selectGif, type GifItem } from '@/services/gifPicker';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -25,23 +25,6 @@ const logger = createLogger('GifPickerSheet');
 interface GifPickerSheetProps {
   onClose: () => void;
   onSelectGif: (gifUrl: string, gifId: string) => Promise<void>;
-}
-
-interface GifItem {
-  id: string;
-  klipyId: string;
-  slug: string;
-  title: string;
-  mp4Url: string; // full-size mp4 — attached to the post via /gifs/use
-  previewUrl: string; // small looping muted mp4 for the grid tile
-  width: number;
-  height: number;
-}
-
-interface GifSearchResponse {
-  gifs: GifItem[];
-  hasNext: boolean;
-  page: number;
 }
 
 const GifPickerSheet: React.FC<GifPickerSheetProps> = ({ onClose, onSelectGif }) => {
@@ -59,16 +42,7 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({ onClose, onSelectGif })
   const search = useQuery({
     queryKey: viewerQueryKeys.gifSearch(user?.id, canUsePrivateApi, debouncedQuery),
     enabled: canUsePrivateApi,
-    queryFn: async ({ signal }) => {
-      const response = await authenticatedClient.get<GifSearchResponse>(
-        debouncedQuery ? '/gifs/search' : '/gifs/trending',
-        {
-          params: { ...(debouncedQuery ? { q: debouncedQuery } : {}), page: '1', per_page: '20' },
-          signal,
-        },
-      );
-      return Array.isArray(response.data?.gifs) ? response.data.gifs : [];
-    },
+    queryFn: ({ signal }) => searchGifs(debouncedQuery, 20, signal),
     staleTime: 60_000,
     retry: false,
   });
@@ -83,22 +57,8 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({ onClose, onSelectGif })
       setSelectedGif(gif.id);
       setUploading(true);
 
-      // The backend imports/normalizes the GIF and returns the SHARED Oxy file id
-      // to attach to the post — no client-side download or upload.
-      const res = await api.post<{ gifId: string; fileId: string; mp4Url: string }>('/gifs/use', {
-        klipyId: gif.klipyId,
-        slug: gif.slug,
-        title: gif.title,
-        mp4Url: gif.mp4Url,
-        previewUrl: gif.previewUrl,
-        width: gif.width,
-        height: gif.height,
-      });
-
-      const fileId = res.data?.fileId;
-      if (!fileId) throw new Error('GIF use failed - no file id');
-
-      await onSelectGif(res.data.mp4Url, fileId);
+      const { mp4Url, fileId } = await selectGif(gif);
+      await onSelectGif(mp4Url, fileId);
       onClose();
     } catch (error: unknown) {
       logger.error('Error selecting GIF', error);

@@ -285,7 +285,10 @@ interface PostsStoreState {
   // A resolved create is confirmed by the server. Its ID is retained even if
   // the viewer changed or local cache work failed after confirmation.
   // An unconfirmed transport outcome rejects; callers must not assume failure.
-  createPost: (request: CreatePostRequest) => Promise<{ id: string }>;
+  createPost: (
+    request: CreatePostRequest,
+    options?: { includePost?: boolean },
+  ) => Promise<{ id: string; post?: HydratedPost }>;
   createThread: (request: CreateThreadRequest) => Promise<FeedItem[]>;
   createReply: (request: CreateReplyRequest) => Promise<FeedItem | null>;
   createRepost: (request: CreateRepostRequest) => Promise<void>;
@@ -1054,9 +1057,9 @@ export const usePostsStore = create<PostsStoreState>()(
     },
 
     // ── createPost ───────────────────────────────────────────
-    createPost: async (request: CreatePostRequest) => {
+    createPost: async (request, options) => {
       const operationEpoch = captureViewerStateEpoch();
-      let confirmedId: string | null = null;
+      let confirmed: { id: string; post?: HydratedPost } | null = null;
       set({ isLoading: true, error: null });
 
       try {
@@ -1064,12 +1067,15 @@ export const usePostsStore = create<PostsStoreState>()(
         if (!response.success || !response.post) {
           throw new Error('Publication result could not be confirmed');
         }
-        confirmedId = response.post.id;
-        if (!isCurrentViewerStateEpoch(operationEpoch)) return { id: confirmedId };
+        confirmed = { id: response.post.id };
+        if (!isCurrentViewerStateEpoch(operationEpoch)) return confirmed;
         const rawPost = response.post;
+        // A video can open in different players depending on its confirmed
+        // dimensions. Keep this opt-in, including if a local cache write fails.
+        if (options?.includePost) confirmed.post = rawPost;
         if (rawPost.metadata.status === 'scheduled') {
           set({ isLoading: false });
-          return { id: confirmedId };
+          return confirmed;
         }
 
         const newPost: FeedItem = {
@@ -1110,12 +1116,12 @@ export const usePostsStore = create<PostsStoreState>()(
         notifyFeedChanges(feedKeys);
         invalidateProfileCounts(queryClient, newPost.user?.id);
         set({ isLoading: false, lastRefresh: Date.now() });
-        return { id: confirmedId };
+        return confirmed;
       } catch (error) {
-        if (confirmedId !== null) {
+        if (confirmed !== null) {
           logger.error('Post published, but the local cache update failed', error);
           if (isCurrentViewerStateEpoch(operationEpoch)) set({ isLoading: false });
-          return { id: confirmedId };
+          return confirmed;
         }
         if (!isCurrentViewerStateEpoch(operationEpoch)) throw error;
         const errorMessage = error instanceof Error ? error.message : 'Failed to create post';

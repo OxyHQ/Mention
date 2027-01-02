@@ -160,6 +160,24 @@ describe('public realtime transport', () => {
   });
 });
 
+it('shares public market updates until the last active quote goes away', () => {
+  publicRealtimeService.connect();
+  const consumer = jest.fn();
+  const stop = publicRealtimeService.watchMarket(consumer);
+  const wire = liveSocket();
+  wire.emitFromServer(PUBLIC_REALTIME_EVENTS.FAIRCOIN_UPDATED, {
+    updatedAt: '2026-01-01T00:00:00Z',
+  });
+  expect(consumer).toHaveBeenCalledWith('2026-01-01T00:00:00Z');
+  wire.emitReconnect();
+  expect(consumer).toHaveBeenLastCalledWith(undefined);
+  stop();
+  wire.emitFromServer(PUBLIC_REALTIME_EVENTS.FAIRCOIN_UPDATED, {});
+  expect(consumer).toHaveBeenCalledTimes(2);
+  publicRealtimeService.disconnect();
+  expect(wire.handlers.has(PUBLIC_REALTIME_EVENTS.FAIRCOIN_UPDATED)).toBe(false);
+});
+
 describe('trends:updated → trendsStore', () => {
   it('keeps the broadcast refresh when the earlier initial read finishes last', async () => {
     publicRealtimeService.connect();

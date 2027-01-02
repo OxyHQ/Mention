@@ -1,4 +1,4 @@
-import { recoverChunkError } from '@/lib/chunkReload';
+import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { useFeedVisibility } from '@/hooks/useFeedVisibility';
 import { useFeedLiveUpdates, useHasFeedUpdatePolicy } from './FeedUpdatePolicy';
 import { useNewPosts } from '@/hooks/useNewPosts';
@@ -15,6 +15,7 @@ import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '@oxy.so/core/logger';
 import { useFeedState } from '@/hooks/useFeedState';
+import { useHiddenRecommendations } from '@/stores/readerStateStore';
 import { useDeepCompareMemo } from '@/hooks/useDeepCompare';
 import { usePrivacyControls } from '@/hooks/usePrivacyControls';
 import { type FeedFilters, feedReceivesOwnNewPost, shallowFiltersEqual } from '@/utils/feedUtils';
@@ -24,7 +25,7 @@ import { FeedHeader } from './FeedHeader';
 import { FeedFooter } from './FeedFooter';
 import { FeedEmptyState } from './FeedEmptyState';
 import { useHoldForLeading } from './holdForLeading';
-import { type FeedRow, buildFeedRows } from './feedRows';
+import { type BuildFeedRowsParams, type FeedRow, buildFeedRows } from './feedRows';
 import { boundFeedRows, canAutoLoadFeed, showsCaughtUp } from './feedPaging';
 import { useAgeProtections } from '@/hooks/useAgeProtections';
 
@@ -49,6 +50,8 @@ import { useAgeProtections } from '@/hooks/useAgeProtections';
 const logger = createLogger('Feed');
 
 export interface FeedProps {
+  postFilter?: BuildFeedRowsParams['postFilter'];
+  emptyMessage?: string;
   type: FeedType;
   userId?: string;
   showComposeButton?: boolean;
@@ -150,6 +153,9 @@ export function useFeedCore(props: FeedProps) {
   }, [feedRefresh]);
   useFeedLiveUpdates(type, refreshSession, canUsePrivateApi);
 
+  const feedDescriptor = resolveFeedDescriptor(type, userId, filters);
+  const hiddenRecommendations = useHiddenRecommendations(feedDescriptor);
+
   // Slices (or items) into rows with thread state, the server's recommendation
   // cards spliced in, and a preview's bound applied.
   const allFeedRows = useDeepCompareMemo(
@@ -162,8 +168,10 @@ export function useFeedCore(props: FeedProps) {
         type,
         currentUserId,
         blockedSet,
+        hiddenRecommendations,
         threaded,
         threadPostId,
+        postFilter: merged.postFilter,
         leadingPostId: merged.leadingPostId,
       }),
     [
@@ -174,9 +182,11 @@ export function useFeedCore(props: FeedProps) {
       type,
       currentUserId,
       blockedSet,
+      hiddenRecommendations,
       threaded,
       threadPostId,
       merged.leadingPostId,
+      merged.postFilter,
     ],
   );
   // Memoized explicitly, not left to the compiler: these rows are FlashList's
@@ -194,7 +204,7 @@ export function useFeedCore(props: FeedProps) {
   // Infinite scroll for everyone, anonymous included. An anonymous reader is
   // never prompted to sign in by scrolling: `signIn()` opens the SDK sheet, and
   // opening it from here hijacked public browse one fling in (#1272). The
-  // footer's tap is the only sign-in affordance. A bounded preview never pages.
+  // shell owns sign-in. A bounded preview never pages.
   //
   // The one exception is a minor's account (oxy ADR 0068): its feed loads on
   // request. This handler is the list's end-reached trigger, so it does nothing
@@ -249,7 +259,6 @@ export function useFeedCore(props: FeedProps) {
   // the feed is reloaded, so impressions count once per post per session.
   // `canUsePrivateApi` keeps an anonymous (or still-resolving) viewer from ever
   // POSTing, which would 401 `/feed/mtn/interactions` in a loop.
-  const feedDescriptor = resolveFeedDescriptor(type, userId, filters);
   const impressionTracker = useFeedImpressionTracker(
     feedDescriptor,
     JSON.stringify([currentUserId, reloadKey, impressionRefresh]),
@@ -295,12 +304,7 @@ export function useFeedCore(props: FeedProps) {
     !feedState.isLoading &&
     !feedState.error &&
     showsCaughtUp(feedDescriptor);
-  const showFooter =
-    isLoadingMore ||
-    loadMoreFailed ||
-    offersLoadMore ||
-    caughtUp ||
-    (!isAuthenticated && presentedRows.length > 0);
+  const showFooter = isLoadingMore || loadMoreFailed || offersLoadMore || caughtUp;
 
   const { listHeaderComponent, showComposeButton, onComposePress, hideHeader } = merged;
   const header = useMemo(
@@ -319,6 +323,12 @@ export function useFeedCore(props: FeedProps) {
   const emptyState = useMemo(
     () => (
       <FeedEmptyState
+        emptyMessage={merged.emptyMessage}
+        onLoadMore={
+          merged.postFilter && feedState.hasMore && previewLimit === undefined
+            ? feedLoadMore
+            : undefined
+        }
         isLoading={feedState.isLoading || holdForLeading}
         error={feedState.error}
         errorKind={feedState.errorKind}
@@ -330,6 +340,11 @@ export function useFeedCore(props: FeedProps) {
       />
     ),
     [
+      merged.emptyMessage,
+      merged.postFilter,
+      feedState.hasMore,
+      previewLimit,
+      feedLoadMore,
       feedState.isLoading,
       holdForLeading,
       merged.listLeadingComponent,
@@ -397,21 +412,15 @@ export function useFeedCore(props: FeedProps) {
 
 const EMPTY_ROWS: FeedRow[] = [];
 
-function logBoundaryError(error: Error, errorInfo: React.ErrorInfo): void {
-  recoverChunkError(error);
-  logger.error('Error caught by boundary', error, { errorInfo });
-}
-
-/** The error boundary every feed renders inside, with the same copy on both platforms. */
-export function FeedErrorBoundary({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
+export function FeedErrorBoundary({
+  children,
+  resetKey,
+}: {
+  children: React.ReactNode;
+  resetKey: string;
+}) {
   return (
-    <ErrorBoundary
-      title={t('error.boundary.title')}
-      message={t('error.boundary.message')}
-      retryLabel={t('error.boundary.retry')}
-      onError={logBoundaryError}
-    >
+    <ErrorBoundary resetKey={resetKey} onError={reportBoundaryError}>
       {children}
     </ErrorBoundary>
   );
@@ -423,6 +432,8 @@ export function FeedErrorBoundary({ children }: { children: React.ReactNode }) {
  */
 export function areFeedPropsEqual(prevProps: FeedProps, nextProps: FeedProps): boolean {
   if (
+    prevProps.postFilter !== nextProps.postFilter ||
+    prevProps.emptyMessage !== nextProps.emptyMessage ||
     prevProps.reloadKey !== nextProps.reloadKey ||
     prevProps.onRefresh !== nextProps.onRefresh ||
     prevProps.refreshIndicator !== nextProps.refreshIndicator ||

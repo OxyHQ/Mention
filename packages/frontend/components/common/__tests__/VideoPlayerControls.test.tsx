@@ -1,8 +1,10 @@
 import TestRenderer, { act } from 'react-test-renderer';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { PlayButton } from '@oxy.so/bloom/media-controls';
 import { VideoControls } from '@oxy.so/bloom/video-controls';
 import VideoPlayer from '../VideoPlayer';
+import { WatchControls } from '@/components/videos/WatchControls';
+import { PlaybackVideoView } from '../PlaybackVideoView';
 import { WatchPlaybackVideo } from '@/components/videos/WatchPlaybackVideo';
 import { usePublishWatchQueue } from '@/components/videos/watchQueue';
 import { videoConsentKey } from '@/components/videos/videoWarning';
@@ -18,6 +20,7 @@ const mockListeners = new Map<string, Set<Listener>>();
 const mockPlaybackReads = jest.fn();
 const mockReadBuffer = jest.fn(() => 99);
 const mockToggleMuted = jest.fn();
+let mockMuted = true;
 const mockRelease = jest.fn();
 const mockClaim = jest.fn((_owner: object, _pause: () => void) => mockRelease);
 const mockReadVariants = jest.fn(() => [
@@ -97,8 +100,8 @@ jest.mock('@/components/videos/useWatchProgress', () => ({
 jest.mock('@/utils/storage', () => ({ Storage: { get: async () => null, set: jest.fn() } }));
 jest.mock('@oxy.so/bloom/media-flight', () => ({ MediaFlightHost: () => null }));
 jest.mock('@oxy.so/bloom/video-playback', () => ({
-  useVideoPlayback: () => {
-    mockPlaybackReads();
+  useVideoPlayback: (options: unknown) => {
+    mockPlaybackReads(options);
     return { shouldPlay: true, claimActive: jest.fn() };
   },
   useVideoPlaybackControl: () => true,
@@ -116,7 +119,7 @@ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) =>
 jest.mock('@/stores/videoMuteStore', () => ({
   useVideoMuteStore: (
     selector: (state: { isMuted: boolean; toggleMuted: typeof mockToggleMuted }) => unknown,
-  ) => selector({ isMuted: true, toggleMuted: mockToggleMuted }),
+  ) => selector({ isMuted: mockMuted, toggleMuted: mockToggleMuted }),
 }));
 jest.mock('../PlaybackVideoView', () => ({ PlaybackVideoView: () => null }));
 jest.mock('@/lib/hlsPlayback', () => ({ needsJsHlsDecoder: () => false }));
@@ -137,6 +140,7 @@ const emitPlaying = (isPlaying: boolean) => {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  mockMuted = true;
   mockListeners.clear();
   mockPlayer.playing = false;
   mockPlayer.currentTime = 0;
@@ -313,6 +317,81 @@ it.each(['preview', 'gif'] as const)(
   },
 );
 
+it('only gives a confirmed web PiP owner the playback slot and honours system pauses', () => {
+  const platform = jest.replaceProperty(Platform, 'OS', 'web');
+  mockMuted = false;
+  let renderer!: TestRenderer.ReactTestRenderer;
+  const watch = (allowed: boolean) => (
+    <WatchPlaybackVideo video={{ source: SOURCE }} allowPictureInPicture={allowed} />
+  );
+  act(() => {
+    renderer = TestRenderer.create(watch(true));
+  });
+  const status = () => renderer.root.findByType(WatchControls).props.state.pictureInPicture;
+  const controls = () => renderer.root.findByType(VideoControls).props;
+  try {
+    emitPlaying(true);
+    expect(mockClaim).not.toHaveBeenCalled();
+    expect(controls().pictureInPicture).toBe(false);
+    act(() => status().onChange(true));
+    expect(mockPlaybackReads).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ownsSession: true }),
+    );
+    expect(controls().pictureInPicture).toBe(true);
+    expect(mockClaim).toHaveBeenCalledTimes(1);
+    tick(1, 8);
+    expect(mockClaim).toHaveBeenCalledTimes(1);
+    emitPlaying(false);
+    expect(mockRelease).toHaveBeenCalledTimes(1);
+    emitPlaying(true);
+    expect(mockClaim).toHaveBeenCalledTimes(2);
+    act(() => renderer.update(watch(false)));
+    expect(status()).toBeUndefined();
+    expect(mockPlaybackReads.mock.calls.at(-1)?.[0].ownsSession).toBeFalsy();
+    expect(mockPlayer.play).not.toHaveBeenCalled();
+    expect(mockPlayer.pause).not.toHaveBeenCalled();
+  } finally {
+    act(() => renderer.unmount());
+    platform.restore();
+  }
+});
+
+it.each(['web', 'ios', 'android'] as const)(
+  'keeps PiP off previews and non-eligible surfaces on %s',
+  (os) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    let renderer!: TestRenderer.ReactTestRenderer;
+    const mount = (changes: Partial<React.ComponentProps<typeof VideoPlayer>>) => (
+      <VideoPlayer
+        src={SOURCE}
+        pictureInPicture={{ active: true, onChange: jest.fn() }}
+        renderControls={(_, render) => render(<View />)}
+        {...changes}
+      />
+    );
+    act(() => {
+      renderer = TestRenderer.create(mount({}));
+    });
+    const allowed = () => renderer.root.findByType(PlaybackVideoView).props.allowsPictureInPicture;
+    try {
+      expect(allowed()).toBe(os === 'web');
+      for (const changes of [
+        { gif: true },
+        { onPress: jest.fn() },
+        { concealed: true },
+        { pictureInPicture: undefined },
+      ]) {
+        act(() => renderer.update(mount(changes)));
+        expect(allowed()).toBe(false);
+        expect(mockPlaybackReads.mock.calls.at(-1)?.[0].ownsSession).toBeFalsy();
+      }
+    } finally {
+      act(() => renderer.unmount());
+      platform.restore();
+    }
+  },
+);
+
 it('seeks within the video and changes the decoder speed, volume and loop from Watch', () => {
   let renderer!: TestRenderer.ReactTestRenderer;
   mockPlayer.currentTime = 5;
@@ -363,8 +442,8 @@ it('updates the clock without re-reading native track arrays or rebuilding menu 
     const previous = controls();
     const reads = mockReadVariants.mock.calls.length;
     expect(previous.quality.options).toEqual([
-      { id: '1', label: '720p' },
-      { id: '0', label: '360p' },
+      { id: '1', height: 720, label: '720p' },
+      { id: '0', height: 360, label: '360p' },
     ]);
     expect(mockListeners.get('timeUpdate')?.size).toBe(1);
     for (let n = 1; n <= 40; n++) tick(n / 4, 15 + n / 4);

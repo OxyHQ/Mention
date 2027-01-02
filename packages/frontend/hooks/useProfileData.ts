@@ -23,7 +23,7 @@ import { isNotFoundError } from '@/utils/apiError';
 import { isRecord } from '@/utils/isRecord';
 import { bootstrapProfileFor } from '@/lib/documentBootstrap';
 import { useSupervisionState } from './useSupervisionState';
-import { authenticatedClient } from '@/utils/api';
+import { fetchProfileByHandle } from '@/services/profileByHandle';
 
 /**
  * The places a profile shows: EVERY saved one, in the order the editor lists them.
@@ -48,6 +48,7 @@ export interface ProfileDesign {
   profileLayout?: ProfileLayout;
   displayName: string;
   bannerUrl?: string;
+  bannerDarkUrl?: string;
   avatar?: string;
   color?: string;
   /** Pinned Syra profile media — a song XOR a podcast — when the user has set one (and the viewer has access). */
@@ -134,7 +135,7 @@ export interface ProfileData {
 /**
  * Computes profile design values from the Oxy profile + backend customization.
  *
- * `bannerUrl` is the one field that needs resolving: `profileHeaderImage` is a
+ * Both banner fields need resolving: `profileHeaderImage` and its dark counterpart are a
  * media REFERENCE, and both forms occur in the wild — a bare Oxy file id (what
  * the banner picker and the federated-actor mirror write) and an absolute
  * `cloud.oxy.so` URL (what the public design DTO emits, already carrying the
@@ -155,36 +156,22 @@ function computeDesign(
   appearance: UserAppearance | null | undefined,
   oxyServices: Pick<OxyServices, 'assets'>,
 ): ProfileDesign {
-  const bannerRef = appearance?.profileHeaderImage;
-  const bannerUrl = bannerRef
-    ? oxyServices.assets.renderUrl(bannerRef, MEDIA_VARIANT_BANNER)
-    : undefined;
+  function bannerUrl(ref: string | undefined) {
+    if (!ref) return;
+    const url = oxyServices.assets.renderUrl(ref, MEDIA_VARIANT_BANNER);
+    return url?.startsWith('http') ? url : undefined;
+  }
 
   return {
     displayName: displayNameOrHandle(profile.name.displayName, profile.username),
-    bannerUrl: bannerUrl?.startsWith('http') ? bannerUrl : undefined,
+    bannerUrl: bannerUrl(appearance?.profileHeaderImage),
+    bannerDarkUrl: bannerUrl(appearance?.profileHeaderImageDark),
     avatar: profile.avatar ?? undefined,
     color: profile.color ?? undefined,
     // The public design DTO normalizes "no media" to `null`/absent.
     profileMedia: appearance?.profileMedia ?? undefined,
     profileLayout: appearance?.profileLayout ?? undefined,
   };
-}
-
-/**
- * A federated profile by handle, through Mention's backend
- * (`GET /profile/by-handle`): Mention asks Oxy server-to-server, under its own
- * instance policy and a shared cache, instead of the browser starting Oxy's
- * discovery (`api.oxy.so/profiles/resolve`) for every profile page. `null` is
- * every way of having nothing to show; an Oxy outage is a thrown 503, retryable.
- */
-async function fetchProfileByHandle(handle: string, fresh = false): Promise<User | null> {
-  // `fresh` only on the reader's explicit refresh: the backend then asks Oxy
-  // now instead of answering from its shared cache.
-  const response = await authenticatedClient.get<{ profile: User | null }>('/profile/by-handle', {
-    params: fresh ? { handle, fresh: '1' } : { handle },
-  });
-  return response.data?.profile ?? null;
 }
 
 /**

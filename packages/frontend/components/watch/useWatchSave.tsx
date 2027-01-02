@@ -1,3 +1,4 @@
+import { withChoices } from '@/components/forms/formChunks';
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loading } from '@oxy.so/bloom/loading';
@@ -8,7 +9,7 @@ import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import { presentCancelableSheet } from '@/utils/sheet';
 import { usePlaylistsContaining, watchSaveSession } from './playlists';
 
-const SavePlaylistSheet = lazy(() => import('./SavePlaylistSheet'));
+const SavePlaylistSheet = lazy(() => withChoices(import('./SavePlaylistSheet')));
 
 export function useWatchSave(
   post: HydratedPost,

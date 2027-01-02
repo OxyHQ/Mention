@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "キャッシュタグの候補",
     "hashtagSuggestions": "ハッシュタグの候補",
     "hashtagPosts_one": "{{count}}件の投稿",
     "hashtagPosts_other": "{{count}}件の投稿",
@@ -759,11 +760,6 @@
     "profile": "プロフィール"
   },
   "error": {
-    "boundary": {
-      "title": "問題が発生しました",
-      "message": "ご不便をおかけして申し訳ありません。もう一度お試しください。",
-      "retry": "再試行"
-    },
     "fetch_trends": "トレンドの読み込み中にエラーが発生しました"
   },
   "notification": {
@@ -838,7 +834,16 @@
     "deleted": "通知を削除しました",
     "settings": "通知の設定",
     "signInRequired": "ログインしてアクティビティを確認",
-    "signInRequiredDesc": "ログインすると、メンション・フォロー・いいねなどがここに表示されます。"
+    "signInRequiredDesc": "ログインすると、メンション・フォロー・いいねなどがここに表示されます。",
+    "moderation": {
+      "decided_inconclusive": "異議申立ては明確な結果なしで決定されました",
+      "decided_overturned": "異議申立てが認められました：コンテンツへの制限は取り消されました",
+      "decided_upheld": "異議申立てが決定されました：コンテンツへの制限は維持されます",
+      "lifted": "コンテンツへの制限が解除されました",
+      "restricted": "コンテンツが制限されました",
+      "title": "モデレーション",
+      "updated": "コンテンツに関するモデレーションの決定に更新があります"
+    }
   },
   "collab": {
     "inviteCollaborators": "共同投稿者を招待",
@@ -981,7 +986,7 @@
       "openOnInstance": "@{{handle}}をホームインスタンスで開く",
       "share": "@{{handle}}のプロフィールを共有",
       "more": "@{{handle}}のその他の操作",
-      "askAlia": "@{{handle}} についてGemiesに聞く"
+      "askAlia": "@{{handle}} についてAliaに聞く"
     },
     "allo": {
       "notInstalled": "Allo がインストールされていません。@{{handle}} にメッセージを送るには Allo を入手するか、ウェブで続けてください。"
@@ -1207,6 +1212,7 @@
       "private": "非公開",
       "followersOnly": "フォロワーのみ",
       "tagsAndMentions": "タグとメンション",
+      "closeFriendsDesc": "親しい友達向けのストーリーを見られる人を選びます。",
       "restrictedProfiles": "制限中のプロフィール",
       "blockedProfiles": "ブロック中のプロフィール",
       "hiddenWords": "非表示ワード",
@@ -1364,7 +1370,16 @@
         "openPost": "投稿を開く",
         "title": "「続きを読む」をタップしたとき"
       },
-      "title": "外観"
+      "title": "外観",
+      "rail": {
+        "title": "サイドバー",
+        "faircoinPrice": "FairCoin の価格",
+        "faircoinPriceDescription": "広い画面ではタイムラインの横に FAIR の価格を表示します。"
+      },
+      "goldEthosCheck": {
+        "title": "金色の認証チェック",
+        "description": "Mention Plus に加入している間、Ethos に基づく認証チェックを金色で表示します。"
+      }
     },
     "account": {
       "exportData": "データをエクスポート",
@@ -1402,6 +1417,15 @@
       "username": "ユーザー名"
     },
     "accentColor": "アクセントカラー",
+    "uploadQuality": {
+      "title": "写真のアップロード画質",
+      "description": "長辺の上限は標準で1280ピクセル、HDで2560ピクセルです。カメラ、ストーリーズ、共有メニューから追加した対応するJPEG・PNG写真に適用されます。動画やOxyで選んだファイルは変更されません。",
+      "signInRequired": "ログインして写真のアップロード画質を選択してください",
+      "choose": "選択",
+      "standard": "標準",
+      "original": "オリジナル",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "外部メディアの設定",
       "banner": "外部メディアを有効にすると、外部サイトがあなたや端末に関する情報を収集する場合があります。「再生」ボタンを押すまで、情報が送信されることも要求されることもありません。",
@@ -1562,7 +1586,7 @@
     "unknown": "不明",
     "someone": "誰か",
     "close": "閉じる",
-    "add": "Add",
+    "add": "追加",
     "loading": "Loading…",
     "view": "View",
     "actions": "操作",
@@ -1745,6 +1769,17 @@
     "notFound": "ストーリーが見つかりません",
     "reveal": "リビール",
     "addToStory": "ストーリーに追加",
+    "closeFriends": {
+      "edit": "親しい友達リストを編集",
+      "search": "追加する人を検索",
+      "description": "親しい友達向けにシェアしたストーリーは、このリストにいる人だけが見ることができます。",
+      "addLabel": "{{name}}さんを親しい友達リストに追加",
+      "removeLabel": "{{name}}さんを親しい友達リストから削除",
+      "listTitle": "親しい友達リスト（{{total}}）",
+      "empty": "表示できる人がいません",
+      "emptyDesc": "リストを更新するか、追加したい人を検索してください。",
+      "full": "親しい友達リストが上限に達しました。新たに追加するには、リストから誰かを削除してください。"
+    },
     "create": {
       "title": "新しいストーリー",
       "wordsPlaceholder": "入力を始めましょう…",
@@ -1755,17 +1790,155 @@
       "closeFriendsShort": "親しい友達",
       "closeFriendsDetail": "親しい友達リストの人だけ",
       "yourStoryDetail": "ストーリーズを見ているすべての人",
+      "draftHere": "この端末にストーリーの下書きがあります。",
+      "draftResume": "下書きの続きを編集",
+      "draftNew": "新しいストーリーを作成",
+      "draftUnavailable": "下書きを開けませんでした。ファイルがまだ利用可能か確認して、もう一度お試しください。",
+      "draftEditing": "ストーリーの下書きを編集",
+      "draftDetail": "この端末にはアカウントごとにストーリーの下書きを1件保存できます。",
+      "draftSaved": "この端末にストーリーの下書きを保存しました",
+      "draftReplaceTitle": "保存済みの下書きを置き換えますか？",
+      "draftReplaceDetail": "前のストーリーの下書きは失われます。ギャラリーの元のファイルは変更されません。",
+      "draftReplace": "下書きを置き換える",
+      "draftDiscard": "変更を破棄",
       "discardTitle": "このストーリーを破棄しますか？",
       "discard": "破棄",
       "keepEditing": "編集を続ける",
       "failed": "ストーリーをシェアできませんでした。もう一度お試しください。",
       "shared": "ストーリーを公開しました",
       "sharing": "シェア中…",
-      "addCaption": "キャプションを追加…"
-    }
+      "addCaption": "キャプションを追加…",
+      "sticker": {
+        "location": "場所",
+        "mention": "@メンション",
+        "music": "音楽",
+        "photo": "写真",
+        "gif": "GIF",
+        "addYours": "あなたの番",
+        "frames": "フレーム",
+        "reveal": "リビール",
+        "addYoursMusic": "あなたの番（音楽）",
+        "questions": "質問",
+        "avatar": "アバター",
+        "addYoursTemplates": "あなたの番テンプレート",
+        "emoji": "絵文字リアクション",
+        "poll": "アンケート",
+        "link": "リンク",
+        "slider": "絵文字スライダー",
+        "hashtag": "#ハッシュタグ",
+        "countdown": "カウントダウン",
+        "sticker": "スタンプ"
+      },
+      "full": "このストーリーにはこれ以上追加できません",
+      "stickers": "スタンプ",
+      "done": "完了",
+      "pollQuestion": "質問",
+      "pollQuestionPlaceholder": "質問してみよう…",
+      "pollOption": "選択肢{{n}}",
+      "pollAdd": "選択肢を追加",
+      "countdownWhen": "名前を付けて、これからの日時を選んでください",
+      "countdownName": "カウントダウン名",
+      "countdownPlaceholder": "発売日",
+      "countdownDay": "日付",
+      "link": "リンクを追加",
+      "linkField": "example.com",
+      "hashtagPlaceholder": "#ハッシュタグ",
+      "questionPrompt": "質問",
+      "questionPlaceholder": "質問してね",
+      "sliderQuestion": "質問",
+      "sliderPlaceholder": "質問してみよう…",
+      "prompt": "お題",
+      "addYoursPlaceholder": "今見ている景色を見せて",
+      "templatePlaceholder": "自分らしくアレンジ",
+      "revealPrompt": "お題",
+      "revealPlaceholder": "これは何でしょう 👀",
+      "badLink": "リンクではないようです",
+      "revealHint": "誰かがメッセージを送るまで、ストーリーはぼかされたままです",
+      "mentionSearch": "人を検索",
+      "placeSearch": "場所を検索",
+      "noPeople": "見つかりませんでした",
+      "noPlaces": "場所が見つかりません",
+      "stopSnippet": "停止",
+      "playSnippet": "再生",
+      "addYoursMusicPlaceholder": "あなたの夏の一曲を追加",
+      "songStart": "開始位置",
+      "otherSong": "別の曲を選ぶ",
+      "songSearch": "音楽を検索",
+      "noSongs": "曲が見つかりません",
+      "frameCaption": "キャプション",
+      "frameCaptionPlaceholder": "キャプションを入力",
+      "gifs": "GIF",
+      "noAvatar": "先にプロフィール写真を追加してください",
+      "traySearch": "検索",
+      "allStickers": "すべてのスタンプ"
+    },
+    "addYours": {
+      "none": "最初に参加しよう"
+    },
+    "liveRoomLabel_other": "{{name}}、ライブ配信中、参加者は{{count}}人",
+    "delete": {
+      "message": "すべての人から削除されます。",
+      "title": "このストーリーを削除しますか？"
+    },
+    "like": "いいね",
+    "liked": "いいね済み",
+    "menu": {
+      "delete": "ストーリーを削除",
+      "mute": "ストーリーをミュート",
+      "report": "ストーリーを報告"
+    },
+    "muted": "この人のストーリーはトレイに表示されなくなります",
+    "noViewers": "まだ誰もこのストーリーを見ていません",
+    "reactionSent": "リアクションを送信しました",
+    "replySent": "返信を非公開で送信しました",
+    "seenBy": "{{count}}人が閲覧",
+    "unlike": "いいねを取り消す",
+    "openProfile": "{{name}}のストーリーズを見る",
+    "loadFailed": "ストーリーを読み込めませんでした。もう一度お試しください。",
+    "notFoundDetail": "期限が切れたか、あなたと共有されていない可能性があります。",
+    "sticker": {
+      "poll": "アンケート",
+      "question": "質問してください",
+      "answer": "あなたの回答",
+      "answerPrivate": "誰が回答したかは投稿者にのみ表示されます。投稿者はあなたの名前を出さずに回答をシェアできます。",
+      "answerSent": "回答を送信しました",
+      "slider": "絵文字スライダー",
+      "average": "平均 {{value}}",
+      "countdown": "カウントダウン",
+      "ended": "カウントダウンが終了しました",
+      "remind": "リマインダーを設定",
+      "unremind": "リマインダーを解除",
+      "addYours": "お題に参加",
+      "responses": "回答",
+      "empty": "まだ回答がありません",
+      "hide": "回答を非表示にする",
+      "react": "{{emoji}} でリアクション"
+    },
+    "liveRoomLabel_one": "{{name}}、ライブ配信中、参加者は{{count}}人"
   },
   "header": {
-    "askAlia": "Gemiesに聞く",
+    "askAlia": "Aliaに聞く",
+    "alia": {
+      "answering": "Aliaが回答中",
+      "you": "あなた",
+      "restore": "通話に戻る",
+      "end": "通話を終了",
+      "live": "マイクがオンです",
+      "mute": "マイクをミュート",
+      "unmute": "マイクのミュートを解除",
+      "muted": "マイクはミュート中です",
+      "suggestions": {
+        "idea": {
+          "draft": "アイデアを整理するのを手伝って。何を考えているか聞いて。",
+          "text": "アイデアを形にするのを手伝って。"
+        },
+        "start": {
+          "draft": "最初の一歩を選ぶのを手伝って。何を達成したいか聞いて。",
+          "text": "どこから始めればいい？"
+        }
+      },
+      "useSuggestion": "この提案を使う"
+    },
     "hideTabs": "タブを非表示",
     "showTabs": "タブを表示",
     "refresh": "更新"
@@ -2218,7 +2391,135 @@
     "show": "表示",
     "warn": "警告を表示",
     "blur": "ぼかす",
-    "hide": "非表示"
+    "hide": "非表示",
+    "appeal": {
+      "counter": {
+        "address": "郵送先住所",
+        "claim": "申立て {{reference}}",
+        "description": "削除されたもの",
+        "email": "メールアドレス",
+        "error": {
+          "description": "10文字以上で説明してください。",
+          "email": "有効なメールアドレスを入力してください。",
+          "explanation": "20文字以上で説明してください。",
+          "generic": "異議申立て（反対通知）を提出できませんでした。もう一度お試しください。",
+          "invalid": "いくつかの項目をもう一度確認してください。",
+          "phone": "電話番号は数字、スペース、+ ( ) . - のみで入力してください。",
+          "required": "この項目を入力してください。",
+          "statement": "続けるには、この宣誓に同意してください。"
+        },
+        "explanation": "誤りだったと考える理由は何ですか？",
+        "intro": "これは著作権の申立て（17 U.S.C. § 512）を受けて削除されました。誤りまたは誤認により削除されたと考える場合は、反対通知を提出できます。",
+        "location": "掲載されていた場所（リンク、またはアプリ内の場所）",
+        "name": "お名前",
+        "phone": "電話番号",
+        "scheduled": "{{date}}に戻される予定です。",
+        "send": "反対通知を提出",
+        "sent": "反対通知を提出しました",
+        "signature": "署名：氏名（法的な正式名）",
+        "state": {
+          "filed": "反対通知を提出し、申立てをした人に送信しました。",
+          "reinstated": "コンテンツは復元されました。",
+          "suit": "申立てをした人が訴訟を起こしたため、コンテンツは削除されたままです。"
+        },
+        "statusTitle": "あなたの反対通知",
+        "timing": "申立てをした人が訴訟を起こさない限り、提出から営業日で10〜14日後にコンテンツが戻される予定です。",
+        "title": "反対通知を提出する"
+      },
+      "decision": {
+        "authority": "公的機関による命令",
+        "automated": "自動的に決定",
+        "jury": "コミュニティのレビュアーによる陪審が決定",
+        "staff": "スタッフが決定"
+      },
+      "decisionAutomated": "この決定は自動化されたシステムが行いました。",
+      "detectionAutomated": "このコンテンツは自動化されたシステムが検出しました。",
+      "error": {
+        "closed": "この決定に異議を申し立てられる期間は過ぎました。",
+        "exists": "この決定にはすでに異議を申し立てています。",
+        "generic": "異議申立てを送信できませんでした。もう一度お試しください。",
+        "notAppealable": "この決定はここでは異議を申し立てられません。",
+        "unavailable": "陪審サービスに接続できませんでした。何も送信されていません。しばらくしてからもう一度お試しください。"
+      },
+      "filedOn": "{{date}}に提出",
+      "form": {
+        "deadline": "{{date}}まで異議を申し立てられます。",
+        "intro": "コミュニティのレビュアーによる陪審があなたの異議申立てを審査します。Oxyのスタッフには届きません。",
+        "more": "レビュアーにさらに詳しく伝える（任意）",
+        "reason": "同意できない理由は何ですか？",
+        "send": "異議申立てを送信",
+        "title": "この決定に異議を申し立てる"
+      },
+      "ground": {
+        "illegal": "違法なコンテンツ",
+        "terms": "規約違反"
+      },
+      "how": "決定の方法",
+      "loadFailed": "この決定を読み込めませんでした",
+      "noEnd": "終了日はありません。",
+      "notAppealable": "この決定はここでは異議を申し立てられません",
+      "notFound": "決定が見つかりません",
+      "notFoundDesc": "別のアカウントのものかもしれません。対象のアカウントでサインインしてください。",
+      "openLink": "開く",
+      "otherWays": "ほかの異議の方法",
+      "reason": {
+        "context_missing": "背景が不足している",
+        "exception_applies": "例外が適用される",
+        "finding_incorrect": "認定が誤っている",
+        "not_responsible": "私に責任はありません",
+        "policy_misapplied": "ルールが誤って適用された",
+        "procedural_error": "手続き上の誤りがあった"
+      },
+      "redressOnly": "{{authority}}による命令です。公的機関の命令はコミュニティの陪審では審査されないため、ここでは異議を申し立てられません。",
+      "redressOnlyState": "{{authority}}（{{state}}）による命令です。公的機関の命令はコミュニティの陪審では審査されないため、ここでは異議を申し立てられません。",
+      "redressTitle": "救済を求める先",
+      "redressWhere": "異議を申し立てるには、その機関または裁判所に救済を求めてください。選択肢は下に表示されています。",
+      "reference": "参照番号 {{reference}}",
+      "restriction": {
+        "account_limited": "アカウントを制限",
+        "account_suspended": "アカウントを停止",
+        "account_terminated": "アカウントを閉鎖",
+        "content_demoted": "コンテンツの表示を減らす",
+        "content_disabled": "コンテンツを無効化",
+        "content_geo_restricted": "一部の国でコンテンツを非表示",
+        "content_removed": "コンテンツを削除",
+        "other": "制限"
+      },
+      "scope": {
+        "countries": "{{countries}}で",
+        "worldwide": "すべての場所で"
+      },
+      "scopeTitle": "場所と期間",
+      "sent": "異議申立てを送信しました",
+      "signInRequired": "この決定を見るにはサインインしてください",
+      "signInRequiredDesc": "コンテンツに関する決定は、その対象の人にだけ表示されます。",
+      "since": "{{date}}から",
+      "status": {
+        "inconclusive": "決定：明確な結果なし",
+        "open": "未決：コミュニティのレビュアーが確認しています",
+        "overturned": "決定：制限は取り消されました",
+        "upheld": "決定：制限は維持されました"
+      },
+      "statusTitle": "あなたの異議申立て",
+      "theAuthority": "命令を出した機関",
+      "timeline": {
+        "appealOpened": "異議申立てを提出",
+        "counterNoticeFiled": "反対通知を提出しました",
+        "inconclusive": "異議申立ての決定：明確な結果なし",
+        "lifted": "制限を解除",
+        "noticeReleased": "この通知があなたに届けられました",
+        "overturned": "異議申立ての決定：制限は取り消されました",
+        "reinstated": "コンテンツを復元",
+        "restricted": "制限済み",
+        "scheduled": "{{date}}に戻される予定です",
+        "suitFiled": "申立てをした人が訴訟を起こしました：コンテンツは削除されたままです",
+        "upheld": "異議申立ての決定：制限は維持されました"
+      },
+      "timelineTitle": "経過",
+      "title": "モデレーションの決定",
+      "until": "{{date}}まで。",
+      "why": "理由"
+    }
   },
   "feed": {
     "caughtUp": "すべて確認済みです。",
@@ -2311,6 +2612,11 @@
       "noContentWarning": {
         "label": "コンテンツ警告を表示しない",
         "description": "コンテンツ警告の付いた投稿をおすすめから除きます。フォロー中の相手の投稿は除きません。"
+      },
+      "lessLikeThis": {
+        "title": "表示を減らすよう指定した投稿",
+        "unavailable": "この投稿は表示できなくなりました",
+        "loadFailed": "読み込めませんでした"
       }
     },
     "interstitial": {
@@ -2345,7 +2651,19 @@
   "report": {
     "contextPlaceholder": "詳しい状況を入力してください...",
     "failed": "報告を送信できませんでした。",
-    "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。"
+    "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。",
+    "chooseReason": "報告する理由を1つ以上選択してください：",
+    "details": "詳細（任意）",
+    "submit": "報告を送信",
+    "categories": {
+      "spam": "スパム",
+      "hate_speech": "ヘイトスピーチ",
+      "harassment": "嫌がらせ・いじめ",
+      "misinformation": "誤情報",
+      "explicit_content": "露骨なコンテンツ",
+      "child_safety": "児童の安全",
+      "other": "その他"
+    }
   },
   "widgets": {
     "notifications": "通知ウィジェット",
@@ -2501,7 +2819,13 @@
     "userMuted": "@{{username}}をミュートしました",
     "thankYouReport": "コミュニティの安全を守るためのご協力ありがとうございます。",
     "failedToSubmitReport": "報告を送信できませんでした。もう一度お試しください。",
-    "readInAnotherLanguage": "別の言語で読む"
+    "readInAnotherLanguage": "別の言語で読む",
+    "lessLikeThis": "このような投稿を減らす",
+    "lessLikeThisDone": "承知しました。ご意見ありがとうございます。",
+    "lessLikeThisUndo": "元に戻す",
+    "lessLikeThisUndone": "元に戻しました。フィードを更新すると投稿が再び表示されます。",
+    "lessLikeThisFailed": "保存できませんでした。もう一度お試しください。",
+    "lessLikeThisUndoFailed": "元に戻せませんでした。もう一度お試しください。"
   },
   "replyPreferences": {
     "linear": "時系列",
@@ -2720,12 +3044,7 @@
   },
   "alia": {
     "clientContext": "この人は、投稿・返信・リスト・フィードのあるソーシャルネットワーク Mention を使っていて、あなたに助けを求めています。",
-    "onScreen": "いま表示している画面は {{path}} です。",
-    "suggestion": {
-      "news": "今日はみんな何について話している？",
-      "write": "投稿を書くのを手伝って",
-      "discover": "フォローするアカウントやトピックを提案して"
-    }
+    "onScreen": "いま表示している画面は {{path}} です。"
   },
   "communities": {
     "title": "コミュニティ",
@@ -2898,6 +3217,23 @@
     "open": "コミュニティを開く",
     "empty": "まだコミュニティはありません。"
   },
+  "videoUpload": {
+    "fromOxy": "Oxyから動画を選択",
+    "visibility": "動画を視聴できる人",
+    "onlyMe": "自分のみ",
+    "watch": "この動画は「Watch」で開きます。",
+    "clips": "この動画は「クリップ」で開きます。",
+    "discardTitle": "この動画を破棄しますか？",
+    "discardMessage": "進行中のアップロードは停止し、変更内容は失われます。",
+    "cancelled": "アップロードが停止しました。再開するか、別の動画を選択できます。",
+    "reviewReplies": "返信を表示する前に確認する",
+    "coverFrame": "現在のフレームをカバーにする",
+    "coverChosen": "カバーは{{time}}のフレームです",
+    "coverAutomatic": "自動選択のカバーを使う",
+    "coverFailed": "自動で選ばれたカバーがそのまま使われます。",
+    "scheduleRequiresPlus": "予約投稿にはMention+が必要です。",
+    "unconfirmed": "動画が公開されたか確認できませんでした。もう一度試す前に、ご自分の投稿を確認してください。"
+  },
   "videos": {
     "download": "ダウンロード",
     "downloadFailed": "この動画をダウンロードできませんでした。",
@@ -2956,7 +3292,7 @@
       "forYou": "おすすめ",
       "following": "フォロー中"
     },
-    "askAlia": "この動画についてGemiesに聞く",
+    "askAlia": "この動画についてAliaに聞く",
     "askAliaPrompt": "Mentionのこの動画について教えて：「{{title}}」（{{link}}）"
   },
   "insights": {
@@ -3098,7 +3434,8 @@
       "hashtags": "ハッシュタグ",
       "lists": "リスト",
       "saved": "保存済み",
-      "starterPacks": "スターターパック"
+      "starterPacks": "スターターパック",
+      "videos": "動画"
     },
     "sections": {
       "posts": "投稿",
@@ -3124,6 +3461,30 @@
     "suggestions": {
       "goToProfile": "@{{handle}}へ移動",
       "completeOperator": "{{prefix}}: を補完"
+    },
+    "videoFilters": {
+      "title": "フィルタ",
+      "active": "適用中のフィルタ",
+      "uploadDate": "アップロード日",
+      "duration": "長さ",
+      "orientation": "向き",
+      "sortBy": "並べ替え",
+      "anyTime": "指定なし",
+      "anyDuration": "指定なし",
+      "anyOrientation": "指定なし",
+      "short": "4 分未満",
+      "medium": "4～20 分",
+      "long": "20 分以上",
+      "hour": "1 時間以内",
+      "today": "今日",
+      "week": "今週",
+      "month": "今月",
+      "year": "今年",
+      "relevance": "関連度順",
+      "date": "アップロード日",
+      "views": "視聴回数",
+      "landscape": "横長",
+      "vertical": "縦長"
     }
   },
   "connections": {
@@ -3673,7 +4034,9 @@
     "finish": "完了",
     "interests": {
       "title": "何に興味がありますか？",
-      "description": "トピックをいくつか選んでください。フィードに反映され、すべての Oxy アプリで引き継がれます。"
+      "friends": "友達と家族",
+      "friendsHint": "「おすすめ」にフォロー中の人の投稿がより多く表示されます。",
+      "description": "トピックを選ぶと、関連するトピックやユーザーが表示されます。名前をタップするとフォローできます。"
     },
     "people": {
       "title": "フォローする人を見つけよう",
@@ -3685,14 +4048,33 @@
       "loadError": "スターターパックを読み込めませんでした。",
       "signInToFollow": "スターターパックをフォローするにはサインインしてください。",
       "followAll": "すべてフォロー",
-      "followingAll": "すべてフォロー中"
+      "followingAll": "すべてフォロー中",
+      "followNamed": "{{name}}さんをフォロー",
+      "peopleError": "おすすめを読み込めませんでした。",
+      "packMembers_other": "{{count}}件のアカウント",
+      "selected_other": "{{count}}人をフォロー予定",
+      "packMembers_one": "{{count}}件のアカウント",
+      "selected_one": "{{count}}人をフォロー予定"
     },
     "profile": {
       "title": "あなたらしく",
       "description": "写真と自己紹介を追加して、誰をフォローしているかわかるようにしましょう。",
       "heading": "あなたのプロフィール",
       "body": "写真と短い自己紹介があると、フォローを返してもらいやすくなります。設定からいつでも変更できます。",
-      "edit": "プロフィールを編集"
+      "edit": "プロフィールを編集",
+      "bioPlaceholder": "ここに自己紹介が表示されます。",
+      "photoSet": "追加済み"
+    },
+    "notNow": "今はしない",
+    "preview": "プレビュー",
+    "done": {
+      "title": "準備完了",
+      "body": "フィードの準備ができました。興味やフォローする人はいつでも変更できます。",
+      "cta": "フィードへ",
+      "topics_other": "{{count}}件のトピック",
+      "people_other": "{{count}}人",
+      "topics_one": "{{count}}件のトピック",
+      "people_one": "{{count}}人"
     }
   },
   "privateMentions": {
@@ -3848,7 +4230,15 @@
       "unavailable": "この再生リストは利用できません",
       "unavailableDetail": "非公開か、削除された可能性があります。",
       "titleField": "タイトル",
-      "visibility": "公開設定"
+      "visibility": "公開設定",
+      "edit": "再生リストを編集",
+      "delete": "再生リストを削除",
+      "deleteTitle": "この再生リストを削除しますか？",
+      "deleteMessage": "再生リストは全員に対して削除されます。動画は残ります。",
+      "failed": "この再生リストを変更できませんでした。もう一度お試しください。",
+      "moveUp": "上へ移動",
+      "moveDown": "下へ移動",
+      "remove": "{{name}} から削除"
     },
     "copyLinkAt": "{{time}} からのリンクをコピー"
   },
@@ -3867,7 +4257,11 @@
   },
   "getTheApp": {
     "scan": "スキャンしてアプリを入手",
-    "title": "アプリを入手"
+    "title": "アプリを入手",
+    "googlePlay": "Google Play で入手",
+    "install": "ウェブアプリをインストール",
+    "installFailed": "インストール画面を開けませんでした。",
+    "shareFailed": "リンクを共有できませんでした。"
   },
   "ethos": {
     "notice": {
@@ -3889,6 +4283,39 @@
       "pending": "最低スコアは {date} に {minimum} へ引き上げられます。",
       "appealHint": "誤りだと思う場合は異議を申し立てられます。",
       "appeal": "異議を申し立てる"
+    }
+  },
+  "topicContext": {
+    "label": "Mentionからの背景情報",
+    "asOf": "{{date}}時点",
+    "stat": {
+      "source": "出典",
+      "accounts": "情報源の公式アカウント",
+      "sources": "情報源",
+      "relatedPosts": "関連する投稿",
+      "noMatches": "この数値に関する投稿はまだありません。",
+      "noPosts": "情報源アカウントの投稿はまだここでは利用できません。",
+      "reports": "最新のレポート",
+      "reportsEmpty": "現在表示できるレポートはありません。",
+      "reportsError": "現在レポートを読み込めませんでした。",
+      "unavailable": "この情報は利用できません。"
+    }
+  },
+  "faircoin": {
+    "marketCap": "時価総額 {{amount}}",
+    "marketCapLabel": "時価総額",
+    "supply": "流通供給量",
+    "liquidity": "流動性",
+    "volume24h": "24時間の取引量",
+    "source": "FairCoin エクスプローラーのデータ",
+    "getFair": "FAIRを入手",
+    "chartLabel": "FairCoinの価格チャート",
+    "range": {
+      "day": "1日",
+      "week": "1週",
+      "month": "1か月",
+      "year": "1年",
+      "all": "すべて"
     }
   },
   "promotion": {

@@ -1,6 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
+import { EngagementAction } from '@oxy.so/bloom/engagement-bar';
+import { PostQuickSend } from '@/components/Post/postQuickSend';
 import { Button } from '@oxy.so/bloom/button';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@oxy.so/bloom/dropdown-menu';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
@@ -12,6 +14,11 @@ import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
 import { PostingAccessContext } from '@/hooks/useCanPost';
 import { FollowButton } from '@/components/FollowButton';
 import { Link } from '@/lib/navigation/router';
+import { LinkSurface } from '@/components/common/LinkSurface';
+import { ProfileHoverCard } from '@/components/ProfileHoverCard';
+import { LinkSurface as WebLinkSurface } from '@/components/common/LinkSurface.web';
+import VideoSearchResult from '@/components/search/VideoSearchResult';
+import PostItem from '@/components/Feed/PostItem';
 import { VideoPreviewCard, VideoPreviewGrid, VideoPreviewSkeleton } from '../VideoPreviewCard';
 import {
   VideoRecommendations,
@@ -149,11 +156,13 @@ jest.mock('../WatchTranscript', () => ({
 jest.mock('@/components/common/LinkifiedText', () => ({
   LinkifiedText: ({ text }: { text: string }) => text,
 }));
+jest.mock('@/components/Feed/PostItem', () => ({ __esModule: true, default: 'PostItem' }));
 jest.mock('@/lib/navigation/router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
   useRouter: () => ({ push: mockPush }),
 }));
 jest.mock('expo-image', () => ({ Image: () => null }));
+jest.mock('@/stores/videoMuteStore', () => ({ useVideoMuteStore: () => false }));
 jest.mock('@oxy.so/bloom/avatar', () => ({ Avatar: () => null }));
 jest.mock('@oxy.so/bloom/button', () => ({
   Button: ({ children }: { children: ReactNode }) => children,
@@ -186,12 +195,20 @@ function post(id = 'watch', overrides: Partial<HydratedPost> = {}) {
 
 let tree: ReactTestRenderer | undefined;
 
+function renderTree(element: ReactElement) {
+  if (tree) tree.update(element);
+  else tree = TestRenderer.create(element);
+}
+
 function render(element: ReactElement) {
-  act(() => {
-    if (tree) tree.update(element);
-    else tree = TestRenderer.create(element);
-  });
+  act(() => renderTree(element));
   if (!tree) throw new Error('Watch screen did not render');
+  return tree.root;
+}
+
+async function renderSuggestions(element: ReactElement) {
+  await act(async () => renderTree(element));
+  if (!tree) throw new Error('Watch suggestions did not render');
   return tree.root;
 }
 
@@ -228,6 +245,11 @@ it('shows readable titles, live counts and expanded descriptions under the playe
   expect(output()).toContain('Ride with Alice');
   expect(output()).toContain('89 views · 3 days ago');
   expect(root.findByType(Link).props.href).toBe('/@alice/watch');
+  expect(root.findAllByType(ProfileHoverCard).map((anchor) => anchor.props.username)).toEqual([
+    'alice',
+    'alice',
+    'alice',
+  ]);
   expect(root.findByType(FollowButton).props.userId).toBe('author');
   expect(output()).toContain('Show more');
   const descriptionToggle = () =>
@@ -248,17 +270,17 @@ function Rail({ current, watch = false }: { current?: HydratedPost; watch?: bool
   return <VideoSuggestions watch={watch} />;
 }
 
-it('shows suggestions without duplicating the author or replies in the wide Watch rail', () => {
+it('shows suggestions without duplicating the author or replies in the wide Watch rail', async () => {
   const video = post();
   mockQueryResult = { data: { items: [video, post('another')] } };
-  render(<Rail watch />);
+  await renderSuggestions(<Rail watch />);
   expect(tree?.toJSON()).toBeNull();
-  const root = render(<Rail watch current={video} />);
+  const root = await renderSuggestions(<Rail watch current={video} />);
   expect(output()).toContain('watch-video-rail');
   expect(root.findAllByType(Link).map((item) => item.props.href.params.id)).toEqual(['another']);
   expect(root.findAllByType(WatchVideoDetails)).toHaveLength(0);
   expect(root.findAllByType(PostActions)).toHaveLength(0);
-  render(<Rail watch />);
+  await renderSuggestions(<Rail watch />);
   expect(tree?.toJSON()).toBeNull();
 });
 
@@ -320,9 +342,24 @@ it('offers transcripts only for revealed video attachments and lazily closes on 
 
 it('shares the chosen video and snapshots the visible timestamp when opening the menu', async () => {
   const clock = createWatchClock(2);
-  const root = render(<WatchVideoDetails post={post()} clock={clock} />);
-  expect(root.findByType(DropdownMenuTrigger).props.label).toBe('videos.share');
-  expect(root.findByType(Button).props.accessibilityLabel).toBe('videos.share');
+  const options = { label: 'Send in Allo', suggestions: jest.fn() };
+  const targets = jest.fn(() => options);
+  const root = render(
+    <PostQuickSend.Provider value={targets}>
+      <WatchVideoDetails post={post()} clock={clock} />
+    </PostQuickSend.Provider>,
+  );
+  expect(root.findByType(DropdownMenuTrigger).props).toMatchObject({
+    label: 'videos.share',
+    asChild: true,
+  });
+  expect(root.findByType(EngagementAction).props.accessibilityLabel).toBe('videos.share');
+  expect(root.findByType(EngagementAction).props.quickSend).toBe(options);
+  expect(targets).toHaveBeenCalledWith('watch', 'videos.sendInAllo', {
+    surface: 'watch',
+    index: 2,
+  });
+  expect(options.suggestions).not.toHaveBeenCalled();
   expect(root.findAllByType(DropdownMenuItem)).toHaveLength(0);
   const toggle = (next: boolean) =>
     act(() => root.findByType(DropdownMenu).props.onOpenChange(next));
@@ -436,7 +473,7 @@ it('handles missing metadata and readers who can open existing replies but canno
   expect(closedRoot.findByType(PostActions).props.onReply).toBeUndefined();
 });
 
-it('requests horizontal recommendations for the current video and sorts related posts first', () => {
+it('requests horizontal recommendations for the current video and sorts related posts first', async () => {
   const current = post();
   mockUser = { id: 'reader' };
   const unrelated = post('unrelated', {
@@ -456,7 +493,7 @@ it('requests horizontal recommendations for the current video and sorts related 
     engagement: { ...current.engagement, views: null },
   });
   mockQueryResult = { data: { items: [current, unrelated, portrait, related, hidden] } };
-  const root = render(<VideoRecommendations current={current} columns={2} />);
+  const root = await renderSuggestions(<VideoRecommendations current={current} columns={2} />);
   expect(mockQueryOptions.enabled).toBe(true);
   const { signal } = new AbortController();
   mockQueryOptions.queryFn({ signal });
@@ -473,26 +510,26 @@ it('requests horizontal recommendations for the current video and sorts related 
   expect(root.findAllByType(Image)).toHaveLength(2);
   expect(output()).toContain('1:05');
 
-  render(<VideoRecommendations current={current} />);
+  await renderSuggestions(<VideoRecommendations current={current} />);
   expect(root.findAllByType(Link)).toHaveLength(3);
 });
 
-it('keeps the suggestions rail idle without an active post and supports empty, loading, and retry', () => {
+it('keeps the suggestions rail idle without an active post and supports empty, loading, and retry', async () => {
   const current = post();
   mockAuthResolved = false;
   mockQueryResult = { isPending: true };
-  const root = render(<Rail />);
+  const root = await renderSuggestions(<Rail />);
   expect(mockQueryOptions.enabled).toBe(false);
   expect(output()).not.toContain('No horizontal videos');
 
   mockAuthResolved = true;
   mockQueryResult = { data: { items: [] } };
-  render(<Rail current={current} />);
+  await renderSuggestions(<Rail current={current} />);
   expect(mockQueryOptions.enabled).toBe(true);
   expect(output()).toContain('No horizontal videos');
 
   mockQueryResult = { isError: true };
-  render(<Rail current={current} />);
+  await renderSuggestions(<Rail current={current} />);
   act(() => root.findByType(Button).props.onPress());
   expect(mockRefetch).toHaveBeenCalledTimes(1);
 });
@@ -505,6 +542,91 @@ it('links a Continue watching card to its attachment without exposing the reader
     pathname: '/watch/[id]/[mediaIndex]',
     params: { id: 'watch', mediaIndex: '0' },
   });
+});
+
+it('lets Expo own the web anchor click and forwards native activation to a pressable', () => {
+  const video = watchVideo(post(), null);
+  if (!video) throw new Error('No video');
+  const root = render(<VideoPreviewCard video={video} locale="en" t={t} />);
+  const child = root.findByType(Link).props.children;
+  expect(child.type).toBe(LinkSurface);
+  expect(child.props.accessibilityRole).toBe('link');
+  expect(child.props.onPress).toBeUndefined();
+  expect(LinkSurface).toBe(Pressable);
+  expect(WebLinkSurface).toBe(View);
+});
+
+it('opens the matching video from a mixed post and remembers the search only on activation', () => {
+  const onOpen = jest.fn();
+  const result = post('mixed', {
+    content: {
+      media: [
+        { ...horizontal, gifLike: true },
+        { ...horizontal, durationSec: 239 },
+        { ...horizontal, width: 720, height: 1280, durationSec: 240 },
+        { ...horizontal, orientation: 'landscape', durationSec: 1200 },
+      ],
+    },
+  });
+  const wide = render(
+    <VideoSearchResult
+      horizontal
+      post={result}
+      filters={{ orientation: 'landscape', duration: 'medium' }}
+      onOpen={onOpen}
+    />,
+  );
+  expect(wide.findByType(VideoPreviewCard).props.horizontal).toBe(true);
+  expect(wide.findByType(Link).props.href).toEqual({
+    pathname: '/watch/[id]/[mediaIndex]',
+    params: { id: 'mixed', mediaIndex: '3' },
+  });
+  expect(onOpen).not.toHaveBeenCalled();
+  wide.findByType(Link).props.onPress();
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  const compact = render(
+    <VideoSearchResult
+      horizontal={false}
+      post={result}
+      filters={{ orientation: 'vertical', duration: 'medium' }}
+      onOpen={onOpen}
+    />,
+  );
+  expect(compact.findByType(VideoPreviewCard).props.horizontal).toBe(false);
+  expect(compact.findByType(Link).props.href).toEqual({
+    pathname: '/clips',
+    params: { postId: 'mixed', mediaIndex: '2' },
+  });
+});
+
+it('keeps warned artwork hidden and falls back to the post without a playable matching video', () => {
+  const result = post('sensitive', {
+    content: {},
+    attachments: { media: [{ ...horizontal, durationSec: 1201 }] },
+    metadata: { ...post().metadata, spoilerText: 'Warning' },
+  });
+  const onOpen = jest.fn();
+  const root = render(
+    <VideoSearchResult
+      horizontal={false}
+      post={result}
+      filters={{ duration: 'long' }}
+      onOpen={onOpen}
+    />,
+  );
+  expect(root.findAllByType(Image)).toHaveLength(0);
+  expect(output()).toContain('Warning');
+  const fallback = render(
+    <VideoSearchResult
+      horizontal={false}
+      post={result}
+      filters={{ duration: 'short' }}
+      onOpen={onOpen}
+    />,
+  );
+  expect(fallback.findByType(PostItem).props.post).toBe(result);
+  expect(fallback.findByType(PostItem).props.onOpen).toBe(onOpen);
+  expect(fallback.findAllByType(Link)).toHaveLength(0);
 });
 
 it('routes landscape cards to Watch and clips to the feed while keeping titles and artwork readable', () => {
@@ -554,7 +676,7 @@ it('routes landscape cards to Watch and clips to the feed while keeping titles a
   expect(output()).toContain('videos.reel');
 });
 
-it('shows a boosted video’s amount on the catalogue and suggestion cards, and reads it aloud', () => {
+it('shows a boosted video’s amount on the catalogue and suggestion cards, and reads it aloud', async () => {
   const boosted = post('boosted', {
     paidPromotion: { adId: 'boost', isDonation: false },
     promotionBalance: { currency: 'EUR', amount: 1234.5 },
@@ -579,7 +701,7 @@ it('shows a boosted video’s amount on the catalogue and suggestion cards, and 
 
   mockQueryResult = { data: { items: [boosted] } };
   // The rail's rows carry no views or date: the amount stands alone there.
-  render(
+  await renderSuggestions(
     <BloomThemeProvider fonts={false}>
       <VideoRecommendations current={post()} />
     </BloomThemeProvider>,

@@ -20,6 +20,7 @@ import { useFeedPreferences } from '@/hooks/useFeedPreferences';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { ProfileCard } from '@/components/ProfileCard';
 import Feed from '@/components/Feed/Feed';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 
@@ -686,7 +687,15 @@ function CustomFeedTimelineScreen() {
 
   const listHeader = useMemo(() => {
     if (!feed) return null;
-    return <View>{tabBar}</View>;
+    return (
+      <View>
+        {/* The public lookup must never carry a private feed's title. */}
+        {feed.isPublic ? (
+          <TopicContextNotices surface="feed" query={feed.title} className="px-4" />
+        ) : null}
+        {tabBar}
+      </View>
+    );
   }, [feed, tabBar]);
 
   // A missing route param can never resolve to a feed — surface it as the same

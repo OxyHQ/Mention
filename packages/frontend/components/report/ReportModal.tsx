@@ -12,11 +12,12 @@ import { REPORT_CATEGORIES } from '@/services/reportService';
 
 export interface ReportModalProps {
   visible: boolean;
+  title?: string;
   onClose: () => void;
   onSubmit: (categories: string[], details?: string) => void;
 }
 
-export const ReportModal: React.FC<ReportModalProps> = ({ visible, onClose, onSubmit }) => {
+export const ReportModal: React.FC<ReportModalProps> = ({ visible, title, onClose, onSubmit }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
@@ -63,7 +64,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, onClose, onSu
           className="text-foreground text-lg font-bold absolute left-0 right-0 text-center"
           style={{ pointerEvents: 'none' }}
         >
-          Report Post
+          {title ?? 'Report Post'}
         </Text>
         <View style={{ width: 36, marginLeft: 'auto' }} />
       </View>
@@ -72,7 +73,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, onClose, onSu
       {/* Content */}
       <ScrollView className="px-4 pt-4 pb-2">
         <Text className="text-muted-foreground text-[15px] mb-4" style={{ lineHeight: 20 }}>
-          Select at least one reason for reporting:
+          {t('report.chooseReason', { defaultValue: 'Select at least one reason for reporting:' })}
         </Text>
 
         {/* Categories */}
@@ -94,7 +95,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, onClose, onSu
                 }}
               >
                 <Checkbox
-                  label={category.label}
+                  label={t(`report.categories.${category.id}`, { defaultValue: category.label })}
                   checked={isSelected}
                   onCheckedChange={() => toggleCategory(category.id)}
                 />
@@ -104,7 +105,10 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, onClose, onSu
         </View>
 
         {/* Details Input */}
-        <Field label="Additional details (optional)" style={{ marginBottom: 16 }}>
+        <Field
+          label={t('report.details', { defaultValue: 'Additional details (optional)' })}
+          style={{ marginBottom: 16 }}
+        >
           <Textarea
             placeholder={t('report.contextPlaceholder')}
             value={details}
@@ -128,7 +132,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, onClose, onSu
           onPress={handleCancel}
           activeOpacity={0.7}
         >
-          <Text className="text-foreground text-base font-semibold">Cancel</Text>
+          <Text className="text-foreground text-base font-semibold">
+            {t('common.cancel', { defaultValue: 'Cancel' })}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -151,7 +157,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, onClose, onSu
               color: selectedCategories.length > 0 ? '#FFFFFF' : theme.colors.textSecondary,
             }}
           >
-            Submit Report
+            {t('report.submit', { defaultValue: 'Submit Report' })}
           </Text>
         </TouchableOpacity>
       </View>

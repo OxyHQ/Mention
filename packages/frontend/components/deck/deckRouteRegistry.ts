@@ -54,7 +54,12 @@ export function createDeckRouteRegistry(modules: AsyncRouteContext) {
     }
     const path =
       `/${parts.filter((part) => !/^\(.+\)$/.test(part)).join('/')}`.replace(/\/index$/, '') || '/';
-    return [{ path, component: component(key), layouts }];
+    const route = { path, component: component(key), layouts };
+    // Restored Deck histories bypass both the Worker and native linking. Read
+    // old entries in place, preserving the history keys and scroll offsets.
+    return path === '/feeds/view'
+      ? [route, { ...route, path: '/feeds/view/[descriptor]' }]
+      : [route];
   });
 
   return {

@@ -1,3 +1,4 @@
+import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { useMemo, type ReactNode } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
@@ -159,8 +160,6 @@ export function useResolvedProfileIdentity(profile: ProfileCardData, onPress?: (
     displayName ??
     (handle.length > 0 ? undefined : t('user.unknown', { defaultValue: 'Unknown user' }));
 
-  // Resolved from the profile's own record, so a channel opens `/c/` instead of
-  // bouncing through the `/@` redirect.
   const href = profileHrefForUser(resolved);
 
   return {
@@ -196,39 +195,44 @@ export function ProfileCard({
         person={{ name: nameLabel || handle, subtitle: handle || undefined }}
         onPress={press}
         leading={
-          <View pointerEvents="none">
-            <AccountAvatar
-              account={resolved}
-              source={resolved.avatar || undefined}
-              size={size === 'sm' ? 36 : 44}
-              variant={MEDIA_VARIANT_AVATAR}
-              placeholderColor={getUserPlaceholderColor(resolved)}
-            />
-          </View>
+          <ProfileHoverCard username={handle} onPress={press}>
+            <View pointerEvents="none">
+              <AccountAvatar
+                account={resolved}
+                source={resolved.avatar || undefined}
+                size={size === 'sm' ? 36 : 44}
+                variant={MEDIA_VARIANT_AVATAR}
+                placeholderColor={getUserPlaceholderColor(resolved)}
+              />
+            </View>
+          </ProfileHoverCard>
         }
         content={
-          <View pointerEvents="none" className="flex-1 gap-0.5">
+          <View pointerEvents="box-none" className="flex-1 gap-0.5">
             {/* Identity line via the shared UserName: the name + trust /
               federated / agent / automated markers and the muted @handle line,
               consistent with every other user surface. */}
-            <UserName
-              name={nameLabel}
-              handle={handle || undefined}
-              trustScore={resolved.trustScore}
-              accountId={resolved.id}
-              isFederated={resolved.isFederated}
-              kind={resolved.kind}
-              isAgent={resolved.isAgent}
-              isAutomated={resolved.isAutomated}
-              style={IDENTITY_STYLE}
-            />
+            <ProfileHoverCard username={handle} onPress={press} style={{ maxWidth: '100%' }}>
+              <UserName
+                passThroughText
+                name={nameLabel}
+                handle={handle || undefined}
+                trustScore={resolved.trustScore}
+                accountId={resolved.id}
+                isFederated={resolved.isFederated}
+                kind={resolved.kind}
+                isAgent={resolved.isAgent}
+                isAutomated={resolved.isAutomated}
+                style={IDENTITY_STYLE}
+              />
+            </ProfileHoverCard>
             {meta ? (
-              <Text style={textStyles.handle} numberOfLines={1}>
+              <Text pointerEvents="none" style={textStyles.handle} numberOfLines={1}>
                 {meta}
               </Text>
             ) : null}
             {resolved.description ? (
-              <Text style={textStyles.bio} numberOfLines={2}>
+              <Text pointerEvents="none" style={textStyles.bio} numberOfLines={2}>
                 {resolved.description}
               </Text>
             ) : null}

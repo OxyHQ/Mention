@@ -1,3 +1,5 @@
+import { useMentionSettings } from '@/context/MentionSettingsContext';
+import { useAuth } from '@oxy.so/services/ui/client';
 import CommerceSettingsPage from './pages/commerce';
 import TipsSettingsPage from './pages/tips';
 import { RiHandCoinLine } from '@oxy.so/bloom/icons/RiHandCoinLine';
@@ -17,6 +19,7 @@ import { OxyInformation } from '@oxy.so/bloom/icons/OxyInformation';
 import { OxyListUnordered } from '@oxy.so/bloom/icons/OxyListUnordered';
 import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiPaletteLine } from '@oxy.so/bloom/icons/RiPaletteLine';
+import { OxyImage } from '@oxy.so/bloom/icons/OxyImage';
 import { OxyPlay } from '@oxy.so/bloom/icons/OxyPlay';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 import { RiUserLine } from '@oxy.so/bloom/icons/RiUserLine';
@@ -26,6 +29,7 @@ import Page2 from './pages/accessibility';
 import Page3 from './pages/appearance';
 import Page4 from './pages/connected-ai';
 import Page5 from './pages/external-media';
+import UploadQualityPage from './pages/upload-quality';
 import Page6 from './pages/fediverse/index';
 import TransparencySettingsPage from './pages/fediverse/transparency';
 import Page8 from './pages/feed';
@@ -36,6 +40,7 @@ import Page12 from './pages/live-presence';
 import Page13 from './pages/notifications/subscriptions';
 import Page14 from './pages/notifications';
 import Page15 from './pages/privacy/blocked';
+import CloseFriendsPage from './pages/privacy/close-friends';
 import Page16 from './pages/privacy/hidden-words';
 import Page17 from './pages/privacy/hide-counts';
 import Page18 from './pages/privacy/muted-lanes';
@@ -60,6 +65,8 @@ export interface MentionSettingsPages {
  */
 export function useMentionSettingsPages(): MentionSettingsPages {
   const { t } = useTranslation();
+  const { navigate } = useMentionSettings();
+  const { isAuthResolved, isAuthenticated } = useAuth();
   const pages = {
     commerce: {
       title: t('commerce.shop', { defaultValue: 'Shop' }),
@@ -98,6 +105,10 @@ export function useMentionSettingsPages(): MentionSettingsPages {
         defaultValue: 'External media',
       }),
       content: <Page5 />,
+    },
+    'upload-quality': {
+      title: t('settings.uploadQuality.title'),
+      content: <UploadQualityPage />,
     },
     fediverse: {
       title: t('fediverse.settings.title'),
@@ -144,6 +155,10 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     'privacy/blocked': {
       title: t('settings.privacy.blockedProfiles'),
       content: <Page15 />,
+    },
+    'privacy/close-friends': {
+      title: t('stories.create.closeFriendsShort'),
+      content: <CloseFriendsPage />,
     },
     'privacy/hidden-words': {
       title: t('settings.privacy.hiddenWords'),
@@ -198,18 +213,6 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       label: t('settings.title', { defaultValue: 'Settings' }),
       items: [
         {
-          key: 'commerce',
-          page: 'commerce',
-          label: pages.commerce.title,
-          icon: RiShoppingBag3Line,
-        },
-        {
-          key: 'tips',
-          page: 'tips',
-          label: pages.tips.title,
-          icon: RiHandCoinLine,
-        },
-        {
           key: 'account',
           page: 'account',
           label: pages.account.title,
@@ -220,6 +223,18 @@ export function useMentionSettingsPages(): MentionSettingsPages {
           page: 'edit-profile',
           label: pages['edit-profile'].title,
           icon: OxyEdit,
+        },
+        {
+          key: 'commerce',
+          page: 'commerce',
+          label: pages.commerce.title,
+          icon: RiShoppingBag3Line,
+        },
+        {
+          key: 'tips',
+          page: 'tips',
+          label: pages.tips.title,
+          icon: RiHandCoinLine,
         },
         {
           key: 'privacy',
@@ -300,6 +315,12 @@ export function useMentionSettingsPages(): MentionSettingsPages {
           icon: OxyPlay,
         },
         {
+          key: 'upload-quality',
+          page: 'upload-quality',
+          label: pages['upload-quality'].title,
+          icon: OxyImage,
+        },
+        {
           key: 'thread-preferences',
           page: 'thread-preferences',
           label: pages['thread-preferences'].title,
@@ -311,6 +332,18 @@ export function useMentionSettingsPages(): MentionSettingsPages {
           label: pages.language.title,
           icon: RiGlobalLine,
         },
+        // The account menu's Plus destination owns platform availability
+        // and subscription state. Leave the dialog before navigating there.
+        ...(isAuthResolved && isAuthenticated
+          ? [
+              {
+                key: 'plus',
+                label: t('sidebar.accountMenu.plus'),
+                icon: RiSparklingLine,
+                onPress: () => navigate('/plus'),
+              },
+            ]
+          : []),
         {
           key: 'about',
           page: 'about',

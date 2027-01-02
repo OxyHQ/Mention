@@ -5,8 +5,9 @@ interface BadgeResponse {
   data: { enabled: boolean; gold: boolean };
 }
 
-export function useEthosCheck(accountId: string) {
+export function useEthosCheck(accountId: string, enabled = true) {
   return useQuery({
+    enabled: enabled && !!accountId,
     queryKey: publicQueryKeys.ethosCheck(accountId),
     queryFn: async () => {
       const { publicApi } = await import('@/utils/api');

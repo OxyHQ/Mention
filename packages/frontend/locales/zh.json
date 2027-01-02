@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "股票代码标签建议",
     "hashtagSuggestions": "话题标签建议",
     "hashtagPosts_one": "{{count}} 条帖子",
     "hashtagPosts_other": "{{count}} 条帖子",
@@ -759,11 +760,6 @@
     "profile": "个人资料"
   },
   "error": {
-    "boundary": {
-      "title": "糟糕！出了点问题",
-      "message": "给你带来不便，敬请谅解。请重试。",
-      "retry": "重试"
-    },
     "fetch_trends": "加载趋势时出错"
   },
   "notification": {
@@ -838,7 +834,16 @@
     "deleted": "通知已删除",
     "settings": "通知设置",
     "signInRequired": "登录后查看你的动态",
-    "signInRequiredDesc": "登录后，提及、关注、点赞等消息会显示在这里。"
+    "signInRequiredDesc": "登录后，提及、关注、点赞等消息会显示在这里。",
+    "moderation": {
+      "decided_inconclusive": "你的申诉已决定，但没有明确结果",
+      "decided_overturned": "你的申诉成功：对你内容的限制已被撤销",
+      "decided_upheld": "你的申诉已决定：对你内容的限制予以维持",
+      "lifted": "对你内容的限制已解除",
+      "restricted": "你的内容已被限制",
+      "title": "审核",
+      "updated": "关于你内容的审核决定有更新"
+    }
   },
   "collab": {
     "inviteCollaborators": "邀请协作者",
@@ -981,7 +986,7 @@
       "openOnInstance": "在 @{{handle}} 所属的实例上打开",
       "share": "分享 @{{handle}} 的主页",
       "more": "@{{handle}} 的更多选项",
-      "askAlia": "向 Gemies 询问 @{{handle}}"
+      "askAlia": "向 Alia 询问 @{{handle}}"
     },
     "allo": {
       "notInstalled": "未安装 Allo。获取 Allo 以给 @{{handle}} 发消息，或在网页上继续。"
@@ -1207,6 +1212,7 @@
       "private": "私密",
       "followersOnly": "仅粉丝可见",
       "tagsAndMentions": "标记与提及",
+      "closeFriendsDesc": "选择哪些人可以查看你分享给密友的快拍。",
       "restrictedProfiles": "受限用户",
       "blockedProfiles": "已屏蔽的用户",
       "hiddenWords": "屏蔽词",
@@ -1364,7 +1370,16 @@
         "openPost": "打开帖子",
         "title": "点按“阅读更多”时"
       },
-      "title": "外观"
+      "title": "外观",
+      "rail": {
+        "title": "侧边栏",
+        "faircoinPrice": "FairCoin 价格",
+        "faircoinPriceDescription": "在宽屏上于时间线旁显示 FAIR 的价格。"
+      },
+      "goldEthosCheck": {
+        "title": "金色认证标记",
+        "description": "在订阅 Mention Plus 期间，以金色显示你的 Ethos 认证标记。"
+      }
     },
     "account": {
       "exportData": "导出你的数据",
@@ -1402,6 +1417,15 @@
       "username": "用户名"
     },
     "accentColor": "强调色",
+    "uploadQuality": {
+      "title": "照片上传画质",
+      "description": "标准画质的长边上限为 1280 像素，高清画质为 2560 像素。适用于从相机、快拍和分享菜单添加的受支持的 JPEG 和 PNG 照片。视频和在 Oxy 中选择的文件保持不变。",
+      "signInRequired": "登录以选择照片上传画质",
+      "choose": "选择",
+      "standard": "标准",
+      "original": "原图",
+      "hd": "高清"
+    },
     "externalMedia": {
       "title": "外部媒体偏好",
       "banner": "外部媒体可能允许网站收集有关你和你设备的信息。在你按下“播放”按钮之前，不会发送或请求任何信息。",
@@ -1562,7 +1586,7 @@
     "unknown": "未知",
     "someone": "某人",
     "close": "关闭",
-    "add": "Add",
+    "add": "添加",
     "loading": "Loading…",
     "view": "View",
     "actions": "操作",
@@ -1745,6 +1769,17 @@
     "notFound": "找不到快拍",
     "reveal": "揭晓",
     "addToStory": "添加到你的快拍",
+    "closeFriends": {
+      "edit": "编辑密友名单",
+      "search": "搜索要添加的人",
+      "description": "只有名单中的人可以查看你分享给密友的快拍。",
+      "addLabel": "将{{name}}添加到密友名单",
+      "removeLabel": "将{{name}}移出密友名单",
+      "listTitle": "密友名单（{{total}}）",
+      "empty": "暂无可显示的用户",
+      "emptyDesc": "请刷新名单，或搜索要添加的人。",
+      "full": "密友名单已满。请先移除一人，再添加其他人。"
+    },
     "create": {
       "title": "新快拍",
       "wordsPlaceholder": "开始输入…",
@@ -1755,17 +1790,155 @@
       "closeFriendsShort": "密友",
       "closeFriendsDetail": "仅你的密友名单中的人",
       "yourStoryDetail": "所有能看到你快拍的人",
+      "draftHere": "这台设备上有一份快拍草稿。",
+      "draftResume": "继续编辑草稿",
+      "draftNew": "新建快拍",
+      "draftUnavailable": "无法打开草稿。请检查文件是否仍然可用，然后重试。",
+      "draftEditing": "编辑快拍草稿",
+      "draftDetail": "每个账号可以在这台设备上保存一份快拍草稿。",
+      "draftSaved": "快拍草稿已保存到这台设备",
+      "draftReplaceTitle": "替换已保存的草稿？",
+      "draftReplaceDetail": "之前的快拍草稿将丢失。相册里的原始文件不会受影响。",
+      "draftReplace": "替换草稿",
+      "draftDiscard": "放弃更改",
       "discardTitle": "要舍弃这条快拍吗？",
       "discard": "舍弃",
       "keepEditing": "继续编辑",
       "failed": "无法分享你的快拍，请重试。",
       "shared": "你的快拍已发布",
       "sharing": "正在分享…",
-      "addCaption": "添加说明…"
-    }
+      "addCaption": "添加说明…",
+      "sticker": {
+        "location": "位置",
+        "mention": "@提及",
+        "music": "音乐",
+        "photo": "照片",
+        "gif": "GIF",
+        "addYours": "轮到你了",
+        "frames": "相框",
+        "reveal": "揭晓",
+        "addYoursMusic": "轮到你了（音乐）",
+        "questions": "提问",
+        "avatar": "头像",
+        "addYoursTemplates": "轮到你了模板",
+        "emoji": "表情回应",
+        "poll": "投票",
+        "link": "链接",
+        "slider": "表情滑块",
+        "hashtag": "#话题",
+        "countdown": "倒计时",
+        "sticker": "贴纸"
+      },
+      "full": "这条快拍无法再添加更多",
+      "stickers": "贴纸",
+      "done": "完成",
+      "pollQuestion": "问题",
+      "pollQuestionPlaceholder": "提个问题…",
+      "pollOption": "选项 {{n}}",
+      "pollAdd": "添加选项",
+      "countdownWhen": "起个名字并选择一个未来的时间",
+      "countdownName": "倒计时名称",
+      "countdownPlaceholder": "发布日",
+      "countdownDay": "日期",
+      "link": "添加链接",
+      "linkField": "example.com",
+      "hashtagPlaceholder": "#话题",
+      "questionPrompt": "问题",
+      "questionPlaceholder": "向我提问",
+      "sliderQuestion": "问题",
+      "sliderPlaceholder": "提个问题…",
+      "prompt": "话题",
+      "addYoursPlaceholder": "展示你此刻看到的",
+      "templatePlaceholder": "做出你的版本",
+      "revealPrompt": "话题",
+      "revealPlaceholder": "猜猜这是什么 👀",
+      "badLink": "这看起来不像链接",
+      "revealHint": "在有人给你发消息之前，你的快拍会保持模糊",
+      "mentionSearch": "搜索用户",
+      "placeSearch": "搜索地点",
+      "noPeople": "未找到任何人",
+      "noPlaces": "未找到地点",
+      "stopSnippet": "停止",
+      "playSnippet": "播放",
+      "addYoursMusicPlaceholder": "添加你的夏日之歌",
+      "songStart": "开始于",
+      "otherSong": "选择其他歌曲",
+      "songSearch": "搜索音乐",
+      "noSongs": "未找到歌曲",
+      "frameCaption": "说明",
+      "frameCaptionPlaceholder": "写点说明",
+      "gifs": "GIF",
+      "noAvatar": "请先添加头像",
+      "traySearch": "搜索",
+      "allStickers": "所有贴纸"
+    },
+    "addYours": {
+      "none": "成为第一个参与的人"
+    },
+    "liveRoomLabel_other": "{{name}}，正在直播，{{count}} 人参与",
+    "delete": {
+      "message": "将对所有人删除。",
+      "title": "删除这条快拍？"
+    },
+    "like": "赞",
+    "liked": "已赞",
+    "menu": {
+      "delete": "删除快拍",
+      "mute": "隐藏快拍",
+      "report": "举报快拍"
+    },
+    "muted": "你将不会再在快拍栏中看到他们的快拍",
+    "noViewers": "还没有人看过这条快拍",
+    "reactionSent": "已发送回应",
+    "replySent": "已私下发送回复",
+    "seenBy": "{{count}} 人看过",
+    "unlike": "取消赞",
+    "openProfile": "查看 {{name}} 的快拍",
+    "loadFailed": "无法加载这条快拍，请重试。",
+    "notFoundDetail": "它可能已过期，或未与你分享。",
+    "sticker": {
+      "poll": "投票",
+      "question": "问我一个问题",
+      "answer": "你的回答",
+      "answerPrivate": "只有作者能看到谁回答了问题。作者可以匿名分享你的回答。",
+      "answerSent": "回答已发送",
+      "slider": "表情滑块",
+      "average": "平均值 {{value}}",
+      "countdown": "倒计时",
+      "ended": "倒计时已结束",
+      "remind": "提醒我",
+      "unremind": "取消提醒",
+      "addYours": "轮到你了",
+      "responses": "回复",
+      "empty": "暂无回复",
+      "hide": "隐藏回复",
+      "react": "用 {{emoji}} 回应"
+    },
+    "liveRoomLabel_one": "{{name}}，正在直播，{{count}} 人参与"
   },
   "header": {
-    "askAlia": "问 Gemies",
+    "askAlia": "问 Alia",
+    "alia": {
+      "answering": "Alia 正在回答",
+      "you": "你",
+      "restore": "返回通话",
+      "end": "结束通话",
+      "live": "麦克风已开启",
+      "mute": "将麦克风静音",
+      "unmute": "取消麦克风静音",
+      "muted": "麦克风已静音",
+      "suggestions": {
+        "idea": {
+          "draft": "帮我理清一个想法。问问我心里是怎么想的。",
+          "text": "帮我把一个想法发展起来。"
+        },
+        "start": {
+          "draft": "帮我选好第一步。问问我想要达成什么。",
+          "text": "我该从哪里开始？"
+        }
+      },
+      "useSuggestion": "使用此建议"
+    },
     "hideTabs": "隐藏标签",
     "showTabs": "显示标签",
     "refresh": "刷新"
@@ -2218,7 +2391,135 @@
     "show": "显示",
     "warn": "警示",
     "blur": "模糊处理",
-    "hide": "隐藏"
+    "hide": "隐藏",
+    "appeal": {
+      "counter": {
+        "address": "邮寄地址",
+        "claim": "申诉 {{reference}}",
+        "description": "被删除的内容",
+        "email": "电子邮件",
+        "error": {
+          "description": "请至少用 10 个字符说明。",
+          "email": "请输入有效的电子邮件地址。",
+          "explanation": "请至少用 20 个字符说明。",
+          "generic": "无法提交你的反通知。请重试。",
+          "invalid": "有些字段需要再检查一下。",
+          "phone": "电话号码只能包含数字、空格以及 + ( ) . -",
+          "required": "请填写此字段。",
+          "statement": "请确认此声明以继续。"
+        },
+        "explanation": "你为什么认为这是错误？",
+        "intro": "这是在一项版权主张（17 U.S.C. § 512）之后被删除的。如果你认为它是被错误删除或被误认，可以提交反通知。",
+        "location": "它出现在哪里（链接，或应用中的位置）",
+        "name": "你的姓名",
+        "phone": "电话",
+        "scheduled": "计划于 {{date}} 恢复。",
+        "send": "提交反通知",
+        "sent": "反通知已提交",
+        "signature": "签名：你的法定全名",
+        "state": {
+          "filed": "你的反通知已提交，并已发送给提出主张的人。",
+          "reinstated": "内容已恢复。",
+          "suit": "提出主张的人已提起诉讼，因此内容保持删除状态。"
+        },
+        "statusTitle": "你的反通知",
+        "timing": "除非提出主张的人提起诉讼，内容计划在你提交后 10 到 14 个工作日恢复。",
+        "title": "提交反通知"
+      },
+      "decision": {
+        "authority": "由公共机构下令",
+        "automated": "自动决定",
+        "jury": "由社区审核员组成的陪审团决定",
+        "staff": "由工作人员决定"
+      },
+      "decisionAutomated": "此决定由自动化系统作出。",
+      "detectionAutomated": "此内容由自动化系统发现。",
+      "error": {
+        "closed": "对此决定提出申诉的期限已过。",
+        "exists": "你已经对此决定提出过申诉。",
+        "generic": "无法发送你的申诉。请重试。",
+        "notAppealable": "此决定无法在此申诉。",
+        "unavailable": "无法连接陪审团服务。没有发送任何内容：请稍后重试。"
+      },
+      "filedOn": "提交于 {{date}}",
+      "form": {
+        "deadline": "你可以在 {{date}} 之前提出申诉。",
+        "intro": "由社区审核员组成的陪审团会审阅你的申诉。它不会交给 Oxy 工作人员。",
+        "more": "向审核员补充更多说明（可选）",
+        "reason": "你为什么不同意？",
+        "send": "发送申诉",
+        "title": "对此决定提出申诉"
+      },
+      "ground": {
+        "illegal": "违法内容",
+        "terms": "违反条款"
+      },
+      "how": "决定是如何作出的",
+      "loadFailed": "无法加载此决定",
+      "noEnd": "没有结束日期。",
+      "notAppealable": "此决定无法在此申诉",
+      "notFound": "未找到决定",
+      "notFoundDesc": "它可能属于另一个账号。请使用与之相关的账号登录。",
+      "openLink": "打开",
+      "otherWays": "其他提出异议的方式",
+      "reason": {
+        "context_missing": "缺少背景信息",
+        "exception_applies": "适用例外情形",
+        "finding_incorrect": "认定有误",
+        "not_responsible": "我对此不负责",
+        "policy_misapplied": "规则被错误适用",
+        "procedural_error": "存在程序错误"
+      },
+      "redressOnly": "由 {{authority}} 下令。公共机构的命令不由社区陪审团审查，因此你无法在此申诉。",
+      "redressOnlyState": "由 {{authority}}（{{state}}）下令。公共机构的命令不由社区陪审团审查，因此你无法在此申诉。",
+      "redressTitle": "向哪里寻求救济",
+      "redressWhere": "要提出异议，请向该机构或法院寻求救济。选项列在下方。",
+      "reference": "编号 {{reference}}",
+      "restriction": {
+        "account_limited": "账号受限",
+        "account_suspended": "账号已暂停",
+        "account_terminated": "账号已关闭",
+        "content_demoted": "内容展示减少",
+        "content_disabled": "内容已停用",
+        "content_geo_restricted": "内容在部分国家/地区被隐藏",
+        "content_removed": "内容已删除",
+        "other": "限制"
+      },
+      "scope": {
+        "countries": "在 {{countries}}",
+        "worldwide": "所有地方"
+      },
+      "scopeTitle": "在哪里、持续多久",
+      "sent": "申诉已发送",
+      "signInRequired": "登录以查看此决定",
+      "signInRequiredDesc": "关于你内容的决定只会显示给相关的人。",
+      "since": "自 {{date}} 起",
+      "status": {
+        "inconclusive": "已决定：没有明确结果",
+        "open": "进行中：社区审核员正在审阅",
+        "overturned": "已决定：限制已被撤销",
+        "upheld": "已决定：限制予以维持"
+      },
+      "statusTitle": "你的申诉",
+      "theAuthority": "下令的机构",
+      "timeline": {
+        "appealOpened": "申诉已提交",
+        "counterNoticeFiled": "反通知已提交",
+        "inconclusive": "申诉已决定：没有明确结果",
+        "lifted": "限制已解除",
+        "noticeReleased": "此通知已送达给你",
+        "overturned": "申诉已决定：限制已被撤销",
+        "reinstated": "内容已恢复",
+        "restricted": "已受限",
+        "scheduled": "计划于 {{date}} 恢复",
+        "suitFiled": "提出主张的人已提起诉讼：内容保持删除状态",
+        "upheld": "申诉已决定：限制予以维持"
+      },
+      "timelineTitle": "发生了什么",
+      "title": "审核决定",
+      "until": "至 {{date}}。",
+      "why": "原因"
+    }
   },
   "feed": {
     "caughtUp": "你已看完全部内容。",
@@ -2311,6 +2612,11 @@
       "noContentWarning": {
         "label": "不推荐内容警告",
         "description": "将带有内容警告的帖子排除在推荐之外，除非你已关注作者。"
+      },
+      "lessLikeThis": {
+        "title": "你要求减少显示的帖子",
+        "unavailable": "该帖子已无法查看",
+        "loadFailed": "无法加载"
       }
     },
     "interstitial": {
@@ -2345,7 +2651,19 @@
   "report": {
     "contextPlaceholder": "补充更多说明…",
     "failed": "提交举报失败。",
-    "thankYou": "感谢你帮助维护社区安全。"
+    "thankYou": "感谢你帮助维护社区安全。",
+    "chooseReason": "请至少选择一个举报原因：",
+    "details": "补充说明（可选）",
+    "submit": "提交举报",
+    "categories": {
+      "spam": "垃圾内容",
+      "hate_speech": "仇恨言论",
+      "harassment": "骚扰或欺凌",
+      "misinformation": "虚假信息",
+      "explicit_content": "露骨内容",
+      "child_safety": "儿童安全",
+      "other": "其他"
+    }
   },
   "widgets": {
     "notifications": "通知小组件",
@@ -2501,7 +2819,13 @@
     "userMuted": "已屏蔽 @{{username}}",
     "thankYouReport": "感谢你帮助维护社区安全。",
     "failedToSubmitReport": "提交举报失败，请重试。",
-    "readInAnotherLanguage": "用其他语言阅读"
+    "readInAnotherLanguage": "用其他语言阅读",
+    "lessLikeThis": "减少此类内容",
+    "lessLikeThisDone": "好的，感谢你的反馈。",
+    "lessLikeThisUndo": "撤销",
+    "lessLikeThisUndone": "已撤销。刷新信息流后该帖子会重新出现。",
+    "lessLikeThisFailed": "保存失败，请重试。",
+    "lessLikeThisUndoFailed": "撤销失败，请重试。"
   },
   "replyPreferences": {
     "linear": "平铺",
@@ -2720,12 +3044,7 @@
   },
   "alia": {
     "clientContext": "这位用户正在使用 Mention（一个包含帖子、回复、列表和信息流的社交网络），并向你寻求帮助。",
-    "onScreen": "他们当前所在的页面是 {{path}}。",
-    "suggestion": {
-      "news": "今天大家都在聊什么？",
-      "write": "帮我写一条帖子",
-      "discover": "推荐一些值得关注的账号和话题"
-    }
+    "onScreen": "他们当前所在的页面是 {{path}}。"
   },
   "communities": {
     "title": "社区",
@@ -2898,6 +3217,23 @@
     "open": "打开社区",
     "empty": "暂无社区。"
   },
+  "videoUpload": {
+    "fromOxy": "从 Oxy 选择视频",
+    "visibility": "谁可以观看视频",
+    "onlyMe": "仅自己",
+    "watch": "此视频将在“观看”中打开。",
+    "clips": "此视频将在“短片”中打开。",
+    "discardTitle": "要放弃此视频吗？",
+    "discardMessage": "正在进行的上传将停止，你所做的更改也会丢失。",
+    "cancelled": "上传已停止。你可以继续上传，也可以选择其他视频。",
+    "reviewReplies": "回复显示前先审核",
+    "coverFrame": "将当前画面设为封面",
+    "coverChosen": "封面取自 {{time}} 处",
+    "coverAutomatic": "使用自动选择的封面",
+    "coverFailed": "视频将保留自动选择的封面。",
+    "scheduleRequiresPlus": "定时发布帖子需要 Mention+。",
+    "unconfirmed": "无法确认视频是否已发布。请先检查你的帖子，再决定是否重试。"
+  },
   "videos": {
     "download": "下载",
     "downloadFailed": "无法下载此视频。",
@@ -2956,7 +3292,7 @@
       "forYou": "为你推荐",
       "following": "已关注"
     },
-    "askAlia": "向 Gemies 询问这个视频",
+    "askAlia": "向 Alia 询问这个视频",
     "askAliaPrompt": "跟我讲讲 Mention 上的这个视频：“{{title}}”（{{link}}）"
   },
   "insights": {
@@ -3098,7 +3434,8 @@
       "hashtags": "话题标签",
       "lists": "列表",
       "saved": "收藏",
-      "starterPacks": "入门合集"
+      "starterPacks": "入门合集",
+      "videos": "视频"
     },
     "sections": {
       "posts": "帖子",
@@ -3124,6 +3461,30 @@
     "suggestions": {
       "goToProfile": "前往 @{{handle}}",
       "completeOperator": "补全 {{prefix}}："
+    },
+    "videoFilters": {
+      "title": "筛选",
+      "active": "已应用的筛选",
+      "uploadDate": "上传日期",
+      "duration": "时长",
+      "orientation": "方向",
+      "sortBy": "排序方式",
+      "anyTime": "任何时间",
+      "anyDuration": "任何时长",
+      "anyOrientation": "任何方向",
+      "short": "4 分钟以下",
+      "medium": "4-20 分钟",
+      "long": "20 分钟以上",
+      "hour": "过去 1 小时",
+      "today": "今天",
+      "week": "本周",
+      "month": "本月",
+      "year": "今年",
+      "relevance": "相关度",
+      "date": "上传日期",
+      "views": "观看次数",
+      "landscape": "横屏",
+      "vertical": "竖屏"
     }
   },
   "connections": {
@@ -3673,7 +4034,9 @@
     "finish": "完成",
     "interests": {
       "title": "你对什么感兴趣？",
-      "description": "选几个话题。它们会塑造你的信息流，并在每个 Oxy 应用中跟随你。"
+      "friends": "朋友和家人",
+      "friendsHint": "你将在“为你推荐”中看到更多你关注的人的帖子。",
+      "description": "选择话题以发现更多相关话题和用户。点按名字即可关注。"
     },
     "people": {
       "title": "找到想关注的人",
@@ -3685,14 +4048,33 @@
       "loadError": "无法加载入门合集。",
       "signInToFollow": "登录后即可关注入门合集。",
       "followAll": "全部关注",
-      "followingAll": "已全部关注"
+      "followingAll": "已全部关注",
+      "followNamed": "关注 {{name}}",
+      "peopleError": "无法加载推荐。",
+      "packMembers_other": "{{count}} 个账号",
+      "selected_other": "将关注 {{count}} 人",
+      "packMembers_one": "{{count}} 个账号",
+      "selected_one": "将关注 {{count}} 人"
     },
     "profile": {
       "title": "打造你的主页",
       "description": "添加头像和简介，让大家知道他们关注的是谁。",
       "heading": "你的个人资料",
       "body": "头像和简短的简介能让别人更愿意回关你。你可以随时在设置中修改。",
-      "edit": "编辑个人资料"
+      "edit": "编辑个人资料",
+      "bioPlaceholder": "你的简介会显示在这里。",
+      "photoSet": "已添加"
+    },
+    "notNow": "以后再说",
+    "preview": "预览",
+    "done": {
+      "title": "一切就绪",
+      "body": "你的动态已准备好。你可以随时更改兴趣和关注的人。",
+      "cta": "前往我的动态",
+      "topics_other": "{{count}} 个话题",
+      "people_other": "{{count}} 人",
+      "topics_one": "{{count}} 个话题",
+      "people_one": "{{count}} 人"
     }
   },
   "privateMentions": {
@@ -3848,7 +4230,15 @@
       "unavailable": "此播放列表不可用",
       "unavailableDetail": "它可能是私享的，或已被删除。",
       "titleField": "标题",
-      "visibility": "可见性"
+      "visibility": "可见性",
+      "edit": "编辑播放列表",
+      "delete": "删除播放列表",
+      "deleteTitle": "要删除此播放列表吗？",
+      "deleteMessage": "播放列表将对所有人删除，视频会保留。",
+      "failed": "无法更改此播放列表，请重试。",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "remove": "从 {{name}} 中移除"
     },
     "copyLinkAt": "复制 {{time}} 处的链接"
   },
@@ -3867,7 +4257,11 @@
   },
   "getTheApp": {
     "scan": "扫码获取应用",
-    "title": "获取应用"
+    "title": "获取应用",
+    "googlePlay": "从 Google Play 下载",
+    "install": "安装网页应用",
+    "installFailed": "无法打开安装提示。",
+    "shareFailed": "无法分享链接。"
   },
   "ethos": {
     "notice": {
@@ -3889,6 +4283,39 @@
       "pending": "最低分数将于 {date} 提高到 {minimum}。",
       "appealHint": "如果你认为这是误判，可以申诉。",
       "appeal": "申诉"
+    }
+  },
+  "topicContext": {
+    "label": "Mention 背景说明",
+    "asOf": "截至 {{date}}",
+    "stat": {
+      "source": "来源",
+      "accounts": "来源的官方账号",
+      "sources": "来源",
+      "relatedPosts": "相关帖子",
+      "noMatches": "暂无关于此数据的帖子。",
+      "noPosts": "此处暂时无法显示来源账号的帖子。",
+      "reports": "最新报告",
+      "reportsEmpty": "目前没有可显示的报告。",
+      "reportsError": "目前无法加载报告。",
+      "unavailable": "此信息不可用。"
+    }
+  },
+  "faircoin": {
+    "marketCap": "市值 {{amount}}",
+    "marketCapLabel": "市值",
+    "supply": "流通供应量",
+    "liquidity": "流动性",
+    "volume24h": "24 小时交易量",
+    "source": "数据来自 FairCoin 浏览器",
+    "getFair": "获取 FAIR",
+    "chartLabel": "FairCoin 价格走势图",
+    "range": {
+      "day": "1天",
+      "week": "1周",
+      "month": "1月",
+      "year": "1年",
+      "all": "全部"
     }
   },
   "promotion": {

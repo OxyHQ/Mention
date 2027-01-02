@@ -1,7 +1,10 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { isSharedPostId } from '@/lib/legacyPostLinks';
+import { Redirect, useLocalSearchParams } from '@/lib/navigation/router';
 
-/** The old URL of the reposts screen (`/p/:id/boost`): links already out there keep working. */
+/** The old URL of the reposts list. */
 export default function PostBoostRedirect() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <Redirect href={`/p/${id}/reposts` as never} />;
+  const { id } = useLocalSearchParams();
+  return (
+    <Redirect href={isSharedPostId(id) ? { pathname: '/p/[id]/reposts', params: { id } } : '/'} />
+  );
 }

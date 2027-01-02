@@ -1,5 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { usePlusOffer } from '../usePlusOffer';
+import { useMentionPlusAccess } from '../useMentionPlusAccess';
 
 const mockPlans = jest.fn();
 const mockAccess = jest.fn();
@@ -159,6 +161,8 @@ it('recognizes existing included access without a standalone offer being configu
   });
 });
 it('does not guess entitlement identity when product registration is missing', async () => {
+  mockPlans.mockClear();
+  mockAccess.mockClear();
   let read: (() => Promise<unknown>) | undefined;
   jest.isolateModules(() => {
     const config = jest.requireMock('@/config') as Record<string, string | undefined>;
@@ -182,6 +186,10 @@ it('does not guess entitlement identity when product registration is missing', a
     }
   });
   await expect(read?.()).rejects.toThrow('Sign in required');
+  // A manual refresh can call even a disabled query.
+  await expect(mockQueryOptions[0].queryFn()).resolves.toBeNull();
+  expect(mockPlans).not.toHaveBeenCalled();
+  expect(mockAccess).not.toHaveBeenCalled();
 });
 
 it('checks the exact annual binding against the approved monthly amount and keeps price query keys distinct', async () => {
@@ -246,4 +254,53 @@ it('keeps checkout unavailable while the authoritative catalogue has not arrived
   expect(mockResult.loading).toBe(false);
   expect(mockResult.offer).toEqual(mockOffer);
   expect(mockResult.purchaseAvailable).toBe(true);
+});
+
+it('reads only the session-scoped entitlement for a settings control, never the offer catalogue', async () => {
+  mockPlans.mockClear();
+  mockAccess.mockClear();
+  mockHasAccess = true;
+  function Granted() {
+    return null;
+  }
+  function Access({ enabled }: { enabled?: boolean }) {
+    return useMentionPlusAccess(useAuth(), enabled).hasAccess ? <Granted /> : null;
+  }
+  const granted = () => renderer.root.findAllByType(Granted).length === 1;
+  act(() => {
+    renderer = TestRenderer.create(<Access enabled={false} />);
+  });
+  expect(mockQueryOptions).toHaveLength(1);
+  expect(mockQueryOptions[0].enabled).toBe(false);
+  expect(granted()).toBe(false);
+  act(() => {
+    renderer.update(<Access />);
+  });
+  expect(mockQueryOptions).toHaveLength(2);
+  const access = mockQueryOptions[1];
+  expect(access.enabled).toBe(true);
+  expect(access.queryKey).toEqual(
+    expect.arrayContaining(['account-a', 'session-a', 'product', 'plus']),
+  );
+  expect(await access.queryFn()).toBe(true);
+  expect(granted()).toBe(true);
+  mockAccess.mockResolvedValueOnce({
+    subjectAccountId: 'account-a',
+    productId: 'product',
+    capabilities: [{ key: 'plus', grantIds: [] }],
+  });
+  expect(await access.queryFn()).toBe(false);
+  mockAccess.mockResolvedValueOnce({
+    subjectAccountId: 'account-a',
+    productId: 'other',
+    capabilities: [{ key: 'plus', grantIds: ['grant'] }],
+  });
+  await expect(access.queryFn()).rejects.toThrow('Account changed');
+  mockSession = '';
+  act(() => {
+    renderer.update(<Access enabled />);
+  });
+  expect(mockQueryOptions.at(-1)?.enabled).toBe(false);
+  expect(granted()).toBe(false);
+  expect(mockPlans).not.toHaveBeenCalled();
 });

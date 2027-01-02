@@ -5,6 +5,7 @@ import es from '@/locales/es.json';
 import TestRenderer, { act } from 'react-test-renderer';
 import { EngagementAction } from '@oxy.so/bloom/engagement-bar';
 
+import { PostQuickSend } from '../postQuickSend';
 import PostActions from '../PostActions';
 
 /**
@@ -41,20 +42,25 @@ void translations.init({
   initAsync: false,
 });
 
-function renderBar(props: Partial<React.ComponentProps<typeof PostActions>> = {}) {
+function renderBar(
+  props: Partial<React.ComponentProps<typeof PostActions>> = {},
+  targets?: React.ContextType<typeof PostQuickSend>,
+) {
   let renderer: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     renderer = TestRenderer.create(
-      <PostActions
-        t={translations.t}
-        engagement={{ replies: 2, likes: 3, boosts: 1, saves: 0 }}
-        onReply={noop}
-        onRepost={noop}
-        onLike={noop}
-        onSave={noop}
-        onShare={noop}
-        {...props}
-      />,
+      <PostQuickSend.Provider value={targets}>
+        <PostActions
+          t={translations.t}
+          engagement={{ replies: 2, likes: 3, boosts: 1, saves: 0 }}
+          onReply={noop}
+          onRepost={noop}
+          onLike={noop}
+          onSave={noop}
+          onShare={noop}
+          {...props}
+        />
+      </PostQuickSend.Provider>,
     );
   });
   if (!renderer) throw new Error('render produced no tree');
@@ -67,6 +73,42 @@ const action = (renderer: TestRenderer.ReactTestRenderer, label: string) =>
   ).props;
 
 describe('PostActions', () => {
+  it('opens the same lazy recipient tray from Share or Send without replacing either tap', () => {
+    const onShare = jest.fn();
+    const onSendInAllo = jest.fn();
+    const recent = jest.fn(() => []);
+    const options = { label: 'Send in Allo', recent };
+    const targets = jest.fn(() => options);
+    const renderer = renderBar({ postId: 'story', onShare, onSendInAllo }, targets);
+    const share = action(renderer, 'Share');
+    const send = action(renderer, 'Send in Allo');
+    expect(share.quickSend).toBe(options);
+    expect(send.quickSend).toBe(options);
+    expect(targets.mock.calls).toEqual([['story', 'Send in Allo', undefined]]);
+    share.onPress();
+    expect(onShare).toHaveBeenCalledTimes(1);
+    expect(onSendInAllo).not.toHaveBeenCalled();
+    send.onPress();
+    expect(onSendInAllo).toHaveBeenCalledTimes(1);
+    expect(recent).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
+  });
+
+  it('offers quick recipients even if Share is the only action for sending a link', () => {
+    const options = { label: 'Send in Allo', recent: jest.fn(() => []) };
+    const renderer = renderBar({ postId: 'only-share' }, () => options);
+    expect(action(renderer, 'Share').quickSend).toBe(options);
+    expect(options.recent).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
+  });
+
+  it('keeps the public Share tap when the viewer has no suggestions provider', () => {
+    const renderer = renderBar({ postId: 'one', onSendInAllo: noop });
+    expect(action(renderer, 'Share').quickSend).toBeUndefined();
+    expect(action(renderer, 'Share').onPress).toBe(noop);
+    act(() => renderer.unmount());
+  });
+
   it('anchors the Watch share menu in place of the ordinary Share action', () => {
     const renderer = renderBar({
       presentation: 'watch',
@@ -87,16 +129,16 @@ describe('PostActions', () => {
       presentation: 'watch',
       onSave: save,
       extraAction: (
-        <EngagementAction icon={() => null} accessibilityLabel="Ask Gemies" onPress={ask} />
+        <EngagementAction icon={() => null} accessibilityLabel="Ask Alia" onPress={ask} />
       ),
     });
     const controls = renderer.root.findAll((node) => String(node.type) === 'EngagementAction');
     expect(controls.slice(-3).map(({ props }) => props.accessibilityLabel)).toEqual([
       'Share',
-      'Ask Gemies',
+      'Ask Alia',
       'Save',
     ]);
-    action(renderer, 'Ask Gemies').onPress();
+    action(renderer, 'Ask Alia').onPress();
     action(renderer, 'Save').onPress();
     expect(ask).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledTimes(1);

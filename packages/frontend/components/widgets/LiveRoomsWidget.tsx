@@ -1,7 +1,7 @@
 import { Button } from '@oxy.so/bloom/button';
 import { Text } from '@oxy.so/bloom/typography';
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { OxyBroadcast } from '@oxy.so/bloom/icons/OxyBroadcast';
 import { RiCustomerServiceLine } from '@oxy.so/bloom/icons/RiCustomerServiceLine';
@@ -10,7 +10,8 @@ import { toast } from '@oxy.so/bloom/toast';
 import { useTranslation } from 'react-i18next';
 
 import { BaseWidget } from './BaseWidget';
-import { WidgetItemMenu, type WidgetItemMenuActions } from './WidgetItemMenu';
+import type { WidgetItemMenuActions } from './WidgetItemMenu';
+import { WidgetItemRow } from './WidgetItemRow';
 import { useTheme } from '@oxy.so/bloom/theme';
 import type { Room } from '@/lib/syraApi';
 import { useLiveRoomsStore } from '@/stores/liveRoomsStore';
@@ -50,10 +51,11 @@ const RoomRow = React.memo(function RoomRow({
   const listenerCount = room.participants?.length || 0;
 
   return (
-    <TouchableOpacity
-      className={`flex-row items-center py-1.5 web:cursor-pointer ${!isLast ? 'border-b-[0.5px] border-border' : ''}`}
+    <WidgetItemRow
       onPress={onPress}
-      activeOpacity={0.7}
+      label={room.title}
+      actions={getMenuActions(room)}
+      showBorder={!isLast}
     >
       <View className="flex-1 flex-row items-center gap-2">
         <View
@@ -76,8 +78,7 @@ const RoomRow = React.memo(function RoomRow({
           </View>
         </View>
       </View>
-      <WidgetItemMenu label={room.title} {...getMenuActions(room)} />
-    </TouchableOpacity>
+    </WidgetItemRow>
   );
 });
 

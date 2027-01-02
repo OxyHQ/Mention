@@ -15,7 +15,10 @@ jest.mock('@/utils/api', () => ({ authenticatedClient: { get: jest.fn(), post: j
 jest.mock('@oxy.so/bloom/layout', () => ({
   ScrollArea: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/chat-indicators', () => ({
+  StoryCollection: ({ children }: React.PropsWithChildren) => children,
+}));
+
 jest.mock('@oxy.so/bloom/skeleton', () => ({ Region: () => null, Circle: () => null }));
 jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { text: '#112233' } }) }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));

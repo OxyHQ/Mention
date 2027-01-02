@@ -4,13 +4,20 @@ import type { TrendEventSurface } from '@mention/shared-types';
 import { WEB_BASE_URL } from '@/config';
 import type { Trend } from '@/interfaces/Trend';
 import { reportTrendEvent } from '@/utils/feedTelemetry';
+import { cashtagSearchPath, cashtagTrendSymbol } from '@/utils/cashtags';
+
+/** The relation graph supplies only a term. A typed row owns its classification. */
+function trendPath(term: string, type?: Trend['type']) {
+  const symbol = !type || type === 'cashtag' ? cashtagTrendSymbol(term) : undefined;
+  return symbol ? cashtagSearchPath(symbol) : (`/t/${encodeURIComponent(term)}` as const);
+}
 
 /**
  * Build the canonical shareable web URL for a trend — mirrors the in-app route
  * resolved by `navigateToTrend` so the link a user shares lands on the same place.
  */
 export function buildTrendUrl(trend: Trend): string {
-  return `${WEB_BASE_URL}/t/${encodeURIComponent(trend.text)}`;
+  return `${WEB_BASE_URL}${trendPath(trend.text, trend.type)}`;
 }
 
 /**
@@ -56,7 +63,7 @@ export function useTrendNavigation() {
       });
 
       /*
-       * EVERY trend opens the trend feed, including one whose term people mostly
+       * Apart from registered symbols, trends open the trend feed, even terms mostly
        * spelled with a `#`. The hashtag screen matches the `#` form only, which
        * is a strict subset of what made the term trend, so sending a
        * hashtag-shaped trend there hid exactly the prose posts the burst was
@@ -68,7 +75,7 @@ export function useTrendNavigation() {
        * show a reader a name the server never chose. The screen resolves the
        * presentation from the term.
        */
-      router.push(`/t/${encodeURIComponent(term)}`);
+      router.push(trendPath(term, extra.type));
     },
     [router],
   );

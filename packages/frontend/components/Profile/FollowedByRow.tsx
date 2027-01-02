@@ -25,10 +25,22 @@ interface FollowedByRowProps {
  * {@link useMutualFollowers}). Tapping the row opens the connections screen on
  * the "In common" tab.
  */
-export const FollowedByRow = memo(function FollowedByRow({
+export const FollowedByRow = memo(function FollowedByRow(props: FollowedByRowProps) {
+  return useFollowedByRow(props);
+});
+
+/** An empty hover footer must be null at the slot, so the card reserves no gap. */
+export function useFollowedByRow({
   profileId,
   username,
-}: FollowedByRowProps) {
+  onNavigate,
+  compact = false,
+}: {
+  profileId?: string;
+  username: string;
+  onNavigate?: () => void;
+  compact?: boolean;
+}) {
   const router = useRouter();
   const { t } = useTranslation();
   const { mutuals, total, isPending } = useMutualFollowers(profileId);
@@ -50,7 +62,7 @@ export const FollowedByRow = memo(function FollowedByRow({
 
   // No mutuals, not signed in, or own profile -> the hook returns total 0.
   // No sample yet (including the in-flight first fetch) -> nothing to show.
-  if (total === 0 || mutuals.length === 0 || isPending) {
+  if (!profileId || total <= 0 || mutuals.length === 0 || isPending) {
     return null;
   }
 
@@ -82,8 +94,11 @@ export const FollowedByRow = memo(function FollowedByRow({
 
   return (
     <Pressable
-      className="flex-row items-center gap-2 mb-3"
-      onPress={() => router.push(`/@${username}/in-common`)}
+      className={compact ? 'flex-row items-center gap-2' : 'flex-row items-center gap-2 mb-3'}
+      onPress={() => {
+        onNavigate?.();
+        router.push(`/@${username}/in-common`);
+      }}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
@@ -94,9 +109,16 @@ export const FollowedByRow = memo(function FollowedByRow({
         total={total}
         variant={MEDIA_VARIANT_AVATAR}
       />
-      <Text className="text-muted-foreground text-[15px] shrink" numberOfLines={1}>
+      <Text
+        className={
+          compact
+            ? 'text-muted-foreground text-sm shrink'
+            : 'text-muted-foreground text-[15px] shrink'
+        }
+        numberOfLines={compact ? 2 : 1}
+      >
         {label}
       </Text>
     </Pressable>
   );
-});
+}

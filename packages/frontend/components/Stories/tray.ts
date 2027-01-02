@@ -71,6 +71,30 @@ export function firstStory(group: StoryTrayUser | undefined): StoryCursor | null
   return first ? { author: group.user.id, item: first.id } : null;
 }
 
+export interface StoryNeighbor {
+  cursor: StoryCursor;
+  /** Highlights can still be fetching this item. A cover isn't access to a story. */
+  item?: HydratedStory;
+}
+
+/** Swiping changes the person even from the middle of a reel. A tap
+ * stays in the reel until it reaches the first or last item. */
+export function adjacentStories(groups: readonly StoryTrayUser[], group: StoryTrayUser) {
+  const index = groups.indexOf(group);
+  const before = groups[index - 1];
+  const after = index < 0 ? undefined : groups[index + 1];
+  const last = before?.items.at(-1);
+  const next = firstStory(after);
+  return {
+    previousGroup: last
+      ? { cursor: { author: before.user.id, item: last.id }, item: last }
+      : undefined,
+    nextGroup: next
+      ? { cursor: next, item: after?.items.find((entry) => entry.id === next.item) }
+      : undefined,
+  };
+}
+
 /** IDs survive a refresh without silently showing an unrelated item at the same index. */
 export function storyPosition(groups: readonly StoryTrayUser[], selected: StoryCursor | null) {
   if (!selected) return null;

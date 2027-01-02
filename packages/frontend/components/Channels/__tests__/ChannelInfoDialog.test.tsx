@@ -171,10 +171,10 @@ describe('the host is inert until something asks for the explainer', () => {
 });
 
 describe('the explainer opens, steps and closes', () => {
-  it('walks all three cards forward and back, then dismisses', () => {
+  it('walks all three cards forward and back, then dismisses', async () => {
     const renderer = mount();
 
-    TestRenderer.act(() => {
+    await TestRenderer.act(async () => {
       showChannelInfo();
     });
 
@@ -205,10 +205,10 @@ describe('the explainer opens, steps and closes', () => {
     unmount(renderer);
   });
 
-  it('closes from the last card and can be opened again from the start', () => {
+  it('closes from the last card and can be opened again from the start', async () => {
     const renderer = mount();
 
-    TestRenderer.act(() => {
+    await TestRenderer.act(async () => {
       showChannelInfo();
     });
     press(renderer, COPY.next);
@@ -216,7 +216,7 @@ describe('the explainer opens, steps and closes', () => {
     press(renderer, COPY.done);
     expect(renderer.toJSON()).toBeNull();
 
-    TestRenderer.act(() => {
+    await TestRenderer.act(async () => {
       showChannelInfo();
     });
     // Reopening on card three would be the state surviving the unmount.
@@ -225,9 +225,9 @@ describe('the explainer opens, steps and closes', () => {
     unmount(renderer);
   });
 
-  it('renders real copy rather than missing keys', () => {
+  it('renders real copy rather than missing keys', async () => {
     const renderer = mount();
-    TestRenderer.act(() => {
+    await TestRenderer.act(async () => {
       showChannelInfo();
     });
 
@@ -247,9 +247,9 @@ describe('the explainer opens, steps and closes', () => {
    * in a real browser instead, at the narrowest supported viewport and in the
    * language with the longest labels.
    */
-  it('puts both buttons on one row, each taking half of it', () => {
+  it('puts both buttons on one row, each taking half of it', async () => {
     const renderer = mount();
-    TestRenderer.act(() => {
+    await TestRenderer.act(async () => {
       showChannelInfo();
     });
 

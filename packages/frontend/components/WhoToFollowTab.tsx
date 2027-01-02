@@ -69,13 +69,16 @@ export function WhoToFollowTab({
 }
 
 /** Explore › Who to follow › New: the newest people, in sign-up order. */
-export function NewUsersTab() {
+export function NewUsersTab({
+  listHeaderComponent,
+}: Pick<WhoToFollowTabProps, 'listHeaderComponent'> = {}) {
   const { t } = useTranslation();
   const query = useInfiniteNewestUsers();
   return (
     <ProfileDiscoveryList
       query={query}
       emptyTitle={t('explore.newPeople.empty')}
+      listHeaderComponent={listHeaderComponent}
       excludesFollowed={false}
     />
   );
@@ -200,28 +203,20 @@ function ProfileDiscoveryList({
     ],
   );
 
-  // The first load paints the row skeletons (the list header stays put), so the
-  // tab never swaps a centered spinner for a list and reflows.
-  if (loading && recommendations.length === 0) {
-    return (
-      <View className="flex-1">
-        {listHeader}
-        <ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />
-      </View>
-    );
-  }
-
-  if (error && recommendations.length === 0) {
-    return (
-      <ErrorDisplay
-        title={t('common.error', { defaultValue: 'Error' })}
-        message={error.message}
-        onRetry={refetch}
-        hideBackButton={true}
-        style={styles.errorContainer}
-      />
-    );
-  }
+  // Keep the same measured list and scrollable heading in every state.
+  const empty = loading ? (
+    <ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />
+  ) : error ? (
+    <ErrorDisplay
+      title={t('common.error', { defaultValue: 'Error' })}
+      message={error.message}
+      onRetry={refetch}
+      hideBackButton
+      style={styles.errorContainer}
+    />
+  ) : (
+    <EmptyState title={emptyTitle} sticker="connectionsRecommendations" />
+  );
 
   return (
     <View className="flex-1" style={styles.container}>
@@ -232,7 +227,7 @@ function ProfileDiscoveryList({
         keyExtractor={(item: ProfileData) => item.id || item.username || ''}
         ListHeaderComponent={listHeader}
         ListFooterComponent={renderFooter}
-        ListEmptyComponent={<EmptyState title={emptyTitle} sticker="connectionsRecommendations" />}
+        ListEmptyComponent={empty}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
         removeClippedSubviews={false}

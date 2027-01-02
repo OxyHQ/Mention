@@ -13,7 +13,7 @@ import { OxyArrowRightS } from '@oxy.so/bloom/icons/OxyArrowRightS';
 import { RiHand } from '@oxy.so/bloom/icons/RiHand';
 import { OxyLock } from '@oxy.so/bloom/icons/OxyLock';
 import { NotificationItem } from '@/components/notifications/NotificationItem';
-import { recoverChunkError } from '@/lib/chunkReload';
+import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { ErrorBoundary } from '@oxy.so/bloom/error-boundary';
 import { createLogger } from '@oxy.so/core/logger';
 import { notificationService } from '@/services/notificationService';
@@ -591,11 +591,6 @@ const ActivityScreen: React.FC = () => {
     return out;
   }, [listItems, t]);
 
-  const handleBoundaryError = useCallback((error: Error, errorInfo: React.ErrorInfo) => {
-    recoverChunkError(error);
-    notificationLogger.error('Error caught by boundary', error, { errorInfo });
-  }, []);
-
   const renderNotification = useCallback(
     (item: NotificationListItem) => {
       if (item.kind === 'header') {
@@ -606,12 +601,7 @@ const ActivityScreen: React.FC = () => {
         );
       }
       return (
-        <ErrorBoundary
-          title={t('error.boundary.title')}
-          message={t('error.boundary.message')}
-          retryLabel={t('error.boundary.retry')}
-          onError={handleBoundaryError}
-        >
+        <ErrorBoundary resetKey={item.key} onError={reportBoundaryError}>
           <NotificationItem
             item={item}
             onMarkAsRead={handleMarkAsRead}
@@ -624,8 +614,6 @@ const ActivityScreen: React.FC = () => {
       );
     },
     [
-      t,
-      handleBoundaryError,
       handleMarkAsRead,
       handleDelete,
       captureRowIntent,

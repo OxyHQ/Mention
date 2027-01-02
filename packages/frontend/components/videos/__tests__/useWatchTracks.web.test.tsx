@@ -39,7 +39,7 @@ it('reports a manual HLS selection while paused without discarding the buffered 
   const element = document.createElement('video');
   container.appendChild(element);
   const decoder = {
-    levels: [{ height: 360 }, { height: 720 }, { height: 1080 }],
+    levels: [{ height: 360 }, { height: 720 }, { height: 1080 }, { height: 2160 }],
     manualLevel: -1,
     get autoLevelEnabled() {
       return this.manualLevel === -1;
@@ -75,7 +75,16 @@ it('reports a manual HLS selection while paused without discarding the buffered 
   expect(mockDecoder).toHaveBeenCalledTimes(reads);
   expect(current).toBe(initial);
   expect(current.quality?.selected).toBeNull();
+  expect(current.quality?.options[0]).toEqual({ id: '3', height: 2160, label: '2160p' });
+  expect(current.videoHeight).toBeUndefined();
+  Object.defineProperty(element, 'videoHeight', { value: 720 });
+  act(() => {
+    element.dispatchEvent(new Event('resize'));
+  });
+  expect(current.videoHeight).toBe(720);
+  expect(current.quality?.selected).toBeNull();
   act(() => current.quality?.onChange('2'));
+  expect(current.videoHeight).toBe(720);
   expect(current.quality?.selected).toBe('2');
   expect(decoder.manualLevel).toBe(2);
   expect(decoder.nextLevel).toBe(1);

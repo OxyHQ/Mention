@@ -1,6 +1,6 @@
 import {
   NO_POST_SEARCH_FILTERS,
-  type PostSearchFilters,
+  type PostSearchOptions,
   postSearchParams,
 } from '@/utils/postSearchFilters';
 import type { AvatarIdentitySummary } from '@mention/shared-types';
@@ -434,15 +434,13 @@ class SearchService {
     }
   }
 
-  // Paginated posts search — `/search` keyset-paginates by `_id` behind an opaque
-  // `cursor`, returning `hasMore` + the `nextCursor` for the following page. The
-  // cursor sort (`createdAt desc`) makes paging stable, so appended pages never
-  // duplicate a prior page's rows. Drives the infinite Posts tab.
+  // Posts and Videos share the paginated endpoint. Treat the cursor as opaque:
+  // ordering by views, for example, uses a different anchor from ordering by date.
   async searchPostsPage(
     query: string,
     cursor?: string,
     signal?: AbortSignal,
-    filters: PostSearchFilters = NO_POST_SEARCH_FILTERS,
+    filters: PostSearchOptions = NO_POST_SEARCH_FILTERS,
   ): Promise<SearchPostsPage> {
     try {
       const params: Record<string, string> = {

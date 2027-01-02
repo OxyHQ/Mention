@@ -299,6 +299,9 @@ export type FollowButtonComponent = React.ComponentType<
 
 // Component props for UserName
 export interface UserNameProps {
+  /** Let the row underneath receive presses on plain text and decorative icons.
+   * Inline actions such as the trust seal keep their own targets. */
+  passThroughText?: boolean;
   name?: string | null;
   handle?: string | null;
   trustScore?: number;

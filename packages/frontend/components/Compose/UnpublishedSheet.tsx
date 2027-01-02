@@ -4,11 +4,8 @@ import { useRouter } from '@/lib/navigation/router';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@oxy.so/bloom/button';
 import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
-import { OxyClose } from '@oxy.so/bloom/icons/OxyClose';
-import { PageHeader } from '@oxy.so/bloom/page-header';
 import type { HydratedPost } from '@mention/shared-types';
 import type { Draft } from '@/hooks/useDrafts';
 import { useScheduledPosts } from '@/hooks/useScheduledPosts';
@@ -241,21 +238,6 @@ const UnpublishedSheet: React.FC<UnpublishedSheetProps> = ({
 
   return (
     <View className="flex-1 max-h-[600px] bg-background">
-      <PageHeader
-        title={t('compose.unpublished', { defaultValue: 'Unpublished' })}
-        safeArea={false}
-        actions={
-          <Button
-            appearance="subtle"
-            tone="neutral"
-            iconOnly
-            leadingIcon={OxyClose}
-            onPress={onClose}
-            accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
-          />
-        }
-      />
-
       {switchingDraft && <Text accessibilityRole="alert">{t('common.saving')}</Text>}
       <View
         pointerEvents={switchingDraft ? 'none' : 'auto'}

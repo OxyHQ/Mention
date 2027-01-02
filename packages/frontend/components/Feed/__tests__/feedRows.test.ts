@@ -94,14 +94,17 @@ function slot(kind: FeedInterstitialSlot['kind'], afterSliceKey: string): FeedIn
 const NO_BLOCKS = new Set<string>();
 
 function build(params: {
+  postFilter?: Parameters<typeof buildFeedRows>[0]['postFilter'];
   leadingPostId?: string;
   slices?: FeedPostSlice[];
   socialContexts?: NonNullable<FeedPostSlice['socialContext']>[];
   items?: HydratedPost[];
   interstitials?: FeedInterstitialSlot[];
   blockedSet?: Set<string>;
+  hiddenRecommendations?: Set<string>;
 }): FeedRow[] {
   return buildFeedRows({
+    postFilter: params.postFilter,
     leadingPostId: params.leadingPostId,
     slices: params.slices,
     socialContexts: params.socialContexts,
@@ -109,6 +112,7 @@ function build(params: {
     interstitials: params.interstitials,
     type: 'for_you',
     blockedSet: params.blockedSet ?? NO_BLOCKS,
+    hiddenRecommendations: params.hiddenRecommendations,
   });
 }
 
@@ -129,6 +133,32 @@ function layout(rows: FeedRow[]): string[] {
 }
 
 // ── Placement ───────────────────────────────────────────────────────────────
+
+describe('scoped feeds', () => {
+  it('removes unrelated posts including parents and recommendations without bypassing blocks', () => {
+    const params = {
+      postFilter: ({ id }: { id: string }) => id !== 'unrelated',
+      blockedSet: new Set(['blocked']),
+    };
+    const thread = threadSlice(['unrelated', 'matches']);
+    const rows = build({
+      ...params,
+      slices: [thread, slice('hidden', 'blocked')],
+      interstitials: [slot('suggestedUsers', thread._sliceKey)],
+    });
+    expect(layout(rows)).toEqual(['matches']);
+    expect(asPost(rows[0])).toMatchObject({ isThreadChild: false, isThreadParent: false });
+    expect(asPost(rows[0]).threadOpenId).toBeUndefined();
+    expect(
+      layout(
+        build({
+          ...params,
+          items: [post('hidden', 'blocked'), post('matches'), post('unrelated')],
+        }),
+      ),
+    ).toEqual(['matches']);
+  });
+});
 
 describe('buildFeedRows — interstitial placement', () => {
   it('splices a slot directly after its anchor slice', () => {
@@ -686,4 +716,16 @@ describe('social recommendation evidence', () => {
       expect(rows[0].kind === 'post' && rows[0].socialContext).toBeUndefined();
     }
   });
+});
+
+it('omits recommendations from flat pages and from slices before deriving thread connectors', () => {
+  const hiddenRecommendations = new Set(['a']);
+  const items = [post('a'), post('b')];
+  const slices = [threadSlice(['a', 'b'])];
+  expect(layout(build({ items, hiddenRecommendations }))).toEqual(['b']);
+  const rows = build({ slices, hiddenRecommendations });
+  expect(layout(rows)).toEqual(['b']);
+  expect(asPost(rows[0]).isThreadChild).toBeFalsy();
+  expect(layout(build({ slices }))).toEqual(['a', 'b']);
+  expect(layout(build({ items }))).toEqual(['a', 'b']);
 });

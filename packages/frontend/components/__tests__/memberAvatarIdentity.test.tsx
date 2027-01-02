@@ -22,7 +22,13 @@ jest.mock('@oxy.so/bloom/card', () => ({ Card: 'Card' }));
 jest.mock('@oxy.so/bloom/icon-circle', () => ({ IconCircle: 'IconCircle' }));
 jest.mock('@oxy.so/bloom/pressable-scale', () => ({ PressableScale: 'PressableScale' }));
 jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
-jest.mock('@oxy.so/bloom/skeleton', () => ({ Box: 'SkeletonBox' }));
+jest.mock('@oxy.so/bloom/skeleton', () => ({
+  Box: 'SkeletonBox',
+  Row: 'SkeletonRow',
+  Col: 'SkeletonCol',
+  Circle: 'SkeletonCircle',
+  Text: 'SkeletonText',
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: { card: '#fff' } }),
@@ -51,7 +57,7 @@ const bot: AvatarIdentitySummary = {
 
 it.each(['feed', 'pack'] as const)(
   '%s facepile retains a bot without a photo and legacy URL compatibility',
-  (kind) => {
+  async (kind) => {
     let tree: TestRenderer.ReactTestRenderer;
     const render = (memberProfiles?: AvatarIdentitySummary[]) =>
       kind === 'feed' ? (
@@ -75,7 +81,7 @@ it.each(['feed', 'pack'] as const)(
           }}
         />
       );
-    act(() => {
+    await act(async () => {
       tree = TestRenderer.create(render([bot]));
     });
     const group = () => tree.root.findByType('AvatarGroup' as unknown as React.ComponentType);

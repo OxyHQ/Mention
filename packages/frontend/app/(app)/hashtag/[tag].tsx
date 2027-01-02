@@ -6,6 +6,7 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Text } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import Feed from '@/components/Feed/Feed';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 import { SEO } from '@/components/SEO';
 import { WEB_BASE_URL } from '@/config';
 import { matchesServerSEOPath, readServerSEO } from '@/lib/seoHandoff';
@@ -21,7 +22,7 @@ export default function HashtagScreen() {
   const { tag } = useLocalSearchParams<{ tag: string }>();
   const { t } = useTranslation();
 
-  const hashtag = tag?.replace(/^#/, '') || '';
+  const hashtag = typeof tag === 'string' ? tag.replace(/^#/, '') : '';
   const displayTag = `#${hashtag}`;
 
   const filters = useMemo(() => ({ hashtag }), [hashtag]);
@@ -48,6 +49,7 @@ export default function HashtagScreen() {
             followingLabel="Subscribed"
           />
         </View>
+        <TopicContextNotices surface="hashtag" hashtag={hashtag} />
       </View>
     ),
     [displayTag, hashtag, textStyles],

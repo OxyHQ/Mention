@@ -131,7 +131,7 @@ const HomeScreen: React.FC = () => {
   const refreshStories = useCallback(async () => {
     if (reader) {
       await client.refetchQueries(
-        { queryKey: viewerQueryKeys.storyTray(reader), exact: true, type: 'active' },
+        { queryKey: viewerQueryKeys.storyTray(reader), type: 'active' },
         { cancelRefetch: false },
       );
     }
@@ -263,6 +263,7 @@ const HomeScreen: React.FC = () => {
         <Screen
           reselect={{ refresh: reloadCurrentTab }}
           scroll="auto"
+          scrollRestorationKey={IS_WEB ? `home:${feedIdentity}:${activeTab}` : undefined}
           header={
             <MentionHomeHeader
               refreshing={refreshing}

@@ -308,6 +308,7 @@
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
+    "cashtagSuggestions": "Sugestões de símbolos",
     "hashtagSuggestions": "Sugestões de hashtags",
     "hashtagPosts_one": "{{count}} publicação",
     "hashtagPosts_many": "{{count}} de publicações",
@@ -773,11 +774,6 @@
     "profile": "Perfil"
   },
   "error": {
-    "boundary": {
-      "title": "Ups! Algo correu mal",
-      "message": "Pedimos desculpa pelo incómodo. Tenta novamente.",
-      "retry": "Tentar novamente"
-    },
     "fetch_trends": "Erro ao carregar as tendências"
   },
   "notification": {
@@ -852,7 +848,16 @@
     "deleted": "Notificação eliminada",
     "settings": "Definições de notificações",
     "signInRequired": "Entre para ver sua atividade",
-    "signInRequiredDesc": "As menções, seguidores, gostos e mais aparecem aqui assim que iniciares sessão."
+    "signInRequiredDesc": "As menções, seguidores, gostos e mais aparecem aqui assim que iniciares sessão.",
+    "moderation": {
+      "decided_inconclusive": "Seu recurso foi decidido sem resultado claro",
+      "decided_overturned": "Seu recurso teve êxito: a restrição do seu conteúdo foi anulada",
+      "decided_upheld": "Seu recurso foi decidido: a restrição do seu conteúdo continua",
+      "lifted": "A restrição do seu conteúdo foi removida",
+      "restricted": "Seu conteúdo foi restrito",
+      "title": "Moderação",
+      "updated": "Há uma novidade sobre uma decisão de moderação do seu conteúdo"
+    }
   },
   "collab": {
     "inviteCollaborators": "Convidar colaboradores",
@@ -1000,7 +1005,7 @@
       "openOnInstance": "Abrir @{{handle}} na instância de origem",
       "share": "Partilhar o perfil de @{{handle}}",
       "more": "Mais opções para @{{handle}}",
-      "askAlia": "Perguntar ao Gemies sobre @{{handle}}"
+      "askAlia": "Perguntar à Alia sobre @{{handle}}"
     },
     "allo": {
       "notInstalled": "O Allo não está instalado. Obtenha o Allo para enviar mensagem para @{{handle}}, ou continue na web."
@@ -1228,6 +1233,7 @@
       "private": "Privado",
       "followersOnly": "Apenas seguidores",
       "tagsAndMentions": "Etiquetas e menções",
+      "closeFriendsDesc": "Escolha quem pode ver os stories que você compartilha com os Melhores amigos.",
       "restrictedProfiles": "Perfis restringidos",
       "blockedProfiles": "Perfis bloqueados",
       "hiddenWords": "Palavras ocultas",
@@ -1385,7 +1391,16 @@
         "openPost": "Abrir a publicação",
         "title": "Ao tocar em \"Ler mais\""
       },
-      "title": "Aspeto"
+      "title": "Aspeto",
+      "rail": {
+        "title": "Barra lateral",
+        "faircoinPrice": "Preço da FairCoin",
+        "faircoinPriceDescription": "Mostra o preço do FAIR ao lado da timeline em ecrãs largos."
+      },
+      "goldEthosCheck": {
+        "title": "Marca de verificação dourada",
+        "description": "Mostra a tua marca de verificação Ethos a dourado enquanto tiveres Mention Plus."
+      }
     },
     "account": {
       "exportData": "Exportar seus dados",
@@ -1424,6 +1439,15 @@
       "username": "Nome de usuário"
     },
     "accentColor": "Cor de realce",
+    "uploadQuality": {
+      "title": "Qualidade das fotos enviadas",
+      "description": "O lado maior fica limitado a 1280 px na qualidade padrão e a 2560 px em HD. Aplica-se a fotos JPEG e PNG compatíveis da câmera, dos stories e do menu Compartilhar. Os vídeos e os arquivos escolhidos no Oxy permanecem inalterados.",
+      "signInRequired": "Entre para escolher a qualidade das fotos enviadas",
+      "choose": "Escolher",
+      "standard": "Padrão",
+      "original": "Original",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "Preferências de multimédia externa",
       "banner": "A multimédia externa pode permitir que os sites recolham informação sobre ti e sobre o teu dispositivo. Não é enviada nem pedida qualquer informação até premires o botão \"reproduzir\".",
@@ -1584,7 +1608,7 @@
     "unknown": "desconhecido",
     "someone": "Alguém",
     "close": "Fechar",
-    "add": "Add",
+    "add": "Adicionar",
     "loading": "Loading…",
     "view": "View",
     "actions": "Ações",
@@ -1768,6 +1792,17 @@
     "notFound": "Story não encontrado",
     "reveal": "Revelar",
     "addToStory": "Adicionar ao teu story",
+    "closeFriends": {
+      "edit": "Editar lista de melhores amigos",
+      "search": "Buscar pessoas para adicionar",
+      "description": "Só as pessoas desta lista podem ver os stories que você compartilha com os Melhores amigos.",
+      "addLabel": "Adicionar {{name}} à lista de melhores amigos",
+      "removeLabel": "Remover {{name}} da lista de melhores amigos",
+      "listTitle": "Sua lista ({{total}})",
+      "empty": "Ninguém para mostrar",
+      "emptyDesc": "Atualize a lista ou procure alguém para adicionar.",
+      "full": "Sua lista de melhores amigos está cheia. Remova alguém para adicionar outra pessoa."
+    },
     "create": {
       "title": "Novo story",
       "wordsPlaceholder": "Comece a digitar…",
@@ -1778,17 +1813,156 @@
       "closeFriendsShort": "Melhores amigos",
       "closeFriendsDetail": "Só as pessoas da tua lista de amigos próximos",
       "yourStoryDetail": "Todas as pessoas que veem as tuas stories",
+      "draftHere": "Tens um rascunho de story neste dispositivo.",
+      "draftResume": "Retomar rascunho",
+      "draftNew": "Criar outro story",
+      "draftUnavailable": "Não foi possível abrir o rascunho. Verifica se os ficheiros ainda estão disponíveis e tenta novamente.",
+      "draftEditing": "Editar rascunho de story",
+      "draftDetail": "Podes guardar um rascunho de story por conta neste dispositivo.",
+      "draftSaved": "Rascunho de story guardado neste dispositivo",
+      "draftReplaceTitle": "Substituir o rascunho guardado?",
+      "draftReplaceDetail": "Vais perder o rascunho anterior. Os originais na tua galeria serão mantidos.",
+      "draftReplace": "Substituir rascunho",
+      "draftDiscard": "Descartar alterações",
       "discardTitle": "Descartar este story?",
       "discard": "Descartar",
       "keepEditing": "Continuar editando",
       "failed": "Não foi possível compartilhar seu story. Tente de novo.",
       "shared": "Seu story foi publicado",
       "sharing": "Compartilhando…",
-      "addCaption": "Adicionar legenda…"
+      "addCaption": "Adicionar legenda…",
+      "sticker": {
+        "location": "Localização",
+        "mention": "@menção",
+        "music": "Música",
+        "photo": "Foto",
+        "gif": "GIF",
+        "addYours": "Sua vez",
+        "frames": "Molduras",
+        "reveal": "Revelar",
+        "addYoursMusic": "Sua vez com música",
+        "questions": "Perguntas",
+        "avatar": "Avatar",
+        "addYoursTemplates": "Modelos Sua vez",
+        "emoji": "Reação com emoji",
+        "poll": "Enquete",
+        "link": "Link",
+        "slider": "Controle de emoji",
+        "hashtag": "#hashtag",
+        "countdown": "Contagem regressiva",
+        "sticker": "Figurinha"
+      },
+      "full": "Este story não aceita mais destes",
+      "stickers": "Figurinhas",
+      "done": "Concluir",
+      "pollQuestion": "Pergunta",
+      "pollQuestionPlaceholder": "Faça uma pergunta…",
+      "pollOption": "Opção {{n}}",
+      "pollAdd": "Adicionar opção",
+      "countdownWhen": "Dê um nome e escolha um horário futuro",
+      "countdownName": "Nome da contagem",
+      "countdownPlaceholder": "Dia do lançamento",
+      "countdownDay": "Dia",
+      "link": "Adicionar um link",
+      "linkField": "exemplo.com",
+      "hashtagPlaceholder": "#hashtag",
+      "questionPrompt": "Pergunta",
+      "questionPlaceholder": "Me faça uma pergunta",
+      "sliderQuestion": "Pergunta",
+      "sliderPlaceholder": "Faça uma pergunta…",
+      "prompt": "Convite",
+      "addYoursPlaceholder": "Mostre o que você vê agora",
+      "templatePlaceholder": "Deixe do seu jeito",
+      "revealPrompt": "Convite",
+      "revealPlaceholder": "Adivinhe o que é 👀",
+      "badLink": "Isso não parece um link",
+      "revealHint": "Seu story fica desfocado até alguém enviar uma mensagem para você",
+      "mentionSearch": "Pesquisar pessoas",
+      "placeSearch": "Pesquisar lugares",
+      "noPeople": "Ninguém encontrado",
+      "noPlaces": "Nenhum lugar encontrado",
+      "stopSnippet": "Parar",
+      "playSnippet": "Tocar",
+      "addYoursMusicPlaceholder": "Adicione sua música do verão",
+      "songStart": "Começa em",
+      "otherSong": "Escolher outra música",
+      "songSearch": "Pesquisar músicas",
+      "noSongs": "Nenhuma música encontrada",
+      "frameCaption": "Legenda",
+      "frameCaptionPlaceholder": "Escreva uma legenda",
+      "gifs": "GIFs",
+      "noAvatar": "Adicione uma foto de perfil primeiro",
+      "traySearch": "Pesquisar",
+      "allStickers": "Todos os stickers"
+    },
+    "addYours": {
+      "none": "Seja o primeiro a participar"
+    },
+    "liveRoomLabel_one": "{{name}}, em direto com {{count}} pessoa",
+    "liveRoomLabel_many": "{{name}}, em direto com {{count}} pessoas",
+    "liveRoomLabel_other": "{{name}}, em direto com {{count}} pessoas",
+    "delete": {
+      "message": "Ele será removido para todos.",
+      "title": "Excluir este story?"
+    },
+    "like": "Curtir",
+    "liked": "Curtido",
+    "menu": {
+      "delete": "Excluir story",
+      "mute": "Silenciar stories",
+      "report": "Denunciar story"
+    },
+    "muted": "Você não verá mais os stories dessa pessoa na sua bandeja",
+    "noViewers": "Ninguém viu este story ainda",
+    "reactionSent": "Reação enviada",
+    "replySent": "Resposta enviada em particular",
+    "seenBy": "Visto por {{count}}",
+    "unlike": "Descurtir",
+    "openProfile": "Ver stories de {{name}}",
+    "loadFailed": "Não foi possível carregar este story. Tente novamente.",
+    "notFoundDetail": "Ele pode ter expirado ou não estar compartilhado com você.",
+    "sticker": {
+      "poll": "Enquete",
+      "question": "Faça uma pergunta",
+      "answer": "Sua resposta",
+      "answerPrivate": "Só o autor pode ver quem respondeu. Ele pode compartilhar sua resposta sem seu nome.",
+      "answerSent": "Resposta enviada",
+      "slider": "Controle deslizante de emoji",
+      "average": "Média de {{value}}",
+      "countdown": "Contagem regressiva",
+      "ended": "Contagem regressiva encerrada",
+      "remind": "Lembrar-me",
+      "unremind": "Cancelar lembrete",
+      "addYours": "Sua vez",
+      "responses": "Respostas",
+      "empty": "Ainda não há respostas",
+      "hide": "Ocultar resposta",
+      "react": "Reagir com {{emoji}}"
     }
   },
   "header": {
-    "askAlia": "Pergunte ao Gemies",
+    "askAlia": "Pergunte à Alia",
+    "alia": {
+      "answering": "A Alia está respondendo",
+      "you": "Você",
+      "restore": "Voltar à chamada",
+      "end": "Encerrar chamada",
+      "live": "Microfone ligado",
+      "mute": "Silenciar o microfone",
+      "unmute": "Ativar o microfone",
+      "muted": "Microfone silenciado",
+      "suggestions": {
+        "idea": {
+          "draft": "Ajude-me a organizar uma ideia. Pergunte o que tenho em mente.",
+          "text": "Ajude-me a desenvolver uma ideia."
+        },
+        "start": {
+          "draft": "Ajude-me a escolher um primeiro passo. Pergunte o que quero alcançar.",
+          "text": "Por onde devo começar?"
+        }
+      },
+      "useSuggestion": "Usar sugestão"
+    },
     "hideTabs": "Ocultar abas",
     "showTabs": "Mostrar abas",
     "refresh": "Atualizar"
@@ -2243,7 +2417,135 @@
     "show": "Mostrar",
     "warn": "Avisar",
     "blur": "Desfocar",
-    "hide": "Ocultar"
+    "hide": "Ocultar",
+    "appeal": {
+      "counter": {
+        "address": "Endereço postal",
+        "claim": "Reclamação {{reference}}",
+        "description": "O que foi removido",
+        "email": "E-mail",
+        "error": {
+          "description": "Descreva com pelo menos 10 caracteres.",
+          "email": "Insira um endereço de e-mail válido.",
+          "explanation": "Explique com pelo menos 20 caracteres.",
+          "generic": "Não foi possível enviar sua contranotificação. Tente de novo.",
+          "invalid": "Alguns campos precisam de outra olhada.",
+          "phone": "Insira um telefone só com dígitos, espaços e + ( ) . -",
+          "required": "Preencha este campo.",
+          "statement": "Confirme esta declaração para continuar."
+        },
+        "explanation": "Por que você acredita que foi um engano?",
+        "intro": "Isto foi removido após uma reclamação de direitos autorais (17 U.S.C. § 512). Se você acredita que foi removido por engano ou por identificação errada, pode enviar uma contranotificação.",
+        "location": "Onde apareceu (um link ou o lugar no app)",
+        "name": "Seu nome",
+        "phone": "Telefone",
+        "scheduled": "A volta está prevista para {{date}}.",
+        "send": "Enviar contranotificação",
+        "sent": "Contranotificação enviada",
+        "signature": "Assinatura: seu nome legal completo",
+        "state": {
+          "filed": "Sua contranotificação foi enviada à pessoa que fez a reclamação.",
+          "reinstated": "O conteúdo foi restabelecido.",
+          "suit": "A pessoa que fez a reclamação entrou com uma ação judicial, então o conteúdo continua removido."
+        },
+        "statusTitle": "Sua contranotificação",
+        "timing": "O conteúdo deve voltar de 10 a 14 dias úteis após o envio, a menos que a pessoa que fez a reclamação entre com uma ação judicial.",
+        "title": "Enviar uma contranotificação"
+      },
+      "decision": {
+        "authority": "Determinado por uma autoridade pública",
+        "automated": "Decidido automaticamente",
+        "jury": "Decidido por um júri de revisores da comunidade",
+        "staff": "Decidido por um membro da equipe"
+      },
+      "decisionAutomated": "Um sistema automatizado tomou esta decisão.",
+      "detectionAutomated": "Um sistema automatizado encontrou este conteúdo.",
+      "error": {
+        "closed": "O prazo para recorrer desta decisão acabou.",
+        "exists": "Você já recorreu desta decisão.",
+        "generic": "Não foi possível enviar seu recurso. Tente de novo.",
+        "notAppealable": "Esta decisão não pode ser contestada aqui.",
+        "unavailable": "Não foi possível acessar o serviço do júri. Nada foi enviado: tente de novo em instantes."
+      },
+      "filedOn": "Enviado em {{date}}",
+      "form": {
+        "deadline": "Você pode recorrer até {{date}}.",
+        "intro": "Um júri de revisores da comunidade analisa seu recurso. Ele não vai para a equipe da Oxy.",
+        "more": "Conte mais aos revisores (opcional)",
+        "reason": "Por que você discorda?",
+        "send": "Enviar recurso",
+        "title": "Recorrer desta decisão"
+      },
+      "ground": {
+        "illegal": "Conteúdo ilegal",
+        "terms": "Violação dos termos"
+      },
+      "how": "Como foi decidido",
+      "loadFailed": "Não foi possível carregar esta decisão",
+      "noEnd": "Não tem data de término.",
+      "notAppealable": "Esta decisão não pode ser contestada aqui",
+      "notFound": "Decisão não encontrada",
+      "notFoundDesc": "Pode pertencer a outra conta. Entre com a conta a que ela se refere.",
+      "openLink": "Abrir",
+      "otherWays": "Outras formas de contestar",
+      "reason": {
+        "context_missing": "Falta contexto",
+        "exception_applies": "Uma exceção se aplica",
+        "finding_incorrect": "A conclusão está incorreta",
+        "not_responsible": "Não sou responsável por isto",
+        "policy_misapplied": "As regras foram aplicadas de forma errada",
+        "procedural_error": "Houve um erro de procedimento"
+      },
+      "redressOnly": "Determinado por {{authority}}. A ordem de uma autoridade pública não é analisada pelo júri da comunidade, então você não pode recorrer dela aqui.",
+      "redressOnlyState": "Determinado por {{authority}} ({{state}}). A ordem de uma autoridade pública não é analisada pelo júri da comunidade, então você não pode recorrer dela aqui.",
+      "redressTitle": "Onde buscar reparação",
+      "redressWhere": "Para contestar, busque reparação perante essa autoridade ou um tribunal. As opções estão listadas abaixo.",
+      "reference": "Referência {{reference}}",
+      "restriction": {
+        "account_limited": "Conta limitada",
+        "account_suspended": "Conta suspensa",
+        "account_terminated": "Conta encerrada",
+        "content_demoted": "Conteúdo mostrado com menos frequência",
+        "content_disabled": "Conteúdo desativado",
+        "content_geo_restricted": "Conteúdo oculto em alguns países",
+        "content_removed": "Conteúdo removido",
+        "other": "Restrição"
+      },
+      "scope": {
+        "countries": "Em {{countries}}",
+        "worldwide": "Em todo lugar"
+      },
+      "scopeTitle": "Onde e por quanto tempo",
+      "sent": "Recurso enviado",
+      "signInRequired": "Entre para ver esta decisão",
+      "signInRequiredDesc": "Uma decisão sobre seu conteúdo só é mostrada à pessoa a quem ela se refere.",
+      "since": "Desde {{date}}",
+      "status": {
+        "inconclusive": "Decidido: sem resultado claro",
+        "open": "Aberto: os revisores da comunidade estão analisando",
+        "overturned": "Decidido: a restrição foi anulada",
+        "upheld": "Decidido: a restrição foi mantida"
+      },
+      "statusTitle": "Seu recurso",
+      "theAuthority": "a autoridade que a emitiu",
+      "timeline": {
+        "appealOpened": "Recurso enviado",
+        "counterNoticeFiled": "Contranotificação enviada",
+        "inconclusive": "Recurso decidido: sem resultado claro",
+        "lifted": "Restrição removida",
+        "noticeReleased": "Este aviso foi entregue a você",
+        "overturned": "Recurso decidido: a restrição foi anulada",
+        "reinstated": "Conteúdo restabelecido",
+        "restricted": "Restrito",
+        "scheduled": "A volta está prevista para {{date}}",
+        "suitFiled": "A pessoa que fez a reclamação entrou com uma ação judicial: o conteúdo continua removido",
+        "upheld": "Recurso decidido: a restrição foi mantida"
+      },
+      "timelineTitle": "O que aconteceu",
+      "title": "Decisão de moderação",
+      "until": "Até {{date}}.",
+      "why": "Por quê"
+    }
   },
   "feed": {
     "caughtUp": "Estás em dia.",
@@ -2337,6 +2639,11 @@
       "noContentWarning": {
         "label": "Sem avisos de conteúdo",
         "description": "Mantém fora das tuas recomendações as publicações atrás de um aviso de conteúdo, exceto se segues quem as publicou."
+      },
+      "lessLikeThis": {
+        "title": "Publicações que pediu para ver menos",
+        "unavailable": "Esta publicação já não está disponível",
+        "loadFailed": "Não foi possível carregá-las"
       }
     },
     "interstitial": {
@@ -2371,7 +2678,19 @@
   "report": {
     "contextPlaceholder": "Dá mais contexto...",
     "failed": "Falha ao enviar a denúncia.",
-    "thankYou": "Obrigado por ajudares a manter a nossa comunidade segura."
+    "thankYou": "Obrigado por ajudares a manter a nossa comunidade segura.",
+    "chooseReason": "Seleciona pelo menos um motivo para a denúncia:",
+    "details": "Detalhes adicionais (opcional)",
+    "submit": "Enviar denúncia",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discurso de ódio",
+      "harassment": "Assédio ou bullying",
+      "misinformation": "Desinformação",
+      "explicit_content": "Conteúdo explícito",
+      "child_safety": "Segurança infantil",
+      "other": "Outro"
+    }
   },
   "widgets": {
     "notifications": "Widget de notificações",
@@ -2527,7 +2846,13 @@
     "userMuted": "@{{username}} foi silenciado",
     "thankYouReport": "Obrigado por ajudares a manter a nossa comunidade segura.",
     "failedToSubmitReport": "Falha ao enviar a denúncia. Tenta novamente.",
-    "readInAnotherLanguage": "Ler em outro idioma"
+    "readInAnotherLanguage": "Ler em outro idioma",
+    "lessLikeThis": "Mostrar menos como isto",
+    "lessLikeThisDone": "Entendido. Obrigado por nos dizer.",
+    "lessLikeThisUndo": "Anular",
+    "lessLikeThisUndone": "Anulado. A publicação volta quando o feed for atualizado.",
+    "lessLikeThisFailed": "Não foi possível guardar. Tente novamente.",
+    "lessLikeThisUndoFailed": "Não foi possível anular. Tente novamente."
   },
   "replyPreferences": {
     "linear": "Linear",
@@ -2746,12 +3071,7 @@
   },
   "alia": {
     "clientContext": "A pessoa está usando o Mention, uma rede social de publicações, respostas, listas e feeds, e pede a sua ajuda.",
-    "onScreen": "Ela está na tela {{path}}.",
-    "suggestion": {
-      "news": "Sobre o que todo mundo está falando hoje?",
-      "write": "Ajude-me a escrever uma publicação",
-      "discover": "Sugira contas e assuntos para seguir"
-    }
+    "onScreen": "Ela está na tela {{path}}."
   },
   "communities": {
     "title": "Comunidades",
@@ -2924,6 +3244,23 @@
     "open": "Abrir comunidade",
     "empty": "Ainda não há comunidades."
   },
+  "videoUpload": {
+    "fromOxy": "Escolher um vídeo do Oxy",
+    "visibility": "Quem pode assistir ao vídeo",
+    "onlyMe": "Só eu",
+    "watch": "Este vídeo será aberto em Watch.",
+    "clips": "Este vídeo será aberto em Clipes.",
+    "discardTitle": "Descartar este vídeo?",
+    "discardMessage": "Os envios em andamento serão interrompidos e você perderá as alterações.",
+    "cancelled": "O envio foi interrompido. Você pode retomá-lo ou escolher outro vídeo.",
+    "reviewReplies": "Revisar as respostas antes de exibi-las",
+    "coverFrame": "Usar o quadro atual como capa",
+    "coverChosen": "Capa em {{time}}",
+    "coverAutomatic": "Usar capa automática",
+    "coverFailed": "O vídeo manterá a capa automática.",
+    "scheduleRequiresPlus": "É preciso ter o Mention+ para agendar publicações.",
+    "unconfirmed": "Não foi possível confirmar a publicação do vídeo. Confira suas publicações antes de tentar de novo."
+  },
   "videos": {
     "download": "Baixar",
     "downloadFailed": "Não foi possível baixar este vídeo.",
@@ -2983,7 +3320,7 @@
       "forYou": "Para ti",
       "following": "A seguir"
     },
-    "askAlia": "Perguntar ao Gemies sobre este vídeo",
+    "askAlia": "Perguntar à Alia sobre este vídeo",
     "askAliaPrompt": "Fala-me deste vídeo no Mention: «{{title}}» ({{link}})"
   },
   "insights": {
@@ -3126,7 +3463,8 @@
       "hashtags": "Hashtags",
       "lists": "Listas",
       "saved": "Guardados",
-      "starterPacks": "Pacotes iniciais"
+      "starterPacks": "Pacotes iniciais",
+      "videos": "Vídeos"
     },
     "sections": {
       "posts": "Publicações",
@@ -3152,6 +3490,30 @@
     "suggestions": {
       "goToProfile": "Ir para @{{handle}}",
       "completeOperator": "Completar {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filtros",
+      "active": "Filtros aplicados",
+      "uploadDate": "Data de envio",
+      "duration": "Duração",
+      "orientation": "Orientação",
+      "sortBy": "Ordenar por",
+      "anyTime": "Qualquer data",
+      "anyDuration": "Qualquer duração",
+      "anyOrientation": "Qualquer orientação",
+      "short": "Menos de 4 minutos",
+      "medium": "De 4 a 20 minutos",
+      "long": "Mais de 20 minutos",
+      "hour": "Última hora",
+      "today": "Hoje",
+      "week": "Esta semana",
+      "month": "Este mês",
+      "year": "Este ano",
+      "relevance": "Relevância",
+      "date": "Data de envio",
+      "views": "Visualizações",
+      "landscape": "Horizontal",
+      "vertical": "Vertical"
     }
   },
   "connections": {
@@ -3707,26 +4069,51 @@
     "finish": "Concluir",
     "interests": {
       "title": "O que te interessa?",
-      "description": "Escolha alguns temas. Eles moldam seu feed e acompanham você em todos os apps da Oxy."
+      "friends": "Amigos e família",
+      "friendsHint": "Em «Para você», você verá mais publicações de quem segue.",
+      "description": "Escolha um tema para descobrir outros temas e pessoas. Toque em um nome para seguir a pessoa."
     },
     "people": {
       "title": "Encontre pessoas para seguir",
-      "description": "Siga um starter pack com um toque, ou escolha as pessoas uma a uma.",
-      "packsTitle": "Starter packs",
+      "description": "Siga um pacote inicial com um toque, ou escolha as pessoas uma a uma.",
+      "packsTitle": "Kits iniciais",
       "suggestionsTitle": "Pessoas de que você pode gostar",
       "packsDescription": "Siga um grupo inteiro de uma vez.",
       "suggestionsDescription": "Contas escolhidas com base nos seus interesses.",
       "loadError": "Não foi possível carregar os pacotes iniciais.",
       "signInToFollow": "Entre para seguir um pacote inicial.",
       "followAll": "Seguir todos",
-      "followingAll": "Seguindo todos"
+      "followingAll": "Seguindo todos",
+      "followNamed": "Seguir {{name}}",
+      "peopleError": "Não foi possível carregar as sugestões.",
+      "packMembers_one": "{{count}} conta",
+      "packMembers_other": "{{count}} contas",
+      "selected_one": "{{count}} para seguir",
+      "selected_other": "{{count}} para seguir",
+      "packMembers_many": "{{count}} de contas",
+      "selected_many": "{{count}} para seguir"
     },
     "profile": {
       "title": "Deixe com a sua cara",
       "description": "Adicione uma foto e uma bio para que as pessoas saibam quem estão seguindo.",
       "heading": "Seu perfil",
       "body": "Uma foto e uma bio curta ajudam as pessoas a seguir você de volta. Você pode mudá-las a qualquer momento nos Ajustes.",
-      "edit": "Editar perfil"
+      "edit": "Editar perfil",
+      "bioPlaceholder": "A sua biografia aparecerá aqui.",
+      "photoSet": "Adicionada"
+    },
+    "notNow": "Agora não",
+    "preview": "Pré-visualização",
+    "done": {
+      "title": "Tudo pronto",
+      "body": "O seu feed está pronto. Pode mudar os seus interesses e quem segue quando quiser.",
+      "cta": "Ir para o meu feed",
+      "topics_one": "{{count}} tema",
+      "topics_other": "{{count}} temas",
+      "people_one": "{{count}} pessoa",
+      "people_other": "{{count}} pessoas",
+      "topics_many": "{{count}} de temas",
+      "people_many": "{{count}} de pessoas"
     }
   },
   "privateMentions": {
@@ -3883,7 +4270,15 @@
       "unavailable": "Esta playlist não está disponível",
       "unavailableDetail": "Ela pode ser privada ou foi excluída.",
       "titleField": "Título",
-      "visibility": "Visibilidade"
+      "visibility": "Visibilidade",
+      "edit": "Editar playlist",
+      "delete": "Excluir playlist",
+      "deleteTitle": "Excluir esta playlist?",
+      "deleteMessage": "A playlist é excluída para todos. Os vídeos continuam.",
+      "failed": "Não foi possível alterar esta playlist. Tente de novo.",
+      "moveUp": "Mover para cima",
+      "moveDown": "Mover para baixo",
+      "remove": "Remover de {{name}}"
     },
     "copyLinkAt": "Copiar link em {{time}}"
   },
@@ -3902,7 +4297,11 @@
   },
   "getTheApp": {
     "scan": "Escaneie para baixar o app",
-    "title": "Baixe o app"
+    "title": "Baixe o app",
+    "googlePlay": "Transferir no Google Play",
+    "install": "Instalar a aplicação web",
+    "installFailed": "Não foi possível abrir a janela de instalação.",
+    "shareFailed": "Não foi possível partilhar a ligação."
   },
   "ethos": {
     "notice": {
@@ -3924,6 +4323,39 @@
       "pending": "O mínimo sobe para {minimum} em {date}.",
       "appealHint": "Se acha que é um engano, pode recorrer.",
       "appeal": "Recorrer"
+    }
+  },
+  "topicContext": {
+    "label": "Contexto do Mention",
+    "asOf": "Em {{date}}",
+    "stat": {
+      "source": "Fonte",
+      "accounts": "Contas oficiais das fontes",
+      "sources": "Fontes",
+      "relatedPosts": "Publicações relacionadas",
+      "noMatches": "Ainda não há publicações sobre este número.",
+      "noPosts": "Ainda não há publicações das contas da fonte disponíveis aqui.",
+      "reports": "Últimos relatórios",
+      "reportsEmpty": "Não há relatórios para mostrar agora.",
+      "reportsError": "Não foi possível carregar os relatórios agora.",
+      "unavailable": "Esta informação não está disponível."
+    }
+  },
+  "faircoin": {
+    "marketCap": "Capitalização {{amount}}",
+    "marketCapLabel": "Capitalização de mercado",
+    "supply": "Oferta em circulação",
+    "liquidity": "Liquidez",
+    "volume24h": "Volume 24 h",
+    "source": "Dados do explorador da FairCoin",
+    "getFair": "Obter FAIR",
+    "chartLabel": "Gráfico do preço da FairCoin",
+    "range": {
+      "day": "1D",
+      "week": "1S",
+      "month": "1M",
+      "year": "1A",
+      "all": "TUDO"
     }
   },
   "promotion": {

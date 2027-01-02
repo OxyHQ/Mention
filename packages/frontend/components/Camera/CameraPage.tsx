@@ -14,7 +14,7 @@ import { Screen } from '@oxy.so/bloom/screen';
 import { useTabPager } from '@oxy.so/bloom/tab-pager';
 import { usePostsStore } from '@/stores/postsStore';
 import { setPendingShareMedia } from '@/utils/pendingShareMedia';
-import { buildCapturePost } from '@/utils/postBuilder';
+import { buildCapturePost } from '@/utils/buildCapturePost';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 import { PostingRestricted } from '@/components/Trust/PostingRestricted';
 import { useCanPost } from '@/hooks/useCanPost';

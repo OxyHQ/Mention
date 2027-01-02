@@ -16,6 +16,7 @@ jest.mock('@oxy.so/bloom/screen', () => ({
     </>
   ),
 }));
+import { Platform } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 const mockPush = jest.fn();
@@ -56,20 +57,20 @@ function renderAt(pathname: string): TabsProps {
   act(() => {
     renderer = TestRenderer.create(<ExploreLayout />);
   });
-  // A native Feed may own the whole top inset. Siblings of Slot have no
-  // clearance of their own, so the strip belongs in the measured header.
   const header = renderer.root.findByType(PageHeader);
-  expect(renderer.root.findAllByType(Tabs)).toHaveLength(1);
   expect(header.props.presentation).toBe('bar');
-  expect(header.props.tabs.type).toBe(Tabs);
+  expect(header.props.tabs).toBeUndefined();
   expect(header.props.accessory).toBeUndefined();
-  const { value, onValueChange, pressOpenTab } = header.findByType(Tabs).props;
+  const { value, onValueChange, pressOpenTab } = renderer.root.findByType(Tabs).props;
   return { value, onValueChange, pressOpenTab };
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.replaceProperty(Platform, 'OS', 'web');
 });
+
+afterEach(() => jest.restoreAllMocks());
 
 describe('Explore tabs', () => {
   it('selects the tab whose route is the current page', () => {

@@ -7,7 +7,7 @@ import type { HydratedStory } from '@mention/shared-types/story';
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { authenticatedClient } from '@/utils/api';
 import StoryArchiveScreen from '@/app/(app)/stories/archive';
-import { StoryThumbnail } from '../ArchiveGrid';
+import { StoryThumbnail } from '../StoryThumbnail';
 import StoryDialog from '../StoryDialog';
 
 const mockAuth = {

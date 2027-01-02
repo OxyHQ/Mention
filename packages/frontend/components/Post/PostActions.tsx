@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
+import { OxyEyeOff } from '@oxy.so/bloom/icons/OxyEyeOff';
 import { OxyDotsHorizontal } from '@oxy.so/bloom/icons/OxyDotsHorizontal';
 import { OxyInformation } from '@oxy.so/bloom/icons/OxyInformation';
 import type { TFunction } from 'i18next';
@@ -59,6 +60,7 @@ interface Props {
   onLike: () => boolean | undefined;
   onSave: () => void;
   onShare: () => void;
+  onShowLess?: () => void;
   /** A screen may anchor a share menu in place of the default one-tap action. */
   shareAction?: React.ReactElement;
   /**
@@ -103,6 +105,7 @@ const PostActions: React.FC<Props> = ({
   onLike,
   onSave,
   onShare,
+  onShowLess,
   shareAction,
   onSendInAllo,
   postId,
@@ -117,7 +120,7 @@ const PostActions: React.FC<Props> = ({
   isTranslating,
 }) => {
   const sendLabel = t('videos.sendInAllo');
-  const quickSend = usePostQuickSend(onSendInAllo ? postId : undefined, sendLabel, clipIndex);
+  const quickSend = usePostQuickSend(postId, sendLabel, clipIndex);
   const likes = engagement?.likes ?? 0;
   const video = presentation === 'video';
   const watch = presentation === 'watch';
@@ -162,6 +165,14 @@ const PostActions: React.FC<Props> = ({
                 {onPostInfo ? (
                   <DropdownMenuItem leading={<OxyInformation size="sm" />} onPress={onPostInfo}>
                     {t('promotion.postInfo')}
+                  </DropdownMenuItem>
+                ) : null}
+                {onShowLess ? (
+                  <DropdownMenuItem
+                    leading={<OxyEyeOff width={20} height={20} />}
+                    onPress={onShowLess}
+                  >
+                    {t('postActions.lessLikeThis')}
                   </DropdownMenuItem>
                 ) : null}
               </DropdownMenuContent>
@@ -248,6 +259,7 @@ const PostActions: React.FC<Props> = ({
           <EngagementAction
             icon={ShareIcon}
             accessibilityLabel={t('videos.share')}
+            quickSend={quickSend}
             onPress={onShare}
           />
         ))}

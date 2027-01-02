@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useDialogHeader } from '@oxy.so/bloom/dialog';
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import UnpublishedSheet from '../UnpublishedSheet';
@@ -67,19 +68,47 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/page-header', () => {
-  const react = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  return { PageHeader: () => react.createElement(View) };
-});
-
+jest.mock('@oxy.so/bloom/dialog', () => ({ useDialogHeader: jest.fn() }));
 jest.mock('@oxy.so/bloom/button', () => {
   const { TouchableOpacity } = jest.requireActual('react-native');
-  return { Button: TouchableOpacity };
+  return {
+    Button: ({
+      children,
+      accessibilityLabel,
+      onPress,
+    }: {
+      children: string;
+      accessibilityLabel?: string;
+      onPress: () => void;
+    }) => (
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? children}
+        onPress={onPress}
+      />
+    ),
+  };
 });
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
 
-jest.mock('@oxy.so/bloom/icons', () => ({ RiCloseLine: () => null }));
+jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ user: { id: 'author' } }) }));
+jest.mock('@oxy.so/core', () => ({ getNormalizedUserHandle: () => 'author' }));
+jest.mock('@/hooks/usePrivateMediaUrls', () => ({ usePrivateMediaUrls: () => jest.fn() }));
+jest.mock('@/utils/draftPreview', () => ({
+  draftToPreviewPost: ({ draft }: { draft: { id: string } }) => ({
+    post: draft,
+    remainingThreadItems: 0,
+  }),
+}));
+jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
+jest.mock('../serverDraftActions', () => ({ otherDraftLanguages: () => [] }));
+jest.mock('@/components/Feed/PostItem', () => {
+  const { Text: RNText } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: ({ post }: { post: { id: string } }) => <RNText>{`PREVIEW ${post.id}`}</RNText>,
+  };
+});
 
 jest.mock('@/hooks/useScheduledPosts', () => ({
   useScheduledPosts: () => mockScheduled,
@@ -97,7 +126,7 @@ jest.mock('../DraftsList', () => {
     // The real list reads its rows from `useDraftsList`; here it only has to
     // hand the sheet a device draft and an account draft to act on.
     default: (props: {
-      onPreviewDraft: (draft: { id: string }) => void;
+      onPreviewDraft: (draft: { id: string; mediaIds: [] }) => void;
       onLoadDraft: (draft: { id: string }) => void;
       onPreviewServerDraft: (post: { id: string }) => void;
       onEditServerDraft: (post: { id: string }) => void;
@@ -128,7 +157,7 @@ jest.mock('../DraftsList', () => {
           key: 'preview',
           accessibilityRole: 'button',
           accessibilityLabel: 'draft-row',
-          onPress: () => props.onPreviewDraft({ id: 'draft-1' }),
+          onPress: () => props.onPreviewDraft({ id: 'draft-1', mediaIds: [] }),
         }),
       ),
   };
@@ -167,92 +196,11 @@ jest.mock('../ScheduledPostsList', () => {
   };
 });
 
-jest.mock('../ServerDraftPreview', () => {
-  const react = jest.requireActual('react');
-  const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: (props: { post: { id: string }; onBack: () => void; onEdit: () => void }) =>
-      react.createElement(
-        View,
-        null,
-        react.createElement(
-          TouchableOpacity,
-          {
-            key: 'back',
-            accessibilityRole: 'button',
-            accessibilityLabel: 'server-draft-back',
-            onPress: props.onBack,
-          },
-          react.createElement(RNText, null, `SERVER DRAFT PREVIEW ${props.post.id}`),
-        ),
-        react.createElement(TouchableOpacity, {
-          key: 'edit',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'server-draft-preview-edit',
-          onPress: props.onEdit,
-        }),
-      ),
-  };
-});
-
-jest.mock('../DraftPreview', () => {
-  const react = jest.requireActual('react');
-  const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: (props: { draft: { id: string }; onBack: () => void; onEdit: () => void }) =>
-      react.createElement(
-        View,
-        null,
-        react.createElement(
-          TouchableOpacity,
-          {
-            key: 'back',
-            accessibilityRole: 'button',
-            accessibilityLabel: 'draft-back',
-            onPress: props.onBack,
-          },
-          react.createElement(RNText, null, `DRAFT PREVIEW ${props.draft.id}`),
-        ),
-        react.createElement(TouchableOpacity, {
-          key: 'edit',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'draft-edit',
-          onPress: props.onEdit,
-        }),
-      ),
-  };
-});
-
-jest.mock('../ScheduledPostPreview', () => {
-  const react = jest.requireActual('react');
-  const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: (props: { post: { id: string }; onBack: () => void; onEdit: () => void }) =>
-      react.createElement(
-        View,
-        null,
-        react.createElement(
-          TouchableOpacity,
-          {
-            key: 'back',
-            accessibilityRole: 'button',
-            accessibilityLabel: 'back',
-            onPress: props.onBack,
-          },
-          react.createElement(RNText, null, `PREVIEW ${props.post.id}`),
-        ),
-        react.createElement(TouchableOpacity, {
-          key: 'edit',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'edit-preview',
-          onPress: props.onEdit,
-        }),
-      ),
-  };
-});
+function backFromPreview(title: string) {
+  const header = jest.mocked(useDialogHeader).mock.lastCall?.[0];
+  expect(header).toMatchObject({ title, onBack: expect.any(Function), showClose: false });
+  act(() => header?.onBack?.());
+}
 
 function renderSheet(overrides: Partial<React.ComponentProps<typeof UnpublishedSheet>> = {}) {
   let tree: TestRenderer.ReactTestRenderer | undefined;
@@ -414,7 +362,7 @@ describe('UnpublishedSheet', () => {
     // The list is REPLACED, not stacked behind a second sheet.
     expect(textContent(tree)).not.toContain('SCHEDULED PANEL');
 
-    press(tree, 'back');
+    backFromPreview('Preview');
     expect(textContent(tree)).toContain('SCHEDULED PANEL');
 
     act(() => tree.unmount());
@@ -467,7 +415,7 @@ describe('UnpublishedSheet', () => {
 
     pressTab(tree, 'Scheduled');
     press(tree, 'row');
-    press(tree, 'edit-preview');
+    press(tree, 'Edit scheduled post');
 
     expect(mockRouterPush).toHaveBeenCalledWith('/compose?editPostId=post-soon');
 
@@ -487,11 +435,11 @@ describe('UnpublishedSheet', () => {
     const tree = renderSheet();
 
     press(tree, 'draft-row');
-    expect(textContent(tree)).toContain('DRAFT PREVIEW draft-1');
+    expect(textContent(tree)).toContain('PREVIEW draft-1');
     // Replaced, not stacked — the same shape the scheduled preview uses.
     expect(textContent(tree)).not.toContain('DRAFTS PANEL');
 
-    press(tree, 'draft-back');
+    backFromPreview('Draft preview');
     expect(textContent(tree)).toContain('DRAFTS PANEL');
 
     act(() => tree.unmount());
@@ -502,13 +450,13 @@ describe('UnpublishedSheet', () => {
     const tree = renderSheet({ onLoadDraft });
 
     press(tree, 'draft-row');
-    press(tree, 'draft-edit');
+    press(tree, 'Continue writing');
 
     expect(onLoadDraft).toHaveBeenCalledTimes(1);
     expect(onLoadDraft.mock.calls[0][0].id).toBe('draft-1');
     // Leaving the preview matters: the composer is behind this sheet, so staying
     // would leave the user looking at a preview of what they are now editing.
-    expect(textContent(tree)).not.toContain('DRAFT PREVIEW');
+    expect(textContent(tree)).not.toContain('PREVIEW draft-1');
 
     act(() => tree.unmount());
   });
@@ -518,10 +466,10 @@ describe('UnpublishedSheet', () => {
     const tree = renderSheet();
 
     press(tree, 'server-draft-row');
-    expect(textContent(tree)).toContain('SERVER DRAFT PREVIEW server-draft-1');
+    expect(textContent(tree)).toContain('PREVIEW server-draft-1');
     expect(textContent(tree)).not.toContain('DRAFTS PANEL');
 
-    press(tree, 'server-draft-back');
+    backFromPreview('Draft preview');
     expect(textContent(tree)).toContain('DRAFTS PANEL');
 
     act(() => tree.unmount());
@@ -539,7 +487,7 @@ describe('UnpublishedSheet', () => {
       );
     });
 
-    expect(textContent(tree)).not.toContain('SERVER DRAFT PREVIEW');
+    expect(textContent(tree)).not.toContain('PREVIEW server-draft-1');
     expect(textContent(tree)).toContain('DRAFTS PANEL');
 
     act(() => tree.unmount());
@@ -557,7 +505,7 @@ describe('UnpublishedSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
 
     press(tree, 'server-draft-row');
-    press(tree, 'server-draft-preview-edit');
+    press(tree, 'Edit draft');
     expect(mockRouterPush).toHaveBeenCalledTimes(2);
     expect(mockRouterPush).toHaveBeenLastCalledWith('/compose?editPostId=server-draft-1');
 

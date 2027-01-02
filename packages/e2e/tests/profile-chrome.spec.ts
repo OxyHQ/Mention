@@ -1,5 +1,5 @@
 import { serveScrollableFeed } from '../fixtures/scrollableFeed';
-import { PROFILE_HANDLE } from '../environment';
+import { API_ORIGIN, PROFILE_HANDLE } from '../environment';
 import { expect, contractTest as test } from '../fixtures';
 
 // Geometry needs a stable avatar and enough rows to scroll, not whichever
@@ -22,6 +22,21 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ json: author }),
   );
   await serveScrollableFeed(page, author);
+});
+
+test('a local creator can opt into a visible Tip action on a small profile', async ({
+  page,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.route(`${API_ORIGIN}/tips/creators/${author.id}`, (route) =>
+    route.fulfill({ json: { tipsEnabled: true } }),
+  );
+  await page.goto(`/@${PROFILE_HANDLE}`);
+  const tip = page.getByRole('button', { name: 'Tip Profile geometry', exact: true });
+  await expect(tip).toBeVisible();
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  expect(candidate.scriptErrors).toEqual([]);
 });
 
 test('viewing a profile does not load the media editing sheet', async ({ page, candidate }) => {

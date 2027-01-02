@@ -1,8 +1,11 @@
 import {
+  type ComponentRef,
   useState,
   useRef,
+  useId,
   useCallback,
   useImperativeHandle,
+  useLayoutEffect,
   forwardRef,
   useEffect,
   useMemo,
@@ -22,10 +25,11 @@ import {
   type TextStyle,
 } from 'react-native';
 import { useTheme } from '@oxy.so/bloom/theme';
+import { suggestionOptionId, type SuggestionAnchor } from '@oxy.so/bloom/chat-composer';
 import MentionPicker, { type MentionUser } from './MentionPicker';
 import { HashtagPicker } from './HashtagPicker';
 import { useHashtagSuggestions } from '@/hooks/useHashtagSuggestions';
-import { activeHashtag } from '@/utils/activeHashtag';
+import { activeCashtag, activeHashtag } from '@/utils/activeHashtag';
 import { asTextStyle } from '@/types/webStyles';
 import {
   displayTextToStorageText,
@@ -59,6 +63,16 @@ interface MentionTextInputProps
   style?: StyleProp<TextStyle>;
 }
 
+/** React Native Web exposes the editing element directly or via its host ref. */
+function webField(input: TextInputInstance | null) {
+  if (Platform.OS !== 'web' || !input) return null;
+  const host = input as unknown as { _node?: unknown };
+  const node = host instanceof HTMLElement ? host : host._node;
+  return node instanceof HTMLElement && 'setSelectionRange' in node
+    ? (node as HTMLTextAreaElement | HTMLInputElement)
+    : null;
+}
+
 const MentionTextInput = memo(
   forwardRef<MentionTextInputHandle, MentionTextInputProps>(
     (
@@ -87,18 +101,27 @@ const MentionTextInput = memo(
         pickerQuery,
         searchCache,
       );
-      // A `#word` being typed offers the hashtags already in use. `hashtagOpen`
-      // is set by typing and cleared by choosing or dismissing, so moving the
-      // cursor through old text opens nothing.
-      const [hashtagOpen, setHashtagOpen] = useState(false);
-      const typedHashtag = hashtagOpen
-        ? activeHashtag(storageTextToDisplayText(value, mentions), cursorPosition)
-        : null;
+      const displayValue = useMemo(
+        () => storageTextToDisplayText(value, mentions),
+        [value, mentions],
+      );
+      // Only typing can open the tag picker. Hashtags are searched remotely,
+      // while a currency prefix is matched exclusively against the local registry.
+      const [tagOpen, setTagOpen] = useState(false);
+      const typedHashtag = useMemo(
+        () => (tagOpen ? activeHashtag(displayValue, cursorPosition) : null),
+        [tagOpen, displayValue, cursorPosition],
+      );
+      const typedCashtag = useMemo(
+        () => (tagOpen && !typedHashtag ? activeCashtag(displayValue, cursorPosition) : null),
+        [tagOpen, typedHashtag, displayValue, cursorPosition],
+      );
       const hashtags = useHashtagSuggestions(typedHashtag?.query ?? null);
-      const [activeHashtagIndex, setActiveHashtagIndex] = useState(0);
+      const tagCount = typedCashtag?.symbols.length ?? hashtags.length;
+      const [activeTagIndex, setActiveTagIndex] = useState(0);
       useEffect(() => {
-        setActiveHashtagIndex(0);
-      }, [hashtags]);
+        setActiveTagIndex(0);
+      }, [hashtags, typedCashtag]);
       // The highlighted row. The field owns it, not the list: its arrow keys move
       // it, and a pointer over a row reports it back through the list.
       const [activeIndex, setActiveIndex] = useState(0);
@@ -166,17 +189,9 @@ const MentionTextInput = memo(
       // Web: auto-grow textarea using scrollHeight technique
       // (CSS Tricks: set height to auto, then to scrollHeight)
       const autoGrowWeb = useCallback(() => {
-        if (Platform.OS !== 'web' || !multiline || !textInputRef.current) return;
-        // RNW TextInput exposes the DOM node directly or via _node
-        const rnwRef = textInputRef.current as unknown as Record<string, unknown>;
-        let node: HTMLElement | null = null;
-        if (rnwRef instanceof HTMLElement) {
-          node = rnwRef;
-        } else if (typeof rnwRef._node === 'object' && rnwRef._node instanceof HTMLElement) {
-          node = rnwRef._node;
-        }
-        if (!node || !('style' in node)) return;
-        const el = node as HTMLTextAreaElement;
+        if (!multiline) return;
+        const el = webField(textInputRef.current);
+        if (!el) return;
         el.style.height = 'auto';
         el.style.height = `${el.scrollHeight}px`;
       }, [multiline]);
@@ -193,7 +208,7 @@ const MentionTextInput = memo(
           const storageText = displayTextToStorageText(text, mentions);
           onValueChange(resolveCompletedHandles({ text: storageText, mentions: [...mentions] }));
 
-          setHashtagOpen(true);
+          setTagOpen(true);
 
           // Check if user is typing a mention
           const cursorPos = cursorPosition;
@@ -226,6 +241,30 @@ const MentionTextInput = memo(
       const handleSelectionChange = useCallback((event: TextInputSelectionChangeEvent) => {
         setCursorPosition(event.nativeEvent.selection.start);
       }, []);
+
+      // Replacing a controlled textarea's value puts its caret at the very end.
+      // Restore the insertion point once React commits this edit, before paint.
+      const pendingCaret = useRef<{ text: string; at: number } | null>(null);
+      const placeCaret = useCallback((text: string, at: number) => {
+        if (Platform.OS === 'web') {
+          pendingCaret.current = { text, at };
+        } else {
+          setTimeout(() => {
+            textInputRef.current?.setNativeProps?.({ selection: { start: at, end: at } });
+          }, 10);
+        }
+        setCursorPosition(at);
+      }, []);
+      useLayoutEffect(() => {
+        const pending = pendingCaret.current;
+        if (!pending) return;
+        pendingCaret.current = null;
+        if (pending.text !== displayValue || pending.at !== cursorPosition) return;
+        const el = webField(textInputRef.current);
+        if (el && el.ownerDocument.activeElement === el) {
+          el.setSelectionRange(pending.at, pending.at);
+        }
+      }, [displayValue, cursorPosition]);
 
       // Handle user selection from mention picker
       const handleMentionSelect = useCallback(
@@ -265,47 +304,57 @@ const MentionTextInput = memo(
             onValueChange({ text: storageText, mentions: updatedMentions });
 
             // Move cursor after mention in display text
-            const newCursorPos = lastAtSymbol + displayMentionText.length + 1;
-            setCursorPosition(newCursorPos);
-
-            // Set selection after a short delay
-            setTimeout(() => {
-              textInputRef.current?.setNativeProps?.({
-                selection: { start: newCursorPos, end: newCursorPos },
-              });
-            }, 10);
+            placeCaret(newDisplayText, lastAtSymbol + displayMentionText.length + 1);
           }
 
           setShowMentionPicker(false);
           setMentionQuery('');
         },
-        [value, cursorPosition, mentions, onValueChange],
+        [value, cursorPosition, mentions, onValueChange, placeCaret],
       );
 
-      const handleHashtagSelect = (tag: string) => {
-        if (!typedHashtag) return;
-        const current = storageTextToDisplayText(value, mentions);
-        const after = current.substring(cursorPosition);
-        const completed = `#${tag}${after.startsWith(' ') ? '' : ' '}`;
-        const next = current.substring(0, typedHashtag.start) + completed + after;
+      const handleTagSelect = (tag: string) => {
+        const active = typedCashtag ?? typedHashtag;
+        if (!active) return;
+        const after = displayValue.substring(cursorPosition);
+        const completed = `${typedCashtag?.sign ?? '#'}${tag} `;
+        const next = displayValue.substring(0, active.start) + completed + after.replace(/^ /, '');
         onValueChange({
           text: displayTextToStorageText(next, mentions),
           mentions: [...mentions],
         });
-        const nextCursor = typedHashtag.start + tag.length + 2;
-        setCursorPosition(nextCursor);
-        setTimeout(() => {
-          textInputRef.current?.setNativeProps?.({
-            selection: { start: nextCursor, end: nextCursor },
-          });
-        }, 10);
-        setHashtagOpen(false);
+        placeCaret(next, active.start + completed.length);
+        setTagOpen(false);
       };
 
-      const handleClosePicker = useCallback(() => {
+      // The first composer sits directly below the screen header. A list pinned
+      // above that field would be clipped and its taps would hit the header.
+      // Bloom positions the panel in the viewport and tracks scroll and the IME.
+      const field = useRef<ComponentRef<typeof View>>(null);
+      const listboxId = useId();
+      const anchor = useMemo<SuggestionAnchor>(
+        () => ({
+          contextRef: field,
+          getRect: () => {
+            const node = field.current;
+            return Platform.OS === 'web' && node instanceof Element
+              ? node.getBoundingClientRect()
+              : null;
+          },
+        }),
+        [],
+      );
+      const onOpenChange = useCallback((open: boolean) => {
+        if (open) return;
         setShowMentionPicker(false);
         setMentionQuery('');
+        setTagOpen(false);
       }, []);
+      const panel = { anchor, listboxId, onOpenChange };
+      const showPeople = pickerQuery.length > 0;
+      const tagIndex = Math.min(activeTagIndex, tagCount - 1);
+      const highlightedTag = typedCashtag?.symbols[tagIndex]?.symbol ?? hashtags[tagIndex]?.tag;
+      const highlighted = showPeople ? pickerUsers[activeIndex]?.id : highlightedTag;
 
       // The pickers' keyboard, on web: ↑/↓ move the highlight (wrapping), Enter or
       // Tab takes it instead of breaking a line, Escape dismisses the list. With no
@@ -314,32 +363,27 @@ const MentionTextInput = memo(
       // row AND break the line — on native the rows are tapped.
       const handleKeyPress = (event: TextInputKeyPressEvent) => {
         const web = Platform.OS === 'web';
-        const mentionOpen = web && showMentionPicker && mentionQuery.length > 0;
-        const hashtagsOpen = web && !mentionOpen && hashtags.length > 0;
-        const count = mentionOpen ? pickerUsers.length : hashtags.length;
-        const move = mentionOpen ? setActiveIndex : setActiveHashtagIndex;
+        const mentionOpen = web && showPeople;
+        const tagsOpen = web && !mentionOpen && tagCount > 0;
+        const count = mentionOpen ? pickerUsers.length : tagCount;
+        const move = mentionOpen ? setActiveIndex : setActiveTagIndex;
         const key = event.nativeEvent.key;
         let handled = false;
-        if ((mentionOpen || hashtagsOpen) && key === 'Escape') {
-          handleClosePicker();
-          setHashtagOpen(false);
+        if ((mentionOpen || tagsOpen) && key === 'Escape') {
+          onOpenChange(false);
           handled = true;
-        } else if ((mentionOpen || hashtagsOpen) && count > 0 && key === 'ArrowDown') {
+        } else if ((mentionOpen || tagsOpen) && count > 0 && key === 'ArrowDown') {
           move((index) => (index + 1) % count);
           handled = true;
-        } else if ((mentionOpen || hashtagsOpen) && count > 0 && key === 'ArrowUp') {
+        } else if ((mentionOpen || tagsOpen) && count > 0 && key === 'ArrowUp') {
           move((index) => (index - 1 + count) % count);
           handled = true;
-        } else if (
-          (mentionOpen || hashtagsOpen) &&
-          count > 0 &&
-          (key === 'Enter' || key === 'Tab')
-        ) {
+        } else if ((mentionOpen || tagsOpen) && count > 0 && (key === 'Enter' || key === 'Tab')) {
           if (mentionOpen) {
             const user = pickerUsers[Math.min(activeIndex, count - 1)];
             if (user) handleMentionSelect(user);
-          } else {
-            handleHashtagSelect(hashtags[Math.min(activeHashtagIndex, count - 1)].tag);
+          } else if (highlightedTag) {
+            handleTagSelect(highlightedTag);
           }
           handled = true;
         }
@@ -365,28 +409,13 @@ const MentionTextInput = memo(
             const storageText = displayTextToStorageText(newDisplayText, mentions);
             onValueChange({ text: storageText, mentions: [...mentions] });
 
-            // Update cursor position to after inserted text
-            const newCursorPos = pos + text.length;
-            setCursorPosition(newCursorPos);
-
-            // Set selection on the native input
-            setTimeout(() => {
-              textInputRef.current?.setNativeProps?.({
-                selection: { start: newCursorPos, end: newCursorPos },
-              });
-            }, 10);
+            placeCaret(newDisplayText, pos + text.length);
           },
           focus: () => {
             textInputRef.current?.focus();
           },
         }),
-        [value, cursorPosition, mentions, onValueChange],
-      );
-
-      // Convert storage format to display format for rendering
-      const displayValue = useMemo(
-        () => storageTextToDisplayText(value, mentions),
-        [value, mentions],
+        [value, cursorPosition, mentions, onValueChange, placeCaret],
       );
 
       const inputStyle = useMemo(
@@ -401,9 +430,18 @@ const MentionTextInput = memo(
       );
 
       return (
-        <View style={styles.container}>
+        <View ref={field} collapsable={false}>
           <TextInput
             ref={textInputRef}
+            {...(Platform.OS === 'web' && (showPeople || tagCount > 0)
+              ? {
+                  'aria-autocomplete': 'list',
+                  'aria-controls': listboxId,
+                  'aria-activedescendant': highlighted
+                    ? suggestionOptionId(listboxId, highlighted)
+                    : undefined,
+                }
+              : {})}
             value={displayValue}
             onChangeText={handleTextChange}
             onSelectionChange={handleSelectionChange}
@@ -418,27 +456,26 @@ const MentionTextInput = memo(
             {...textInputProps}
           />
 
-          {hashtags.length > 0 && (
-            <View style={styles.pickerContainer}>
-              <HashtagPicker
-                hashtags={hashtags}
-                activeIndex={activeHashtagIndex}
-                onActiveIndexChange={setActiveHashtagIndex}
-                onSelect={handleHashtagSelect}
-              />
-            </View>
+          {!showPeople && tagCount > 0 && (
+            <HashtagPicker
+              panel={panel}
+              hashtags={hashtags}
+              cashtags={typedCashtag?.symbols}
+              activeIndex={tagIndex}
+              onActiveIndexChange={setActiveTagIndex}
+              onSelect={handleTagSelect}
+            />
           )}
 
-          {showMentionPicker && mentionQuery.length > 0 && (
-            <View style={styles.pickerContainer}>
-              <MentionPicker
-                users={pickerUsers}
-                loading={pickerLoading}
-                activeIndex={activeIndex}
-                onActiveIndexChange={setActiveIndex}
-                onSelect={handleMentionSelect}
-              />
-            </View>
+          {showPeople && (
+            <MentionPicker
+              panel={panel}
+              users={pickerUsers}
+              loading={pickerLoading}
+              activeIndex={activeIndex}
+              onActiveIndexChange={setActiveIndex}
+              onSelect={handleMentionSelect}
+            />
           )}
         </View>
       );
@@ -449,9 +486,6 @@ const MentionTextInput = memo(
 MentionTextInput.displayName = 'MentionTextInput';
 
 const styles = StyleSheet.create({
-  container: {
-    position: 'relative',
-  },
   textInput: {
     fontSize: 16,
     textAlignVertical: 'top',
@@ -463,14 +497,6 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
       }),
     }),
-  },
-  pickerContainer: {
-    position: 'absolute',
-    bottom: '100%',
-    left: 0,
-    right: 0,
-    marginBottom: 8,
-    zIndex: 1000,
   },
 });
 

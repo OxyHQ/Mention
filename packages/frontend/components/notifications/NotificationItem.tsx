@@ -17,6 +17,7 @@ import { type Store, useStore, withStore } from '@oxy.so/bloom-data';
 import { User as UserRecord, type UserRecord as HeldUser } from '@oxy.so/services/ui/client';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
+import { isRecord } from '@/utils/isRecord';
 import { notificationSubjectHref } from '@/utils/notificationRoute';
 import type { User } from '@oxy.so/core';
 import type { PostUser } from '@mention/shared-types';
@@ -377,6 +378,13 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   const hasUnread = item.hasUnread;
   const isGroup = item.isGroup;
   const isWelcome = item.type === 'welcome';
+  const isModeration = item.type === 'moderation';
+  const notice =
+    isModeration && isRecord(item.leadNotification.moderation)
+      ? item.leadNotification.moderation
+      : undefined;
+  const summary =
+    typeof notice?.contentSummary === 'string' ? notice.contentSummary.trim() : undefined;
   const isCollabInvite = item.type === 'collab_invite';
   const postId = String(item.leadNotification.entityId ?? '');
   const someone = t('notification.someone', { defaultValue: 'Someone' });
@@ -486,23 +494,33 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
     ? t('notification.forChannel', { defaultValue: 'For {{channel}}', channel: channelLabel })
     : undefined;
 
-  // The bold byline name: grouped -> "María and 3 others"; welcome -> the welcome
-  // title; single -> the resolved display name (or @handle floor).
+  // System messages name their service, never a synthetic sender.
   const bylineName = useMemo(() => {
     if (isWelcome) return t('notification.welcome.title');
+    if (isModeration) return t('notification.moderation.title');
     if (isGroup) return buildActorString(resolvedActors, item.totalActors, t);
     return actorLabel(resolvedPrimary, someone);
-  }, [isWelcome, isGroup, resolvedActors, item.totalActors, resolvedPrimary, someone, t]);
+  }, [
+    isWelcome,
+    isModeration,
+    isGroup,
+    resolvedActors,
+    item.totalActors,
+    resolvedPrimary,
+    someone,
+    t,
+  ]);
 
-  // Only a single, non-welcome actor with a real display name gets the muted
+  // Only a single person with a real display name gets the muted
   // trailing "@handle" + verified/federated affixes (post-byline treatment).
-  const isSingleActor = !isGroup && !isWelcome;
+  const isSingleActor = !isGroup && !isWelcome && !isModeration;
   const hasDisplayName = isSingleActor && !!resolvedPrimary.displayName;
   const showHandleLine = hasDisplayName && !!resolvedPrimary.handle;
 
   const accessibilityLabel = [
-    isWelcome ? `${bylineName}. ${actionText}` : `${bylineName} ${actionText}`,
+    isWelcome || isModeration ? `${bylineName}. ${actionText}` : `${bylineName} ${actionText}`,
     channelText,
+    summary,
   ]
     .filter(Boolean)
     .join('. ');
@@ -726,10 +744,13 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
 
   const showStrip = isGroup && resolvedActors.length > 1 && !expanded;
 
-  // The invite's post state arrives asynchronously. Select the structure by the
-  // notification type so loading or resolving the invite does not replace the
-  // accessible row while it has focus.
-  const separateGestures = isCollabInvite;
+  // A Pressable with the button role is a real <button> on web. Keep the row
+  // action beside its controls (trust badge, links, group and invitation actions).
+  // Select the structure before the actor and invite hydrate to preserve focus.
+  const separateGestures = !isWelcome && !isModeration;
+  const trustScore =
+    isSingleActor && !resolvedPrimary.isFederated ? resolvedPrimary.trustScore : undefined;
+  const hasInlineActions = !!(trustScore || previewText);
 
   const mainContent = (
     <>
@@ -742,14 +763,14 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
                   of them from the whole phrase would be arbitrary. */}
         <ProfileHoverCard
           username={isSingleActor ? resolvedPrimary.handle : undefined}
-          style={{ minWidth: 0 }}
+          style={{ minWidth: 0, flexShrink: 1 }}
         >
           <View className="flex-row items-end flex-shrink min-w-0">
             <UserName
               name={bylineName}
-              trustScore={isSingleActor ? resolvedPrimary.trustScore : undefined}
-              accountId={resolvedPrimary.id}
-              style={{ container: { flexShrink: 0 } }}
+              trustScore={trustScore}
+              accountId={isModeration ? undefined : resolvedPrimary.id}
+              style={{ container: { flexShrink: 1 } }}
             />
             {showHandleLine ? (
               <Text
@@ -790,11 +811,23 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
         </Text>
       ) : null}
 
+      {summary ? (
+        <Text className="text-foreground text-[15px] leading-5" numberOfLines={2}>
+          {summary}
+        </Text>
+      ) : null}
       {previewText ? <NotificationPreview text={previewText} /> : null}
     </>
   );
 
-  const avatarContent = (
+  const avatarContent = isModeration ? (
+    <View
+      className="rounded-full bg-primary/10 items-center justify-center"
+      style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}
+    >
+      <descriptor.icon width={22} height={22} fill={badgeColor} />
+    </View>
+  ) : (
     <>
       <ProfileHoverCard username={resolvedPrimary.handle}>
         <AccountAvatar
@@ -861,8 +894,8 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
                 onLongPress={handleLongPress}
                 accessible={false}
                 tabIndex={-1}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={!hasInlineActions}
+                importantForAccessibility={hasInlineActions ? 'no' : 'no-hide-descendants'}
               >
                 {mainContent}
               </Pressable>
@@ -875,7 +908,11 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
                 {expanded ? (
                   <View className="gap-2">
                     {resolvedActors.map((actor, index) => (
-                      <ProfileHoverCard key={actor.id ?? `slot-${index}`} username={actor.handle}>
+                      <ProfileHoverCard
+                        key={actor.id ?? `slot-${index}`}
+                        username={actor.handle}
+                        style={{ maxWidth: '100%' }}
+                      >
                         <Pressable
                           onPress={(event) => {
                             event.stopPropagation();
@@ -883,6 +920,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
                           }}
                           className="flex-row items-center gap-2"
                           accessibilityRole="button"
+                          accessibilityLabel={actorLabel(actor, someone)}
                         >
                           <AccountAvatar
                             account={actor}
@@ -890,7 +928,11 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
                             size={STACK_AVATAR_SIZE}
                             variant={MEDIA_VARIANT_AVATAR}
                           />
-                          <UserName name={actorLabel(actor, someone)} variant="small" />
+                          <UserName
+                            name={actorLabel(actor, someone)}
+                            variant="small"
+                            style={{ container: { flexShrink: 1 } }}
+                          />
                         </Pressable>
                       </ProfileHoverCard>
                     ))}
@@ -903,6 +945,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
                   }}
                   hitSlop={tokens.hitSlop.md}
                   accessibilityRole="button"
+                  aria-expanded={expanded}
                 >
                   <Text className="text-primary text-sm font-semibold">
                     {expanded

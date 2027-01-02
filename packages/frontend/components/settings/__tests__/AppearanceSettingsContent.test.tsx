@@ -3,6 +3,12 @@ import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import AppearanceSettingsContent from '../pages/appearance';
 
+jest.mock('../useGoldEthosCheck', () => ({ useGoldEthosCheck: () => null }));
+const mockPrice = jest.fn();
+jest.mock('@/stores/railWidgets', () => ({
+  useFaircoinWidget: () => false,
+  setFaircoinWidget: (enabled: boolean) => mockPrice(enabled),
+}));
 const mockSave = jest.fn();
 const mockChangeMode = jest.fn();
 const mockToast = jest.fn();
@@ -44,10 +50,20 @@ beforeEach(() => {
 afterEach(() => {
   act(() => renderer?.unmount());
 });
+function findSection(key: string) {
+  const section = mockSections.find((item) => item.key === key);
+  if (!section) throw new Error(`Expected settings section ${key}`);
+  return section;
+}
 function control(section: string, row: string) {
+  const item = findSection(section).rows.find((field) => field.key === row);
+  if (!item) throw new Error(`Expected settings row ${row}`);
   return (
-    mockSections.find((item) => item.key === section)!.rows.find((item) => item.key === row)!
-      .control as React.ReactElement<{ onChange: (value: string) => void }>
+    item.control as React.ReactElement<{
+      onChange: (value: string) => void;
+      checked: boolean;
+      onCheckedChange: (value: boolean) => void;
+    }>
   ).props;
 }
 it.each([null, new Error('Save unavailable')])(
@@ -63,7 +79,7 @@ it.each([null, new Error('Save unavailable')])(
       appearance: { postTextExpand: 'more', postReadMoreAction: 'openPost', collapseLongBio: true },
     });
     expect(mockToast).toHaveBeenCalledTimes(1);
-    expect(mockSections.find((item) => item.key === 'reading')!.action).toBeUndefined();
+    expect(findSection('reading').action).toBeUndefined();
   },
 );
 it('handles rejected theme persistence without an unhandled promise or permanent spinner', async () => {
@@ -73,5 +89,17 @@ it('handles rejected theme persistence without an unhandled promise or permanent
   });
   await act(async () => control('theme', 'mode').onChange('dark'));
   expect(mockToast).toHaveBeenCalledWith('Theme unavailable');
-  expect(mockSections.find((item) => item.key === 'reading')!.action).toBeUndefined();
+  expect(findSection('reading').action).toBeUndefined();
+});
+
+it('changes the device rail without updating account theme or settings', () => {
+  act(() => {
+    renderer = TestRenderer.create(<AppearanceSettingsContent />);
+  });
+  const price = control('rail', 'faircoinPrice');
+  expect(price.checked).toBe(false);
+  act(() => price.onCheckedChange(true));
+  expect(mockPrice).toHaveBeenCalledWith(true);
+  expect(mockSave).not.toHaveBeenCalled();
+  expect(mockChangeMode).not.toHaveBeenCalled();
 });

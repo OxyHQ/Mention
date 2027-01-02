@@ -1,6 +1,7 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
+type Rail = typeof import('../railWidgets');
 type Tabs = typeof import('../homeFeedTabs');
 const KEY = 'bloom.kv:mention.shell:tabsHidden';
 const mockPlatform = { OS: 'web' };
@@ -161,4 +162,50 @@ it.each(['blocked', 'full'])('still folds and reopens with %s web storage', (rea
   const back = mount(tabs);
   act(tabs.toggleHomeFeedTabs);
   expect(back.frames).toEqual([false, true]);
+});
+
+const RAIL_KEY = 'bloom.kv:mention.rail:record';
+function launchRail(os = 'web') {
+  mockPlatform.OS = os;
+  mockBrowserStorage = os === 'web' ? storage : undefined;
+  let rail!: Rail;
+  jest.isolateModules(() => {
+    jest.doMock('react', () => React);
+    rail = jest.requireActual<Rail>('../railWidgets');
+  });
+  return rail;
+}
+function watchRail(rail: Rail) {
+  const seen: boolean[] = [];
+  function Observer() {
+    seen.push(rail.useFaircoinWidget());
+    return null;
+  }
+  act(() => {
+    roots.add(TestRenderer.create(<Observer />));
+  });
+  return seen;
+}
+
+it('only opts in for an enabled rail record and keeps Home preferences independent', () => {
+  values.set(KEY, 'true');
+  values.set(RAIL_KEY, '{bad json');
+  const rail = launchRail();
+  const frames = watchRail(rail);
+  expect(frames).toEqual([false]);
+  act(() => rail.setFaircoinWidget(true));
+  expect(frames).toEqual([false, true]);
+  expect(values.get(RAIL_KEY)).toBe('{"faircoinPrice":true}');
+  expect(values.get(KEY)).toBe('true');
+  expect(watchRail(launchRail())).toEqual([true]);
+});
+
+it('restores the native rail record without overwriting a newer setting', async () => {
+  mockRead.mockResolvedValueOnce({ faircoinPrice: true });
+  const rail = launchRail('ios');
+  const restoring = rail.restoreRailWidgets();
+  rail.setFaircoinWidget(false);
+  await restoring;
+  expect(mockWrite).toHaveBeenCalledWith(RAIL_KEY, { faircoinPrice: false });
+  expect(watchRail(rail)).toEqual([false]);
 });

@@ -57,7 +57,11 @@ export function PostInteractionsBinder() {
       requireSession,
       sendInAllo: (rendered, clipIndex) => {
         const post = currentPost(rendered);
-        const send = () => postInAllo(post.id, clipIndex);
+        const send = () =>
+          postInAllo(
+            post.id,
+            clipIndex === undefined ? undefined : { surface: 'clips', index: clipIndex },
+          );
         if (
           storyCreation &&
           canUsePrivateApi &&

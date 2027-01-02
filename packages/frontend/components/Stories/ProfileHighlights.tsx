@@ -10,7 +10,7 @@ import {
 } from '@mention/shared-types/story';
 import { OxyAdd } from '@oxy.so/bloom/icons/OxyAdd';
 import { ScrollArea } from '@oxy.so/bloom/layout';
-import { Loading } from '@oxy.so/bloom/loading';
+import { StoryCollection } from '@oxy.so/bloom/chat-indicators';
 import { useScreenVisible } from '@oxy.so/bloom/screen';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -61,66 +61,72 @@ function Highlights({ viewer, author, expected, hasStories }: ProfileProps) {
   const waiting = isPending && expected > 0;
   if (!canMake && !waiting && !data?.length) return null;
   return (
-    <View testID="profile-highlights">
-      <ScrollArea
-        horizontal
-        scrollbar="never"
-        accessibilityLabel={t('stories.highlights')}
-        contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 12, gap: 6 }}
-      >
-        {canMake && (
-          <Pressable
-            className="w-20 items-center gap-1"
-            accessibilityRole="button"
-            accessibilityLabel={t('stories.highlightNewLabel')}
-            onPress={() => void openHighlightSheet(viewer, { items: [] })}
-          >
-            <HighlightCover>
-              <OxyAdd width={30} height={30} fill={colors.text} />
-            </HighlightCover>
-            <Text className="text-sm text-foreground" numberOfLines={1}>
-              {t('stories.highlightNew')}
-            </Text>
-          </Pressable>
+    <StoryCollection activeId={cursor?.author}>
+      <View testID="profile-highlights">
+        <ScrollArea
+          horizontal
+          scrollbar="never"
+          accessibilityLabel={t('stories.highlights')}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 12, gap: 6 }}
+        >
+          {canMake && (
+            <Pressable
+              className="w-20 items-center gap-1"
+              accessibilityRole="button"
+              accessibilityLabel={t('stories.highlightNewLabel')}
+              onPress={() => void openHighlightSheet(viewer, { items: [] })}
+            >
+              <HighlightCover>
+                <OxyAdd width={30} height={30} fill={colors.text} />
+              </HighlightCover>
+              <Text className="text-sm text-foreground" numberOfLines={1}>
+                {t('stories.highlightNew')}
+              </Text>
+            </Pressable>
+          )}
+          {waiting ? (
+            <Skeleton.Region label={t('stories.loading')} style={{ flexDirection: 'row', gap: 12 }}>
+              {[1, 2, 3, 4, 5, 6].slice(0, expected).map((n) => (
+                <Skeleton.Circle key={n} size={72} />
+              ))}
+            </Skeleton.Region>
+          ) : null}
+          {data?.map((entry) => (
+            <Pressable
+              key={entry.id}
+              testID={`highlight-${entry.id}`}
+              accessibilityRole="button"
+              className="w-20 items-center gap-1"
+              accessibilityLabel={t('stories.highlightLabel', { title: entry.title })}
+              onPress={() => {
+                if (own && canPost && !entry.itemCount) {
+                  void openHighlightSheet(viewer, { highlight: entry, items: [] });
+                } else select({ author: entry.id, item: '' });
+              }}
+            >
+              <HighlightCover
+                storyId={entry.id}
+                image={entry.coverUrl}
+                background={entry.coverBackground}
+              />
+              <Text className="text-sm text-foreground max-w-full" numberOfLines={1}>
+                {entry.title}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollArea>
+        {cursor && data && (
+          <HighlightViewer
+            viewer={viewer}
+            author={author}
+            highlights={data}
+            cursor={cursor}
+            select={select}
+            close={close}
+          />
         )}
-        {waiting ? (
-          <Skeleton.Region label={t('stories.loading')} style={{ flexDirection: 'row', gap: 12 }}>
-            {[1, 2, 3, 4, 5, 6].slice(0, expected).map((n) => (
-              <Skeleton.Circle key={n} size={72} />
-            ))}
-          </Skeleton.Region>
-        ) : null}
-        {data?.map((entry) => (
-          <Pressable
-            key={entry.id}
-            testID={`highlight-${entry.id}`}
-            accessibilityRole="button"
-            className="w-20 items-center gap-1"
-            accessibilityLabel={t('stories.highlightLabel', { title: entry.title })}
-            onPress={() => {
-              if (own && canPost && !entry.itemCount) {
-                void openHighlightSheet(viewer, { highlight: entry, items: [] });
-              } else select({ author: entry.id, item: '' });
-            }}
-          >
-            <HighlightCover image={entry.coverUrl} background={entry.coverBackground} />
-            <Text className="text-sm text-foreground max-w-full" numberOfLines={1}>
-              {entry.title}
-            </Text>
-          </Pressable>
-        ))}
-      </ScrollArea>
-      {cursor && data && (
-        <HighlightViewer
-          viewer={viewer}
-          author={author}
-          highlights={data}
-          cursor={cursor}
-          select={select}
-          close={close}
-        />
-      )}
-    </View>
+      </View>
+    </StoryCollection>
   );
 }
 
@@ -143,10 +149,12 @@ function HighlightViewer({
 }) {
   const { t } = useTranslation();
   const canPost = useCanPost();
-  const index = highlights.findIndex(({ id }) => id === cursor.author);
-  const visible = [highlights[index], highlights[index + 1], highlights[index - 1]].filter(
-    (entry) => !!entry?.itemCount,
-  );
+  const [pending, setPending] = useState<StoryCursor | null>(null);
+  const nonEmpty = highlights.filter((entry) => entry.itemCount > 0);
+  const index = nonEmpty.findIndex(({ id }) => id === cursor.author);
+  const previous = nonEmpty[index - 1];
+  const next = index >= 0 ? nonEmpty[index + 1] : undefined;
+  const visible = [nonEmpty[index], next, previous].filter((entry) => entry !== undefined);
   const results = useQueries({
     queries: visible.map(({ id }) => ({
       queryKey: viewerQueryKeys.storyHighlight(viewer, author, id),
@@ -156,7 +164,26 @@ function HighlightViewer({
       retry: false,
     })),
   });
-  const active = highlights[index]?.itemCount ? results[0] : undefined;
+  const active = results[0];
+  const ahead = next ? results[1] : undefined;
+  const behind = previous ? results.at(-1) : undefined;
+  // Keep the current presentation mounted while the neighboring highlight
+  // is in flight. Its cover alone must never stand in for authorized data.
+  function loading(id: string) {
+    return results[visible.findIndex((entry) => entry.id === id)]?.isPending;
+  }
+  const waiting = pending && loading(pending.author);
+  useEffect(() => {
+    if (!pending || waiting) return;
+    setPending(null);
+    select(pending);
+  }, [pending, waiting, select]);
+  function move(to: StoryCursor | null) {
+    if (to && to.author !== cursor.author && loading(to.author)) {
+      setPending(to);
+    } else select(to);
+  }
+
   const detail = active?.data;
   const failed = !active || active.isError || !!(detail && !detail.items.length);
   const handled = useRef(false);
@@ -168,23 +195,33 @@ function HighlightViewer({
       void openHighlightSheet(viewer, { highlight: detail.highlight, items: [] });
     else toast(t('stories.actionFailed'), { type: 'error' });
   }, [failed, close, detail, viewer, canPost, t]);
-  if (failed) return null;
-  if (!detail) return <Loading accessibilityLabel={t('stories.loading')} />;
-  const position = highlightPosition(detail, cursor, highlights, index);
+  if (failed || !detail) return null;
+  const previousGroup = previous
+    ? { cursor: { author: previous.id, item: 'last' }, item: behind?.data?.items.at(-1) }
+    : undefined;
+  const nextGroup = next
+    ? { cursor: { author: next.id, item: '' }, item: ahead?.data?.items[0] }
+    : undefined;
+  const position = highlightPosition(detail, cursor);
   if (!position) return null;
   return (
     <Suspense fallback={null}>
-      <StoryDialog position={position} select={select} highlight={detail} />
+      <StoryDialog
+        position={{
+          ...position,
+          previous: position.previous ?? previousGroup?.cursor ?? null,
+          next: position.next ?? nextGroup?.cursor ?? null,
+        }}
+        select={move}
+        highlight={detail}
+        previousGroup={previousGroup}
+        nextGroup={nextGroup}
+      />
     </Suspense>
   );
 }
 
-function highlightPosition(
-  detail: StoryHighlightResponse,
-  cursor: StoryCursor,
-  all: HydratedStoryHighlight[],
-  index: number,
-) {
+function highlightPosition(detail: StoryHighlightResponse, cursor: StoryCursor) {
   const { highlight, user, items, isOwn } = detail;
   const group: StoryTrayUser = {
     user: {
@@ -199,16 +236,5 @@ function highlightPosition(
     closeFriends: false,
   };
   const item = cursor.item === 'last' ? items[items.length - 1].id : cursor.item || items[0].id;
-  const position = storyPosition([group], { author: highlight.id, item });
-  if (!position) return null;
-  const before = all
-    .slice(0, index)
-    .reverse()
-    .find((entry) => entry.itemCount);
-  const after = all.slice(index + 1).find((entry) => entry.itemCount);
-  return {
-    ...position,
-    previous: position.previous ?? (before ? { author: before.id, item: 'last' } : null),
-    next: position.next ?? (after ? { author: after.id, item: '' } : null),
-  };
+  return storyPosition([group], { author: highlight.id, item });
 }
