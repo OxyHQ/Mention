@@ -6,7 +6,8 @@
  * settings document, read through the one shared settings query.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { currentAccountId } from '@/lib/accountScope';
 import { useAuth } from '@oxy.so/services/ui/client';
 import {
   updateCachedViewerSettings,
@@ -37,24 +38,42 @@ export function useWelcomeStatus(): { needsWelcome: boolean } {
 
 /** Record that the viewer finished or skipped `/welcome`. Idempotent server-side. */
 export function useCompleteWelcome() {
-  const { user } = useAuth();
+  const { user, canUsePrivateApi, oxyServices } = useAuth();
   const viewerId = user?.id;
   const client = useQueryClient();
-  // A failed write must not trap the person in the flow either: this session
-  // treats it as done, and the server asks again next time it is read.
-  const markDone = (completedAt?: string | null) =>
-    updateCachedViewerSettings(client, viewerId, (current) => ({
-      ...current,
-      welcomeCompletedAt: completedAt ?? current.welcomeCompletedAt ?? new Date().toISOString(),
-    }));
+  const current = (epoch: number) =>
+    canUsePrivateApi &&
+    !!viewerId &&
+    currentAccountId() === viewerId &&
+    epoch === oxyServices.http.getSessionEpoch();
+
   return useMutation({
-    mutationFn: async () =>
-      (
-        await authenticatedClient.post<{ welcomeCompletedAt?: string | null }>(
-          '/profile/settings/welcome',
-        )
-      ).data,
-    onSuccess: (data) => markDone(data?.welcomeCompletedAt),
-    onError: () => markDone(),
+    // Completion is best effort. An offline reader can leave immediately
+    // without queuing a write to replay under a later session.
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async () => {
+      const epoch = oxyServices.http.getSessionEpoch();
+      if (!current(epoch)) return;
+      let completedAt: string | null | undefined;
+      try {
+        if (onlineManager.isOnline()) {
+          const { data } = await authenticatedClient.post<{ welcomeCompletedAt?: string | null }>(
+            '/profile/settings/welcome',
+          );
+          completedAt = data?.welcomeCompletedAt;
+        }
+      } finally {
+        // Also mark a failed write for this session. The next settings read
+        // will use the server's answer again.
+        if (current(epoch)) {
+          updateCachedViewerSettings(client, viewerId, (settings) => ({
+            ...settings,
+            welcomeCompletedAt:
+              completedAt ?? settings.welcomeCompletedAt ?? new Date().toISOString(),
+          }));
+        }
+      }
+    },
   });
 }

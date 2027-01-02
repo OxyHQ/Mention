@@ -1,119 +1,212 @@
-import type { ReactNode } from 'react';
-import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
+import '@/test-support/nativeBloomMotion';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { QueryClientProvider, QueryClient } from '@tanstack/react-query';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+import { toast } from '@oxy.so/bloom/toast';
+import { WelcomePeople } from '../WelcomeStarterPacks';
+import { useWelcomePeople, type WelcomePeopleState } from '../useWelcomePeople';
 
-const mockRefetch = jest.fn();
-let mockQuery: {
-  isPending: boolean;
-  isError: boolean;
-  data?: { items: Array<{ id: string; name: string }> };
-  refetch: () => void;
+const mockList = jest.fn();
+const mockUse = jest.fn();
+const mockFollow = jest.fn();
+const mockStatus = jest.fn();
+const mockRanking = jest.fn();
+const mockRetry = jest.fn();
+let mockError = false;
+const mockRecommendations = ['reader', 'first', 'second', 'second', 'third'].map((id) => ({
+  id,
+  name: { displayName: id },
+}));
+const pack = {
+  id: 'pack',
+  name: 'Shared list',
+  memberOxyUserIds: ['reader', 'first', 'second', 'second'],
 };
-let mockCanUsePrivateApi = true;
-
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('@tanstack/react-query', () => ({
-  useQuery: () => mockQuery,
-  useMutation: () => ({ mutate: jest.fn() }),
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string, args?: { name: string }) => args?.name ?? key }),
 }));
 jest.mock('@oxy.so/services/ui/client', () => ({
-  useAuth: () => ({ user: { id: 'u1' }, canUsePrivateApi: mockCanUsePrivateApi }),
+  useAuth: () => ({ user: { id: 'reader' }, oxyServices: { follows: { followMany: mockFollow } } }),
+  useFollow: () => ({ setFollowStatusForUser: mockStatus, followData: {} }),
 }));
-jest.mock('@oxy.so/core/logger', () => ({ logger: { warn: jest.fn() } }));
-jest.mock('@/lib/viewerQueryKeys', () => ({ viewerQueryKeys: { feedInterstitial: () => ['k'] } }));
-jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/services/starterPacksService', () => ({
-  starterPacksService: { list: jest.fn(), use: jest.fn() },
-}));
-jest.mock('@/components/FollowButton', () => ({
-  FollowButton: () => {
-    const { Text } = require('react-native');
-    return <Text>follow-button</Text>;
+  starterPacksService: {
+    list: (...args: unknown[]) => mockList(...args),
+    use: (...args: unknown[]) => mockUse(...args),
   },
 }));
-jest.mock('@/components/StarterPackCard', () => {
-  const { Text } = require('react-native');
-  return {
-    StarterPackCard: ({ footer }: { footer: ReactNode }) => (
-      <>
-        <Text>pack-card</Text>
-        {footer}
-      </>
-    ),
-    StarterPackCardSkeleton: () => null,
-    starterPackCardData: (pack: unknown) => pack,
-    starterPackId: (pack: { id: string }) => pack.id,
-  };
-});
-jest.mock('@oxy.so/bloom/card', () => {
-  const pass = ({ children }: { children?: ReactNode }) => children;
-  return { CardHeader: pass, CardBody: pass, CardTitle: pass, CardDescription: pass };
-});
-jest.mock('@oxy.so/bloom/grid', () => ({
-  ResponsiveGrid: ({ children }: { children?: ReactNode }) => children,
+jest.mock('@/stores/feedRankingInvalidation', () => ({
+  notifyFeedRankingChanged: (id: string) => mockRanking(id),
 }));
-jest.mock('@oxy.so/bloom/typography', () => ({
-  Muted: ({ children }: { children?: ReactNode }) => children,
+jest.mock('@/hooks/useRecommendations', () => ({
+  useRecommendations: () => ({
+    recommendations: mockRecommendations,
+    isLoading: false,
+    isError: mockError,
+    refetch: mockRetry,
+  }),
 }));
-jest.mock('@oxy.so/bloom/button', () => ({
-  Button: ({ children, onPress }: { children?: ReactNode; onPress: () => void }) => {
-    const { Text } = require('react-native');
-    return <Text onPress={onPress}>{children}</Text>;
-  },
+jest.mock('@/components/ui/AccountAvatarGroup', () => ({ AccountAvatarGroup: () => null }));
+jest.mock('@/components/ProfileCard', () => ({
+  ProfileCard: ({ accessory }: { accessory: React.ReactNode }) => accessory,
+  ProfileCardSkeletonList: () => null,
 }));
+jest.mock('@oxy.so/bloom/toast', () => ({ toast: { error: jest.fn() } }));
+jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true }));
+jest.mock('expo-image', () => ({ Image: () => null }));
+jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
 
-import { WelcomeStarterPacks } from '../WelcomeStarterPacks';
+let client: QueryClient;
+let tree: ReactTestRenderer;
+const selection = (): WelcomePeopleState => tree.root.findByType(WelcomePeople).props.people;
 
-function render(): ReactTestRenderer {
-  let renderer!: ReactTestRenderer;
+function Probe({ active, preview }: { active: boolean; preview: boolean }) {
+  const state = useWelcomePeople(active, preview);
+  return active ? <WelcomePeople people={state} disabled={false} /> : null;
+}
+const view = (active = true, preview = false) => (
+  <BloomThemeProvider fonts={false}>
+    <QueryClientProvider client={client}>
+      <Probe active={active} preview={preview} />
+    </QueryClientProvider>
+  </BloomThemeProvider>
+);
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 15));
+  });
+}
+async function render(active = true, preview = false) {
+  await act(async () => {
+    tree = create(view(active, preview));
+  });
+  await settle();
+}
+
+function press(label: string) {
+  const button = tree.root.findAll(
+    (node) =>
+      typeof node.props.onPress === 'function' &&
+      (node.props.accessibilityLabel?.includes(label) || node.props.children === label),
+  )[0];
+  if (!button) throw new Error(`Missing button ${label}`);
   act(() => {
-    renderer = TestRenderer.create(<WelcomeStarterPacks />);
+    button.props.onPress();
   });
-  return renderer;
 }
 
-function text(renderer: ReactTestRenderer): string {
-  return JSON.stringify(renderer.toJSON());
-}
+const allAccepted = (ids: string[]) => ({
+  results: ids.map((userId) => ({ userId, success: true })),
+});
+const contents = () => JSON.stringify(tree.toJSON());
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  mockError = false;
+  mockList.mockResolvedValue({ items: [{ name: 'Empty', id: 'empty' }, pack] });
+  mockUse.mockResolvedValue({});
+  mockFollow.mockImplementation(async (ids: string[]) => allAccepted(ids));
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  client.clear();
+  jest.clearAllMocks();
+});
 
-describe('WelcomeStarterPacks', () => {
-  beforeEach(() => {
-    mockCanUsePrivateApi = true;
-    mockRefetch.mockClear();
-    mockQuery = {
-      isPending: false,
-      isError: false,
-      data: { items: [{ id: 'p1', name: 'Pack one' }] },
-      refetch: mockRefetch,
-    };
-  });
+it('only reads the catalogue on the people step and stages distinct picks across packs and suggestions', async () => {
+  await render(false);
+  expect(mockList).not.toHaveBeenCalled();
+  act(() => tree.update(view()));
+  await settle();
+  expect(mockList).toHaveBeenCalledWith({ excludeUsed: true });
+  expect(contents()).not.toContain('Empty');
+  press('Shared list');
+  expect(selection().draft).toEqual(['first', 'second']);
+  press('second');
+  expect(selection().draft).toEqual(['first']);
+  press('welcome.people.suggestionsTitle');
+  expect(selection().draft).toEqual(['first', 'second', 'third']);
+  expect(mockFollow).not.toHaveBeenCalled();
+  await act(async () => selection().apply(() => true));
+  expect(mockFollow.mock.calls).toEqual([[['first', 'second', 'third']]]);
+  expect(mockStatus).toHaveBeenCalledTimes(3);
+  expect(mockUse.mock.calls).toEqual([['pack']]);
+  expect(mockRanking).toHaveBeenCalledWith('reader');
+  expect(selection().followed.size).toBe(3);
+  await act(async () => selection().apply(() => true));
+  expect(mockFollow).toHaveBeenCalledTimes(1);
+});
 
-  it('shows each pack with a follow button for a signed-in viewer', () => {
-    const renderer = render();
-    expect(text(renderer)).toContain('pack-card');
-    expect(text(renderer)).toContain('follow-button');
-    expect(text(renderer)).not.toContain('welcome.people.signInToFollow');
-  });
+it('keeps all preview changes local', async () => {
+  await render(true, true);
+  press('Shared list');
+  expect(selection().selected.size).toBe(2);
+  await act(async () => selection().apply(() => true));
+  expect(mockUse).not.toHaveBeenCalled();
+  expect(mockFollow).not.toHaveBeenCalled();
+});
 
-  it('asks a visitor to sign in instead of offering a follow button', () => {
-    mockCanUsePrivateApi = false;
-    const renderer = render();
-    expect(text(renderer)).toContain('welcome.people.signInToFollow');
-    expect(text(renderer)).not.toContain('follow-button');
-  });
+it('does not follow an immediate profile chip twice or count a partially rejected pack', async () => {
+  await render();
+  act(() => selection().chooseProfile('first', true));
+  press('Shared list');
+  mockFollow.mockResolvedValueOnce({ results: [{ userId: 'second', success: false }] });
+  await act(async () => selection().apply(() => true));
+  expect(mockFollow.mock.calls).toEqual([[['second']]]);
+  expect(mockUse).not.toHaveBeenCalled();
+  expect(mockRanking).not.toHaveBeenCalled();
+  expect(selection().followed.size).toBe(1);
+  expect(toast.error).toHaveBeenCalledWith('search.external.followFailed');
+  await act(async () => selection().apply(() => true));
+  expect(mockUse.mock.calls).toEqual([['pack']]);
+  expect(selection().followed.size).toBe(2);
+});
 
-  it('shows a load error with a retry that asks for the packs again', () => {
-    mockQuery = { isPending: false, isError: true, refetch: mockRefetch };
-    const renderer = render();
-    expect(text(renderer)).toContain('welcome.people.loadError');
-    const retry = renderer.root.findAll(
-      (node) => typeof node.props.onPress === 'function' && node.props.children === 'common.retry',
-    )[0];
-    act(() => retry.props.onPress());
-    expect(mockRefetch).toHaveBeenCalledTimes(1);
+it('respects the SDK cap across large packs and retains the accepted batch on failure', async () => {
+  const ids = Array.from({ length: 255 }, (_, i) => `p${i}`);
+  mockList.mockResolvedValueOnce({
+    items: [
+      { ...pack, memberOxyUserIds: ids.slice(0, 150) },
+      { id: 'rest', name: 'Rest', memberOxyUserIds: ids.slice(125) },
+    ],
   });
+  await render();
+  press('Shared list');
+  press('Rest');
+  mockFollow
+    .mockResolvedValueOnce(allAccepted(ids.slice(0, 200)))
+    .mockRejectedValueOnce(new Error('offline'));
+  await act(async () => selection().apply(() => true));
+  expect(mockFollow.mock.calls).toEqual([[ids.slice(0, 200)], [ids.slice(200)]]);
+  expect(mockUse.mock.calls).toEqual([['pack']]);
+  expect(selection().followed.size).toBe(200);
+  expect(selection().draft).toEqual(ids.slice(200));
+});
 
-  it('draws nothing when there are no packs and no error', () => {
-    mockQuery = { isPending: false, isError: false, data: { items: [] }, refetch: mockRefetch };
-    expect(render().toJSON()).toBeNull();
+it('stops after an account change without recording usage or updating the new account', async () => {
+  await render();
+  press('Shared list');
+  let current = true;
+  mockFollow.mockImplementationOnce(async (ids: string[]) => {
+    current = false;
+    return allAccepted(ids);
   });
+  await act(async () => selection().apply(() => current));
+  expect(mockStatus).not.toHaveBeenCalled();
+  expect(mockUse).not.toHaveBeenCalled();
+  expect(mockRanking).not.toHaveBeenCalled();
+});
+
+it('allows independent retries and omits empty packs', async () => {
+  mockList.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ items: [] });
+  mockError = true;
+  await render();
+  expect(contents()).toContain('welcome.people.loadError');
+  expect(contents()).toContain('welcome.people.peopleError');
+  press('common.retry');
+  await settle();
+  expect(mockList).toHaveBeenCalledTimes(2);
+  expect(mockRetry).not.toHaveBeenCalled();
+  expect(contents()).not.toContain('welcome.people.packsTitle');
+  press('common.retry');
+  expect(mockRetry).toHaveBeenCalledTimes(1);
 });

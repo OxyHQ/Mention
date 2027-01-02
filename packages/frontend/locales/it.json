@@ -3906,26 +3906,51 @@
     "finish": "Fatto",
     "interests": {
       "title": "Cosa ti interessa?",
-      "description": "Scegli qualche argomento. Danno forma al tuo feed e ti seguono in tutte le app Oxy."
+      "friends": "Amici e famiglia",
+      "friendsHint": "In «Per te» vedrai più post delle persone che segui.",
+      "description": "Scegli un argomento per scoprire altri temi e persone. Tocca un nome per seguire quella persona."
     },
     "people": {
       "title": "Trova persone da seguire",
-      "description": "Segui uno starter pack con un tocco, o scegli le persone una per una.",
-      "packsTitle": "Starter pack",
+      "description": "Segui un pacchetto iniziale con un tocco, o scegli le persone una per una.",
+      "packsTitle": "Pacchetti iniziali",
       "suggestionsTitle": "Persone che potrebbero piacerti",
       "packsDescription": "Segui un intero gruppo in una volta.",
       "suggestionsDescription": "Account scelti in base ai tuoi interessi.",
-      "loadError": "Impossibile caricare i pacchetti di partenza.",
-      "signInToFollow": "Accedi per seguire un pacchetto di partenza.",
+      "loadError": "Impossibile caricare i pacchetti iniziali.",
+      "signInToFollow": "Accedi per seguire un pacchetto iniziale.",
       "followAll": "Segui tutti",
-      "followingAll": "Segui tutti"
+      "followingAll": "Segui tutti",
+      "followNamed": "Segui {{name}}",
+      "peopleError": "Impossibile caricare i suggerimenti.",
+      "packMembers_one": "{{count}} account",
+      "packMembers_other": "{{count}} account",
+      "selected_one": "{{count}} da seguire",
+      "selected_other": "{{count}} da seguire",
+      "packMembers_many": "{{count}} di account",
+      "selected_many": "{{count}} da seguire"
     },
     "profile": {
       "title": "Rendilo tuo",
       "description": "Aggiungi una foto e una bio così le persone sanno chi stanno seguendo.",
       "heading": "Il tuo profilo",
       "body": "Una foto e una breve bio aiutano le persone a ricambiare il follow. Puoi cambiarle quando vuoi nelle Impostazioni.",
-      "edit": "Modifica profilo"
+      "edit": "Modifica profilo",
+      "bioPlaceholder": "Qui comparirà la tua bio.",
+      "photoSet": "Aggiunta"
+    },
+    "notNow": "Non ora",
+    "preview": "Anteprima",
+    "done": {
+      "title": "Tutto pronto",
+      "body": "Il tuo feed è pronto. Puoi cambiare i tuoi interessi e chi segui in qualsiasi momento.",
+      "cta": "Vai al mio feed",
+      "topics_one": "{{count}} argomento",
+      "topics_other": "{{count}} argomenti",
+      "people_one": "{{count}} persona",
+      "people_other": "{{count}} persone",
+      "topics_many": "{{count}} di argomenti",
+      "people_many": "{{count}} di persone"
     }
   },
   "privateMentions": {

@@ -3906,26 +3906,51 @@
     "finish": "Listo",
     "interests": {
       "title": "¿Qué te interesa?",
-      "description": "Elige algunos temas. Dan forma a tu feed y te acompañan en todas las apps de Oxy."
+      "friends": "Amigos y familia",
+      "friendsHint": "En «Para ti» verás más publicaciones de la gente que sigues.",
+      "description": "Elige un tema para descubrir otros temas y personas. Toca un nombre para seguir a esa persona."
     },
     "people": {
       "title": "Encuentra gente a quien seguir",
-      "description": "Sigue un starter pack con un toque, o elige a las personas una a una.",
-      "packsTitle": "Starter packs",
+      "description": "Sigue un pack de inicio con un toque, o elige a las personas una a una.",
+      "packsTitle": "Packs de inicio",
       "suggestionsTitle": "Personas que te pueden gustar",
       "packsDescription": "Sigue a un grupo entero de una vez.",
       "suggestionsDescription": "Cuentas elegidas según tus intereses.",
       "loadError": "No se pudieron cargar los packs de inicio.",
       "signInToFollow": "Inicia sesión para seguir un pack de inicio.",
       "followAll": "Seguir a todos",
-      "followingAll": "Siguiendo a todos"
+      "followingAll": "Siguiendo a todos",
+      "followNamed": "Seguir a {{name}}",
+      "peopleError": "No se pudieron cargar las sugerencias.",
+      "packMembers_one": "{{count}} cuenta",
+      "packMembers_other": "{{count}} cuentas",
+      "selected_one": "{{count}} por seguir",
+      "selected_other": "{{count}} por seguir",
+      "packMembers_many": "{{count}} de cuentas",
+      "selected_many": "{{count}} por seguir"
     },
     "profile": {
       "title": "Hazlo tuyo",
       "description": "Añade una foto y una bio para que la gente sepa a quién sigue.",
       "heading": "Tu perfil",
       "body": "Una foto y una bio corta ayudan a que la gente te siga de vuelta. Puedes cambiarlas cuando quieras en Ajustes.",
-      "edit": "Editar perfil"
+      "edit": "Editar perfil",
+      "bioPlaceholder": "Aquí aparecerá tu biografía.",
+      "photoSet": "Añadida"
+    },
+    "notNow": "Ahora no",
+    "preview": "Vista previa",
+    "done": {
+      "title": "Todo listo",
+      "body": "Tu feed está listo. Puedes cambiar tus intereses y a quién sigues cuando quieras.",
+      "cta": "Ir a mi feed",
+      "topics_one": "{{count}} tema",
+      "topics_other": "{{count}} temas",
+      "people_one": "{{count}} persona",
+      "people_other": "{{count}} personas",
+      "topics_many": "{{count}} de temas",
+      "people_many": "{{count}} de personas"
     }
   },
   "privateMentions": {

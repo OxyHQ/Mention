@@ -3873,26 +3873,47 @@
     "finish": "Selesai",
     "interests": {
       "title": "Apa yang kamu sukai?",
-      "description": "Pilih beberapa topik. Topik membentuk feed-mu dan ikut bersamamu di setiap aplikasi Oxy."
+      "friends": "Teman dan keluarga",
+      "friendsHint": "Anda akan melihat lebih banyak postingan dari orang yang Anda ikuti di Untuk Anda.",
+      "description": "Pilih topik untuk menemukan topik lain dan orang baru. Ketuk nama untuk mengikuti orang tersebut."
     },
     "people": {
       "title": "Temukan orang untuk diikuti",
-      "description": "Ikuti starter pack dengan satu ketukan, atau pilih orang satu per satu.",
-      "packsTitle": "Starter pack",
+      "description": "Ikuti paket awal dengan satu ketukan, atau pilih orang satu per satu.",
+      "packsTitle": "Paket awal",
       "suggestionsTitle": "Orang yang mungkin kamu sukai",
       "packsDescription": "Ikuti satu kelompok sekaligus.",
       "suggestionsDescription": "Akun yang dipilih sesuai minatmu.",
       "loadError": "Paket awal tidak dapat dimuat.",
       "signInToFollow": "Masuk untuk mengikuti paket awal.",
       "followAll": "Ikuti semua",
-      "followingAll": "Mengikuti semua"
+      "followingAll": "Mengikuti semua",
+      "followNamed": "Ikuti {{name}}",
+      "peopleError": "Saran tidak dapat dimuat.",
+      "packMembers_other": "{{count}} akun",
+      "selected_other": "{{count}} akan diikuti",
+      "packMembers_one": "{{count}} akun",
+      "selected_one": "{{count}} akan diikuti"
     },
     "profile": {
       "title": "Jadikan milikmu",
       "description": "Tambahkan foto dan bio agar orang tahu siapa yang mereka ikuti.",
       "heading": "Profilmu",
       "body": "Foto dan bio singkat membantu orang untuk mengikutimu balik. Kamu bisa mengubahnya kapan saja di Pengaturan.",
-      "edit": "Edit profil"
+      "edit": "Edit profil",
+      "bioPlaceholder": "Bio kamu akan tampil di sini.",
+      "photoSet": "Ditambahkan"
+    },
+    "notNow": "Nanti saja",
+    "preview": "Pratinjau",
+    "done": {
+      "title": "Semua siap",
+      "body": "Feed kamu sudah siap. Kamu bisa mengubah minat dan siapa yang kamu ikuti kapan saja.",
+      "cta": "Ke feed saya",
+      "topics_other": "{{count}} topik",
+      "people_other": "{{count}} orang",
+      "topics_one": "{{count}} topik",
+      "people_one": "{{count}} orang"
     }
   },
   "privateMentions": {

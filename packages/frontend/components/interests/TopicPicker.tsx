@@ -1,220 +1,178 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import {
-  useFollowedTopics,
-  useTopicFollowTarget,
-  type FollowedTopic,
-} from '@/hooks/useTopicFollows';
-import { publicQueryKeys } from '@/lib/viewerQueryKeys';
-import { topicFollowUri } from '@/services/followGraph';
-import { topicService } from '@/services/topicService';
 import { Button } from '@oxy.so/bloom/button';
+import { useTheme } from '@oxy.so/bloom/theme';
+import { Chip } from '@oxy.so/bloom/chip';
+import { useDebouncedValue } from '@oxy.so/bloom/hooks';
+import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
+import { RiCheckLine } from '@oxy.so/bloom/icons/RiCheckLine';
 import { Muted } from '@oxy.so/bloom/typography';
-import type { TopicData } from '@oxy.so/core';
-import { resolveFollowPrimaryAction, useAuth, useFollowTarget } from '@oxy.so/services/ui/client';
 import { useQuery } from '@tanstack/react-query';
+import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
+import { FRIENDS_AND_FAMILY, useTopicFollows, type TopicChoices } from '@/hooks/useTopicFollows';
+import { publicQueryKeys } from '@/lib/viewerQueryKeys';
+import { topicService } from '@/services/topicService';
+import { authenticatedClient } from '@/utils/api';
 
-/**
- * The topic grid where selecting a chip FOLLOWS the topic in the user-owned
- * follow graph every Oxy application shares. Settings (`Your interests`) and the
- * first-run `/welcome` flow both render this one component.
- *
- * An empty `query` shows the curated categories; a query searches the
- * catalogue. ONE query key covers both, because they answer the same question —
- * what should the grid show — and a second key would let the two disagree about
- * which is on screen.
- *
- * Not gated on the viewer: `/topics` is mounted on the public API and the
- * catalogue is the same for everyone. Only the FOLLOW state is viewer-scoped.
- * A failed load is an error state with a retry, never an empty catalogue.
- */
-export function TopicPicker({ query }: { query: string }) {
-  const { t } = useTranslation();
-  const { canUsePrivateApi } = useAuth();
-  const trimmedQuery = query.trim();
+interface Topic {
+  slug: string;
+  displayName?: string;
+}
 
-  // Topics whose follow target the server refused. Reported by the chips, so the
-  // grid can say why they are inert instead of leaving them silently disabled.
-  const [unavailable, setUnavailable] = useState<ReadonlySet<string>>(() => new Set());
-  const markUnavailable = useCallback((slug: string) => {
-    setUnavailable((previous) => (previous.has(slug) ? previous : new Set(previous).add(slug)));
-  }, []);
+interface PickerProps {
+  query: string;
+  /** Welcome keeps the selection above its steps, including in a local preview. */
+  choices?: TopicChoices;
+  profiles?: (topic: string | undefined) => ReactNode;
+}
 
+export function TopicPicker({ choices, ...props }: PickerProps) {
+  return choices ? <Grid {...props} choices={choices} /> : <AccountGrid {...props} />;
+}
+
+function AccountGrid(props: PickerProps) {
+  const choices = useTopicFollows();
+  return <Grid key={choices.viewer} {...props} choices={choices} />;
+}
+
+function Grid({ query, choices, profiles }: PickerProps & { choices: TopicChoices }) {
+  const { colors } = useTheme();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage;
+  const search = query.trim();
   const catalogue = useQuery({
-    queryKey: publicQueryKeys.topicCatalogue(trimmedQuery),
-    queryFn: () =>
-      trimmedQuery.length > 0
-        ? topicService.search(trimmedQuery, 40)
-        : topicService.getCategories(),
-    staleTime: 5 * 60 * 1000,
+    queryKey: [...publicQueryKeys.topicCatalogue(search), locale],
+    queryFn: () => (search ? topicService.search(search, 40) : topicService.getCategories(locale)),
+    staleTime: 5 * 60_000,
+    retry: false,
   });
 
-  const followed = useFollowedTopics();
-  const topics = useMemo(() => catalogue.data ?? [], [catalogue.data]);
+  // Only a deliberate choice starts discovery. Never resolve every visible chip,
+  // or fan out from all the topics in an existing account's list at startup.
+  const [last, setLast] = useState<string>();
+  const [previous, setPrevious] = useState<Topic[]>([]);
+  const debounced = useDebouncedValue(last, 350);
+  const seed =
+    !search && last === debounced && last && choices.selected.has(last) ? last : undefined;
+  const related = useQuery({
+    queryKey: [...publicQueryKeys.topicCatalogue(''), 'related', locale, seed],
+    enabled: !!seed,
+    queryFn: async ({ signal }) => {
+      if (!seed) return [];
+      const response = await authenticatedClient.get<{ related?: { topic: Topic }[] }>(
+        `/topics/${encodeURIComponent(seed)}/related`,
+        { params: { locale, limit: 12 }, signal },
+      );
+      return response.data.related?.map(({ topic }) => topic) ?? [];
+    },
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 
   if (catalogue.isLoading) return <SettingsSkeleton />;
-
-  // Messages share the chips' inset, so every line of this picker starts on one edge.
-  if (catalogue.isError) {
-    return (
-      <View className="gap-3 px-4 py-4">
-        <Muted>{t('settings.interests.loadError')}</Muted>
-        <Button
-          size="sm"
-          appearance="subtle"
-          tone="neutral"
-          onPress={() => void catalogue.refetch()}
-        >
-          {t('common.retry')}
-        </Button>
-      </View>
-    );
-  }
-
-  if (topics.length === 0) {
-    return (
-      <View className="px-4 py-4">
-        <Muted>
-          {trimmedQuery.length > 0
-            ? t('settings.interests.noMatches', {
-                query: trimmedQuery,
-                defaultValue: 'No topics match “{{query}}”.',
-              })
-            : t('settings.interests.noTopics', {
-                defaultValue: 'No topics are available yet.',
-              })}
-        </Muted>
-      </View>
-    );
-  }
-
-  return (
-    <View>
-      {canUsePrivateApi ? null : (
-        <View className="px-4 pt-4">
-          <Muted>{t('settings.interests.signInRequired')}</Muted>
-          <Muted>{t('settings.interests.signInRequiredDesc')}</Muted>
-        </View>
-      )}
-      {unavailable.size > 0 ? (
-        <View className="px-4 pt-4">
-          <Muted>{t('settings.interests.followUnavailable')}</Muted>
-        </View>
-      ) : null}
-      <View className="flex-row flex-wrap gap-2 px-4 py-4">
-        {topics.map((topic) => (
-          <TopicChip
-            key={topic.slug}
-            topic={topic}
-            seeded={followed.byUri.get(topicFollowUri(topic.slug))}
-            // Until the sweep lands, a chip cannot tell "not followed" from "not
-            // asked yet", and offering to follow something already followed is
-            // the one mistake this grid must not make.
-            followsReady={followed.isReady}
-            onUnavailable={markUnavailable}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
-interface TopicChipProps {
-  topic: TopicData;
-  seeded: FollowedTopic | undefined;
-  followsReady: boolean;
-  onUnavailable: (slug: string) => void;
-}
-
-/** Binds the shared follow state machine to a Bloom selection control. */
-function TopicChip({ topic, seeded, followsReady, onUnavailable }: TopicChipProps) {
-  const { t } = useTranslation();
-
-  const { targetId, error } = useTopicFollowTarget({
-    slug: topic.slug,
-    displayName: topic.displayName,
-    ...(topic.icon ? { icon: topic.icon } : {}),
-    ...(seeded ? { seededTargetId: seeded.targetId } : {}),
-  });
-
-  useEffect(() => {
-    if (error) onUnavailable(topic.slug);
-  }, [error, onUnavailable, topic.slug]);
-
-  const follow = useFollowTarget(targetId, seeded ? { initialStatus: seeded.status } : undefined);
-
-  const isOffHere = follow.isFollowing && follow.status.applicationMode === 'disabled';
-
-  /*
-   * The SDK decides WHAT a press means; this only routes its answer to the
-   * matching mutation. The middle case is the one worth naming: a follow the
-   * viewer switched OFF in Mention still reads as followed globally, so a
-   * press turns it back on HERE rather than unfollowing it everywhere and
-   * throwing away a relationship they still hold in every other Oxy app.
-   *
-   * The `never` arm is what keeps this honest as that rule grows: a new action
-   * upstream becomes a type error here instead of a press that silently does
-   * nothing.
-   */
-  const onPress = useCallback(() => {
-    const action = resolveFollowPrimaryAction({
-      isFollowing: follow.isFollowing,
-      applicationMode: follow.status.applicationMode,
+  const visible = new Map<string, Topic>();
+  if (!search)
+    visible.set(FRIENDS_AND_FAMILY, {
+      slug: FRIENDS_AND_FAMILY,
+      displayName: t('welcome.interests.friends'),
     });
-    switch (action) {
-      case 'follow':
-        void follow.follow();
-        return;
-      case 'enable-here':
-        void follow.enableHere();
-        return;
-      case 'unfollow':
-        void follow.unfollow();
-        return;
-      default: {
-        const unhandled: never = action;
-        throw new Error(`Unhandled follow action: ${String(unhandled)}`);
-      }
+  for (const topic of catalogue.data ?? []) {
+    if (topic.slug && topic.slug !== FRIENDS_AND_FAMILY) visible.set(topic.slug, topic);
+  }
+  // Keep a related chip's position and localized name while its own
+  // suggestions load. Rotate the oldest unselected chips out first.
+  const extra = new Map(previous.map((topic) => [topic.slug, topic]));
+  if (!search) {
+    let added = 0;
+    for (const topic of related.data ?? []) {
+      if (!topic?.slug || visible.has(topic.slug) || extra.has(topic.slug)) continue;
+      extra.set(topic.slug, topic);
+      if (++added === 5) break;
     }
-  }, [follow]);
-
-  /*
-   * Inert until BOTH the sweep has settled and a target exists. Pressing
-   * earlier would either act on a relationship whose state is not yet known or
-   * address a row that does not exist yet.
-   */
-  const disabled = !followsReady || !targetId || follow.isPending;
-
-  const label = topic.displayName || topic.slug;
+    for (const slug of extra.keys()) {
+      if (extra.size <= 24) break;
+      if (!choices.selected.has(slug)) extra.delete(slug);
+    }
+    for (const [slug, topic] of extra) visible.set(slug, topic);
+    for (const slug of choices.selected) {
+      if (!visible.has(slug)) visible.set(slug, { slug });
+    }
+  }
 
   return (
-    <Button
-      size="sm"
-      appearance={follow.isFollowing && !isOffHere ? 'solid' : 'subtle'}
-      tone="neutral"
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityLabel={
-        isOffHere
-          ? t('settings.interests.chipOffHere', {
-              topic: label,
-              defaultValue: 'Show {{topic}} in Mention again',
-            })
-          : follow.isFollowing
-            ? t('settings.interests.chipUnfollow', {
-                topic: label,
-                defaultValue: 'Unfollow {{topic}}',
-              })
-            : t('settings.interests.chipFollow', {
-                topic: label,
-                defaultValue: 'Follow {{topic}}',
-              })
-      }
-      aria-pressed={follow.isFollowing && !isOffHere}
-    >
-      {label}
-    </Button>
+    <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 12 }}>
+      {!choices.preview && !choices.connected ? (
+        <Muted>{t('settings.interests.signInRequired')}</Muted>
+      ) : null}
+      {catalogue.isError || choices.loadError ? (
+        <View style={{ alignItems: 'flex-start', gap: 8 }}>
+          <Muted>
+            {t(
+              catalogue.isError
+                ? 'settings.interests.loadError'
+                : 'settings.interests.followUnavailable',
+            )}
+          </Muted>
+          <Button
+            size="sm"
+            appearance="subtle"
+            tone="neutral"
+            onPress={() => {
+              if (catalogue.isError) void catalogue.refetch();
+              choices.retry();
+            }}
+          >
+            {t('common.retry')}
+          </Button>
+        </View>
+      ) : !catalogue.data?.length ? (
+        <Muted>
+          {search
+            ? t('settings.interests.noMatches', { query: search })
+            : t('settings.interests.noTopics')}
+        </Muted>
+      ) : null}
+      {choices.saveError ? (
+        <Muted accessibilityRole="alert">{t('settings.interests.followUnavailable')}</Muted>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {Array.from(visible.values(), ({ slug, displayName }) => {
+          const selected = choices.selected.has(slug);
+          const label = displayName || slug.replaceAll(/[-_]/g, ' ');
+          return (
+            <Chip
+              key={slug}
+              size="2xl"
+              variant="inverted"
+              leading={selected ? <RiCheckLine fill={colors.background} /> : <RiAddLine />}
+              checked={selected}
+              disabled={!choices.ready(slug)}
+              onPress={() => {
+                choices.toggle(slug);
+                if (!search && slug !== FRIENDS_AND_FAMILY) {
+                  if (related.data?.length) setPrevious(Array.from(extra.values()));
+                  if (!selected) setLast(slug);
+                }
+              }}
+              accessibilityLabel={t(
+                selected
+                  ? 'settings.interests.chipUnfollow'
+                  : choices.disabledHere.has(slug)
+                    ? 'settings.interests.chipOffHere'
+                    : 'settings.interests.chipFollow',
+                { topic: label },
+              )}
+            >
+              {label}
+            </Chip>
+          );
+        })}
+        {!search ? profiles?.(seed) : null}
+      </View>
+      {!search && choices.selected.has(FRIENDS_AND_FAMILY) ? (
+        <Muted>{t('welcome.interests.friendsHint')}</Muted>
+      ) : null}
+    </View>
   );
 }

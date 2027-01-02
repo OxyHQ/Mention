@@ -1,113 +1,202 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { CardBody, CardDescription, CardHeader, CardTitle } from '@oxy.so/bloom/card';
-import { ResponsiveGrid } from '@oxy.so/bloom/grid';
 import { Button } from '@oxy.so/bloom/button';
-import { Muted } from '@oxy.so/bloom/typography';
-import { useAuth } from '@oxy.so/services/ui/client';
-import { logger } from '@oxy.so/core/logger';
-import { FollowButton } from '@/components/FollowButton';
-import {
-  StarterPackCard,
-  StarterPackCardSkeleton,
-  starterPackCardData,
-  starterPackId,
-} from '@/components/StarterPackCard';
-import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { useRouter } from '@/lib/navigation/router';
-import { starterPacksService } from '@/services/starterPacksService';
+import { Card } from '@oxy.so/bloom/card';
+import { ResponsiveGrid } from '@oxy.so/bloom/grid';
+import { Muted, Text } from '@oxy.so/bloom/typography';
+import { useAuth, useFollow } from '@oxy.so/services/ui/client';
+import { AccountAvatarGroup } from '@/components/ui/AccountAvatarGroup';
+import { ProfileCard, ProfileCardSkeletonList } from '@/components/ProfileCard';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { useRecommendations } from '@/hooks/useRecommendations';
+import { profileName, type WelcomePeopleState } from './useWelcomePeople';
 
-/** A first-run screen offers a few packs, not the catalogue. */
-const WELCOME_STARTER_PACKS = 3;
+interface Props {
+  people: WelcomePeopleState;
+  disabled: boolean;
+}
 
-/**
- * Starter packs above the people suggestions on `/welcome`: one tap follows a
- * whole pack, which is the quickest way out of an empty Following feed.
- *
- * Same query as the feed's starter-pack interstitial (`excludeUsed`, the same
- * key), so the two never disagree about which packs a viewer has left.
- */
-export function WelcomeStarterPacks() {
+function Retry({ message, retry }: { message: string; retry: () => void }) {
   const { t } = useTranslation();
-  const router = useRouter();
-  const { user, canUsePrivateApi } = useAuth();
-
-  // The catalogue is public, so it loads for a visitor too; only following a
-  // pack needs a session. Gating the query on the session left a visitor with a
-  // skeleton that never resolved.
-  const query = useQuery({
-    queryKey: viewerQueryKeys.feedInterstitial(user?.id, 'suggested-starter-packs'),
-    queryFn: () => starterPacksService.list({ excludeUsed: true }),
-  });
-
-  // Following is the FollowButton's job; recording that the pack was USED (which
-  // ranks packs for everyone else) is ours, and best-effort.
-  const recordUse = useMutation({
-    mutationFn: (packId: string) => starterPacksService.use(packId),
-    onError: (error, packId) => {
-      logger.warn('Welcome: recording starter-pack usage failed', { error, packId });
-    },
-  });
-
-  const packs = (query.data?.items ?? []).slice(0, WELCOME_STARTER_PACKS);
-  // A failed load is shown as one, with a retry, and never as a missing section.
-  if (!query.isPending && !query.isError && packs.length === 0) return null;
-
-  // One CardBody per pack: each body carries its own vertical padding, so the
-  // packs stack with Bloom's spacing between them and align with the header.
   return (
-    <>
-      <CardHeader>
-        <CardTitle>{t('welcome.people.packsTitle')}</CardTitle>
-        <CardDescription>{t('welcome.people.packsDescription')}</CardDescription>
-      </CardHeader>
-      <CardBody>
-        {query.isPending ? (
-          <StarterPackCardSkeleton />
-        ) : query.isError ? (
-          <>
-            <Muted>{t('welcome.people.loadError')}</Muted>
-            <Button
-              size="sm"
-              appearance="subtle"
-              tone="neutral"
-              onPress={() => void query.refetch()}
-            >
-              {t('common.retry')}
-            </Button>
-          </>
+    <View style={{ alignItems: 'flex-start', gap: 8 }}>
+      <Muted>{message}</Muted>
+      <Button size="sm" appearance="subtle" tone="neutral" onPress={retry}>
+        {t('common.retry')}
+      </Button>
+    </View>
+  );
+}
+
+function Select({
+  people,
+  disabled,
+  ids,
+  label,
+  single,
+}: Props & {
+  ids: string[];
+  label: string;
+  single?: boolean;
+}) {
+  const { t } = useTranslation();
+  const all = ids.every((id) => people.selected.has(id));
+  const caption = single
+    ? t(all ? 'common.following' : 'common.follow')
+    : t(all ? 'welcome.people.followingAll' : 'welcome.people.followAll');
+  return (
+    <Button
+      size="sm"
+      tone="neutral"
+      inverted={!all}
+      appearance={all ? 'outline' : 'solid'}
+      pressed={all}
+      accessibilityLabel={
+        single ? t('welcome.people.followNamed', { name: label }) : `${caption}, ${label}`
+      }
+      disabled={disabled || ids.every((id) => people.followed.has(id))}
+      onPress={() => people.toggle(ids)}
+    >
+      {caption}
+    </Button>
+  );
+}
+
+function WelcomeStarterPacks({ people, disabled }: Props) {
+  const { t } = useTranslation();
+  const { packs } = people;
+  if (!packs.isPending && !packs.isError && !packs.data?.length) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <Text accessibilityRole="header" variant="title-3-bold">
+        {t('welcome.people.packsTitle')}
+      </Text>
+      <Muted>{t('welcome.people.packsDescription')}</Muted>
+      {packs.isPending ? (
+        <ListSkeleton count={2} />
+      ) : packs.isError ? (
+        <Retry message={t('welcome.people.loadError')} retry={() => void packs.refetch()} />
+      ) : (
+        <ResponsiveGrid minItemWidth={258} maxColumns={2}>
+          {packs.data.map((pack) => {
+            const count = pack.memberCount || pack.ids.length;
+            const members = t('welcome.people.packMembers', { count });
+            const faces = pack.memberProfiles?.length
+              ? pack.memberProfiles.map((member) => ({
+                  id: member.id,
+                  displayName: member.name?.displayName,
+                  username: member.username,
+                  uri: member.avatar,
+                  color: member.color,
+                  kind: member.kind,
+                  character: member.character,
+                }))
+              : (pack.memberAvatars ?? []).map((uri) => ({ uri }));
+            return (
+              <Card key={pack.id} clipContent contentStyle={{ gap: 12, padding: 16 }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  {faces.length > 0 && (
+                    <AccountAvatarGroup items={faces} size={32} max={3} total={count} />
+                  )}
+                  <Select
+                    people={people}
+                    ids={pack.ids}
+                    disabled={disabled}
+                    label={`${pack.name}, ${members}`}
+                  />
+                </View>
+                <View style={{ gap: 2 }}>
+                  <Text variant="headline-semibold" numberOfLines={2}>
+                    {pack.name}
+                  </Text>
+                  <Muted numberOfLines={1}>
+                    {pack.creator?.username ? `${members} · @${pack.creator.username}` : members}
+                  </Muted>
+                </View>
+              </Card>
+            );
+          })}
+        </ResponsiveGrid>
+      )}
+    </View>
+  );
+}
+
+export function WelcomePeople({ people, disabled }: Props) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const { recommendations, isLoading, isError, refetch } = useRecommendations();
+  const { followData } = useFollow(recommendations.map((profile) => profile.id));
+  const suggestions = Array.from(
+    new Map(
+      recommendations
+        .filter(
+          (p) =>
+            p.id &&
+            profileName(p) &&
+            p.id !== user?.id &&
+            !people.followed.has(p.id) &&
+            !followData[p.id]?.isFollowing,
+        )
+        .map((p) => [p.id, p]),
+    ).values(),
+  ).slice(0, 12);
+  const title = t('welcome.people.suggestionsTitle');
+  return (
+    <View style={{ gap: 24, paddingHorizontal: 16, paddingTop: 12 }}>
+      <WelcomeStarterPacks people={people} disabled={disabled} />
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Text
+            accessibilityRole="header"
+            variant="title-3-bold"
+            style={{ flexGrow: 1, maxWidth: '100%' }}
+          >
+            {title}
+          </Text>
+          {suggestions.length > 0 && (
+            <Select
+              people={people}
+              ids={suggestions.map((profile) => profile.id)}
+              disabled={disabled}
+              label={title}
+            />
+          )}
+        </View>
+        <Muted>{t('welcome.people.suggestionsDescription')}</Muted>
+        {isLoading ? (
+          <ProfileCardSkeletonList count={3} showFollowButton showDivider={false} />
+        ) : isError ? (
+          <Retry message={t('welcome.people.peopleError')} retry={refetch} />
+        ) : !suggestions.length ? (
+          <Muted>{t('search.noResults')}</Muted>
         ) : (
-          <ResponsiveGrid minItemWidth={260} maxColumns={2}>
-            {packs.map((pack) => {
-              const id = starterPackId(pack);
-              return (
-                <StarterPackCard
-                  key={id}
-                  pack={starterPackCardData(pack)}
-                  onPress={() => router.push(`/starter-packs/${id}`)}
-                  footer={
-                    canUsePrivateApi ? (
-                      <FollowButton
-                        userIds={pack.memberOxyUserIds ?? []}
-                        size="sm"
-                        followAllLabel={t('welcome.people.followAll')}
-                        followedAllLabel={t('welcome.people.followingAll')}
-                        onBulkFollow={() => recordUse.mutate(id)}
-                      />
-                    ) : (
-                      <Muted>{t('welcome.people.signInToFollow')}</Muted>
-                    )
-                  }
+          suggestions.map((profile) => (
+            <ProfileCard
+              key={profile.id}
+              profile={profile}
+              showDivider={false}
+              accessory={
+                <Select
+                  people={people}
+                  single
+                  ids={[profile.id]}
+                  disabled={disabled}
+                  label={profileName(profile)}
                 />
-              );
-            })}
-          </ResponsiveGrid>
+              }
+            />
+          ))
         )}
-      </CardBody>
-      <CardHeader>
-        <CardTitle>{t('welcome.people.suggestionsTitle')}</CardTitle>
-        <CardDescription>{t('welcome.people.suggestionsDescription')}</CardDescription>
-      </CardHeader>
-    </>
+      </View>
+    </View>
   );
 }
