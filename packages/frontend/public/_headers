@@ -15,6 +15,11 @@
 /oxy-sw-register.js
   Cache-Control: no-cache
 
+# The SDK uses a stable URL. Oxy's service worker must never cache these bytes.
+/allo-engine.js
+  Cache-Control: no-store
+  Cross-Origin-Resource-Policy: same-origin
+
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

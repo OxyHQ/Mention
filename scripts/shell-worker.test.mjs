@@ -186,6 +186,8 @@ test('only build scripts have CSP hashes, never inline content from the API', as
   const { request } = fixture(t, () => parts({ head: injected }));
   const csp = (await request('/')).headers.get('content-security-policy');
   assert.match(csp, /connect-src 'self' https: wss: blob:/);
+  assert.match(csp, /worker-src 'self' blob:;/);
+  assert.match(csp, /script-src 'self' 'wasm-unsafe-eval'/);
   assert.match(csp, /require-trusted-types-for 'script'; trusted-types default/);
   assert.doesNotMatch(
     csp.split('; ').find((entry) => entry.startsWith('script-src ')),
@@ -380,11 +382,39 @@ test('stale Expo and prior Bloom chunks return a non-cacheable 404 with no HTML'
     undefined,
     () => new Response(shell, { headers: { 'content-type': 'text/html' } }),
   );
-  for (const path of [chunk, '/assets/old.woff2', '/entry.js', '/chunk-abc.js', '/bloom.css']) {
+  for (const path of [
+    chunk,
+    '/assets/old.woff2',
+    '/entry.js',
+    '/chunk-abc.js',
+    '/bloom.css',
+    '/allo-engine.js',
+  ]) {
     const res = await request(path);
     assert.equal(res.status, 404);
     assert.equal(res.headers.get('cache-control'), 'no-store');
     assert.doesNotMatch(await res.text(), /<html/);
+  }
+  assert.equal(requests.length, 0);
+});
+
+test('the chat engine is a same-origin asset, excluded from the PWA cache', async (t) => {
+  const { request, requests } = fixture(
+    t,
+    undefined,
+    () =>
+      new Response('worker', {
+        headers: { 'content-type': 'text/javascript', 'cache-control': 'public, immutable' },
+      }),
+  );
+  for (const method of ['GET', 'HEAD']) {
+    const response = await request('/allo-engine.js', { method });
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), method === 'GET' ? 'worker' : '');
+    assert.equal(response.headers.get('content-type'), 'text/javascript');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('cross-origin-resource-policy'), 'same-origin');
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   }
   assert.equal(requests.length, 0);
 });
@@ -608,6 +638,19 @@ test('Trusted Types admits Metro chunks and inert structured data, and the boot 
   });
   assert.equal(policy.createScriptURL(chunk), origin + chunk);
   assert.equal(policy.createScriptURL('/sw.js'), `${origin}/sw.js`);
+  const worker = (path) => policy.createScriptURL(path, 'TrustedScriptURL', 'Worker constructor');
+  assert.equal(worker('/allo-engine.js'), `${origin}/allo-engine.js`);
+  for (const path of [
+    '/allo-engine.js?version=1',
+    '/allo-engine.js#id',
+    '/allo-engine.js/other',
+    'https://allo.you/allo-engine.js',
+  ]) {
+    assert.throws(() => worker(path));
+  }
+  assert.throws(() =>
+    policy.createScriptURL('/allo-engine.js', 'TrustedScriptURL', 'HTMLScriptElement src'),
+  );
   for (const url of [
     `https://other.invalid${chunk}`,
     'javascript:alert(0)',
@@ -692,6 +735,9 @@ test('static gate detects a broken entry, wrong API host, budget regression and 
     'watch-og.png',
   ])
     put(name, 'fixture');
+  assert.throws(() => checkExport(root, {}), /Missing allo-engine/);
+  const worker = '__wbg_alloengine_free';
+  put('allo-engine.js', worker);
   assert.throws(() => checkExport(root, {}), /Missing script/);
   put(chunk, 'fetch("http://localhost:4110")');
   assert.throws(() => checkExport(root, {}), /Unexpected API host/);
@@ -702,8 +748,16 @@ test('static gate detects a broken entry, wrong API host, budget regression and 
     put(chunk, `fetch("${wrong}")`);
     assert.throws(() => checkExport(root, {}), /Missing production Mention API/);
   }
+  put(chunk, script + worker);
+  assert.throws(() => checkExport(root, {}), /dedicated worker/);
   put(chunk, script);
-  assert.equal(checkExport(root, {}).hashes.length, 1);
+  const html = readFileSync(join(root, 'index.html'), 'utf8');
+  put('index.html', html.replace('</head>', '<script src="/allo-engine.js"></script></head>'));
+  assert.throws(() => checkExport(root, {}), /startup script/);
+  put('index.html', html);
+  const release = checkExport(root, { initialJavascriptBytes: script.length });
+  assert.equal(release.hashes.length, 1);
+  assert.ok(release.assets.includes('/allo-engine.js'));
   assert.throws(() => checkExport(root, { initialJavascriptBytes: 1 }), /release budget/);
   put('_redirects', '/* /index.html 200');
   assert.throws(() => checkExport(root, {}), /Pages rewrites/);
