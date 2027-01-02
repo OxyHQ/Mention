@@ -16,6 +16,11 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => ({
 import type React from 'react';
 import { RiShieldCheckLine } from '@oxy.so/bloom/icons/RiShieldCheckLine';
 import { Text, TouchableOpacity } from 'react-native';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+import { AccountTrustBadge } from '@/components/Trust/AccountTrustBadge';
+import { AccountBadge } from '@/components/AccountBadge';
+import { ProfileHoverCard } from '@/components/ProfileHoverCard';
+import { showTrustInfo } from '@/components/Trust/TrustInfoDialog';
 import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query';
 import {
@@ -149,21 +154,6 @@ jest.mock('@oxy.so/bloom/styles', () => ({
   tokens: { hitSlop: { md: 8 } },
 }));
 
-jest.mock('@oxy.so/bloom/theme', () => ({
-  useTheme: () => ({
-    colors: {
-      primary: '#1d4ed8',
-      success: '#16a34a',
-      warning: '#d97706',
-      error: '#dc2626',
-      text: '#000000',
-      textSecondary: '#666666',
-      border: '#dddddd',
-      background: '#ffffff',
-    },
-  }),
-}));
-
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
 
 jest.mock('@oxy.so/services', () => ({}));
@@ -175,23 +165,23 @@ jest.mock('@oxy.so/core', () => ({
   },
 }));
 
-jest.mock('@/components/UserName', () => {
-  const { Text: RNText } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { __esModule: true, default: ({ name }: { name?: string }) => <RNText>{name}</RNText> };
-});
+jest.mock('expo-clipboard', () => ({}));
+jest.mock('@/components/Trust/TrustInfoDialog', () => ({ showTrustInfo: jest.fn() }));
+const mockEthosCheck = jest.fn((_id: string) => ({ data: { enabled: true, gold: true } }));
+jest.mock('@/hooks/useEthosCheck', () => ({ useEthosCheck: (id: string) => mockEthosCheck(id) }));
 
 jest.mock('@/components/common/LinkifiedText', () => {
   const { Text: RNText } = jest.requireActual<typeof import('react-native')>('react-native');
   return { LinkifiedText: ({ text }: { text?: string }) => <RNText>{text}</RNText> };
 });
 
-jest.mock('@/components/AccountBadge', () => ({ AccountBadge: () => null }));
 jest.mock('@/components/Compose/CollabAcceptSheet', () => ({
   __esModule: true,
   default: () => null,
 }));
 
-jest.mock('@/hooks/useCachedUser', () => ({ useUserById: () => undefined }));
+const mockUserById = jest.fn();
+jest.mock('@/hooks/useCachedUser', () => ({ useUserById: (id?: string) => mockUserById(id) }));
 
 const mockPresentSheet = jest.fn();
 jest.mock('@/utils/sheet', () => ({
@@ -292,6 +282,7 @@ afterEach(async () => {
     queryClient.clear();
   }
   mockStorePosts.clear();
+  mockUserById.mockReset();
 });
 
 async function flush(): Promise<void> {
@@ -323,16 +314,18 @@ async function renderRow(
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
-      <QueryClientProvider client={queryClient}>
-        <NotificationItem
-          item={options?.item ?? collabInviteItem()}
-          onMarkAsRead={options?.onMarkAsRead ?? jest.fn()}
-          onDelete={options?.onDelete ?? jest.fn()}
-          captureIntent={options?.captureIntent ?? (() => ({ viewerId: 'viewer-1', epoch: 1 }))}
-          isCurrentIntent={options?.isCurrentIntent ?? (() => true)}
-          ownNotificationSurface={options?.ownNotificationSurface ?? ownSurface}
-        />
-      </QueryClientProvider>,
+      <BloomThemeProvider fonts={false}>
+        <QueryClientProvider client={queryClient}>
+          <NotificationItem
+            item={options?.item ?? collabInviteItem()}
+            onMarkAsRead={options?.onMarkAsRead ?? jest.fn()}
+            onDelete={options?.onDelete ?? jest.fn()}
+            captureIntent={options?.captureIntent ?? (() => ({ viewerId: 'viewer-1', epoch: 1 }))}
+            isCurrentIntent={options?.isCurrentIntent ?? (() => true)}
+            ownNotificationSurface={options?.ownNotificationSurface ?? ownSurface}
+          />
+        </QueryClientProvider>
+      </BloomThemeProvider>,
     );
   });
   mountedRenderers.push(renderer);
@@ -363,6 +356,66 @@ function buttonByLabel(root: ReactTestInstance, label: string): ReactTestInstanc
 }
 
 // ── Tests ───────────────────────────────────────────────────────────────────
+
+function expectIndependentControl(control: ReactTestInstance): void {
+  for (let ancestor = control.parent; ancestor; ancestor = ancestor.parent) {
+    expect(ancestor.props.accessibilityRole).not.toBe('button');
+    expect(ancestor.props.accessibilityElementsHidden).not.toBe(true);
+    expect(ancestor.props.importantForAccessibility).not.toBe('no-hide-descendants');
+  }
+}
+
+describe('NotificationItem — account byline', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it.each(['like', 'collab_invite'] as const)(
+    'separates the %s row action from its trust button',
+    async (type) => {
+      const source = collabInviteItem();
+      const item = { ...source, type, leadNotification: { ...source.leadNotification, type } };
+      mockUserById.mockReturnValue({ id: 'owner-1', trustScore: 100 });
+      const onMarkAsRead = jest.fn();
+      const { renderer } = await renderRow(PENDING, { item, onMarkAsRead });
+      const seal = renderer.root
+        .findByType(AccountTrustBadge)
+        .find(
+          (node) =>
+            node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function',
+        );
+      expectIndependentControl(seal);
+      expect(seal.props.accessibilityLabel).toBe('profile.ethosCheck.plusLabel');
+      const target = renderer.root.find(
+        (node) =>
+          node.props.accessibilityLabel?.startsWith('Owner ') &&
+          typeof node.props.onPress === 'function',
+      );
+      expect(target.props.accessibilityRole).toBe('button');
+      act(() => seal.props.onPress({ stopPropagation: jest.fn() }));
+      expect(showTrustInfo).toHaveBeenCalledWith({ score: 100 });
+      expect(onMarkAsRead).not.toHaveBeenCalled();
+      expect(mockPush).not.toHaveBeenCalled();
+      act(() => target.props.onPress());
+      expect(onMarkAsRead).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('shows the remote marker without querying a local check for a federated account', async () => {
+    mockUserById.mockReturnValue({ id: 'owner-1', isFederated: true, trustScore: 100 });
+    const { renderer } = await renderRow(PENDING);
+    expect(renderer.root.findAllByType(AccountTrustBadge)).toHaveLength(0);
+    expect(mockEthosCheck).not.toHaveBeenCalled();
+    expect(
+      renderer.root.findAllByType(AccountBadge).filter((node) => node.props.isFederated),
+    ).toHaveLength(1);
+  });
+
+  it('lets the hovered identity shrink before the time and thumbnail', async () => {
+    const { renderer } = await renderRow(PENDING);
+    const identity = renderer.root.findAllByType(ProfileHoverCard).find((node) => node.props.style);
+    expect(identity?.props.style).toMatchObject({ minWidth: 0, flexShrink: 1 });
+  });
+});
 
 describe('NotificationItem — private statement', () => {
   beforeEach(() => jest.clearAllMocks());
@@ -590,11 +643,12 @@ describe('NotificationItem — collaboration invite', () => {
     expect(targets.filter((node) => node.props.accessibilityRole === 'button')).toHaveLength(1);
   });
 
-  it('retains the common gesture structure for expandable groups', async () => {
+  it('keeps the group toggle and the expanded people outside the row button', async () => {
     const source = collabInviteItem();
     const item = {
       ...source,
       type: 'like',
+      key: 'expandable-like',
       isGroup: true,
       expandable: true,
       totalActors: 2,
@@ -606,8 +660,22 @@ describe('NotificationItem — collaboration invite', () => {
     } as GroupedNotification;
     const { renderer } = await renderRow(PENDING, { item });
     const targets = renderer.root.findAll((node) => typeof node.props.onLongPress === 'function');
-    expect(targets).toHaveLength(1);
     expect(targets.filter((node) => node.props.accessibilityRole === 'button')).toHaveLength(1);
+    const toggle = renderer.root.find(
+      (node) => node.props['aria-expanded'] === false && typeof node.props.onPress === 'function',
+    );
+    expectIndependentControl(toggle);
+    act(() => toggle.props.onPress({ stopPropagation: jest.fn() }));
+    expect(toggle.props['aria-expanded']).toBe(true);
+    const person = renderer.root.find(
+      (node) =>
+        node.props.accessibilityLabel === 'Other' && typeof node.props.onPress === 'function',
+    );
+    expectIndependentControl(person);
+    const hover = renderer.root
+      .findAllByType(ProfileHoverCard)
+      .find((node) => node.props.username === 'other');
+    expect(hover?.props.style?.maxWidth).toBe('100%');
   });
 
   it('does not submit a cancelled sheet when its old callback is invoked', async () => {
