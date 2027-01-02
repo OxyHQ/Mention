@@ -41,7 +41,7 @@ async function installSession(context: BrowserContext) {
   );
 
   const unexpected: string[] = [];
-  const roomRequests: string[] = [];
+  const discoveryRoomRequests: string[] = [];
   const trendRequests: string[] = [];
   await context.routeWebSocket(
     () => true,
@@ -71,6 +71,8 @@ async function installSession(context: BrowserContext) {
       'GET /session/device/directory',
       'POST /session/device/add',
       'GET /deck',
+      'GET /ethos/standing',
+      'GET /stories/tray',
       'GET /users/me/graph',
       'GET /community-notes/availability',
       'POST /apps/assertions',
@@ -125,14 +127,19 @@ async function installSession(context: BrowserContext) {
     }
     if (path === '/recommendations') return json({ recommendations: [], hasMore: false });
     if (path === '/lanes') return json({ data: [] });
-    if (method === 'GET' && path === '/api/rooms') {
-      roomRequests.push(url.href);
-      return json({ rooms: [] });
+    if (method === 'GET' && path === '/api/rooms' && url.searchParams.get('status') === 'live') {
+      // The story tray reads followed rooms on both layouts. Only discovery
+      // in the desktop column requests the unfiltered list.
+      if (url.searchParams.get('following') === 'true') return json({ rooms: [] });
+      if (!url.searchParams.has('following')) {
+        discoveryRoomRequests.push(url.href);
+        return json({ rooms: [] });
+      }
     }
     unexpected.push(`${method} ${url.host}${path}`);
     return route.abort('blockedbyclient');
   });
-  return { unexpected, roomRequests, trendRequests };
+  return { unexpected, discoveryRoomRequests, trendRequests };
 }
 
 for (const viewport of [
@@ -144,7 +151,7 @@ for (const viewport of [
     page,
     candidate,
   }) => {
-    const { unexpected, roomRequests, trendRequests } = await installSession(context);
+    const { unexpected, discoveryRoomRequests, trendRequests } = await installSession(context);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     const pickerRequests: string[] = [];
     let release: () => void = () => {
@@ -180,10 +187,10 @@ for (const viewport of [
     await page.keyboard.press('Escape');
     await expect(page.getByPlaceholder('Search songs…')).toBeHidden();
     if (viewport.name === 'phone') {
-      expect(roomRequests).toHaveLength(0);
+      expect(discoveryRoomRequests).toHaveLength(0);
       expect(trendRequests).toHaveLength(0);
       await page.setViewportSize({ width: 1440, height: 900 });
-      await expect.poll(() => roomRequests.length).toBe(1);
+      await expect.poll(() => discoveryRoomRequests.length).toBe(1);
       await expect.poll(() => trendRequests.length).toBe(1);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
@@ -194,11 +201,11 @@ for (const viewport of [
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(page.getByRole('search', { name: 'Search Mention' })).toBeHidden();
       await page.setViewportSize({ width: 1440, height: 900 });
-      await expect.poll(() => roomRequests.length).toBe(2);
+      await expect.poll(() => discoveryRoomRequests.length).toBe(2);
       await expect.poll(() => trendRequests.length).toBe(2);
       await expect(search).toHaveValue('retained query');
     } else {
-      await expect.poll(() => roomRequests.length).toBe(1);
+      await expect.poll(() => discoveryRoomRequests.length).toBe(1);
       await expect.poll(() => trendRequests.length).toBe(1);
     }
     await page.close();
