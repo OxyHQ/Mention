@@ -984,7 +984,7 @@
       "openOnInstance": "@{{handle}} profilini kendi sunucusunda aç",
       "share": "@{{handle}} profilini paylaş",
       "more": "@{{handle}} için diğer seçenekler",
-      "askAlia": "Gemies'e @{{handle}} hakkında sor"
+      "askAlia": "Alia'ya @{{handle}} hakkında sor"
     },
     "allo": {
       "notInstalled": "Allo yüklü değil. @{{handle}} kullanıcısına mesaj göndermek için Allo'yu edinin veya web'de devam edin."

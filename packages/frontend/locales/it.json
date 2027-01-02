@@ -1003,7 +1003,7 @@
       "openOnInstance": "Apri @{{handle}} sulla sua istanza di origine",
       "share": "Condividi il profilo di @{{handle}}",
       "more": "Altre opzioni per @{{handle}}",
-      "askAlia": "Chiedi a Gemies di @{{handle}}"
+      "askAlia": "Chiedi ad Alia di @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo non è installata. Scarica Allo per scrivere a @{{handle}}, oppure continua sul web."

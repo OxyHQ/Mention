@@ -10,6 +10,7 @@ import {
 import { useBottomPromoFits } from '@oxy.so/bloom/bottom-promo';
 import { bottomBarContent } from '@/components/shell/bottomBarRoutes';
 import { CompactTabsContext } from '@/components/shell/CompactTabsContext';
+import { MentionAssistant } from '../MentionAssistant';
 import { MentionHomeHeader } from '../MentionHomeHeader';
 
 const mockDrawer = { drawerAvailable: true };
@@ -27,7 +28,11 @@ jest.mock('react-native-reanimated', () => {
   return { __esModule: true, default: Animated, Easing, ReduceMotion: { System: 'system' } };
 });
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, args?: { handle?: string }) => (args?.handle ? `${key}:${args.handle}` : key),
+  }),
+}));
 jest.mock('@gemies/sdk/ask/lean', () => ({
   useAskGemie: () => ({
     openLauncher: mockOpen,
@@ -255,4 +260,47 @@ it('resumes a minimised session, distinguishes speaker from transcript role, and
   hidden.onPress();
   expect(mockOpen).toHaveBeenCalledTimes(1);
   home.unmount();
+});
+
+it('offers only a draft for the current profile and prioritises a minimised call over a profile prompt', () => {
+  let tree!: ReactTestRenderer;
+  const render = (handle: string) => {
+    const page = <MentionAssistant profileHandle={handle} />;
+    act(() => {
+      if (tree) tree.update(page);
+      else tree = create(page);
+    });
+    return tree.root.findByType(AssistantButton).props as AssistantButtonProps;
+  };
+  const first = render('sample');
+  expect(first.compact).toBe(true);
+  expect(first.label).toBe('profile.actions.askAlia:sample');
+  expect(first.suggestions).toBeUndefined();
+  expect(first.trailing).toBeUndefined();
+  expect(mockOpen).not.toHaveBeenCalled();
+  first.onPress();
+  expect(mockOpen).toHaveBeenLastCalledWith(first.ref, 'profile.askAlia.prompt:sample');
+  const other = render('other@example.test');
+  other.onPress();
+  expect(mockOpen).toHaveBeenLastCalledWith(other.ref, 'profile.askAlia.prompt:other@example.test');
+  mockDraftAllowed = false;
+  render('blocked').onPress();
+  expect(mockOpen).toHaveBeenLastCalledWith(other.ref);
+  mockDraftAllowed = true;
+  mockLauncher.mockReturnValue({
+    mode: 'voice',
+    role: 'alia',
+    speaker: 'alia',
+    text: 'A reply',
+    isMuted: false,
+    phraseId: 'a',
+  });
+  const resumed = render('sample');
+  resumed.onPress();
+  expect(mockOpen).toHaveBeenLastCalledWith(other.ref);
+  const commands = tree.root.findByType(HeaderActions).props.actions;
+  expect(commands.map((command: { id: string }) => command.id)).toEqual(['end-voice']);
+  commands[0].onPress();
+  expect(mockHangUp).toHaveBeenCalledTimes(1);
+  act(() => tree.unmount());
 });

@@ -16,18 +16,23 @@ import { RiMicOffFill } from '@oxy.so/bloom/icons/RiMicOffFill';
 
 interface MentionAssistantProps {
   activityAction?: HeaderAction;
+  profileHandle?: string;
 }
 
 // Keep streamed caption updates inside the action slot. The lean bridge owns
 // the session, sign-in and draft, and loads the conversation only on demand.
-export function MentionAssistant({ activityAction }: MentionAssistantProps) {
+export function MentionAssistant({ activityAction, profileHandle }: MentionAssistantProps) {
   const { t } = useTranslation();
   const visible = useScreenVisible();
   const launcher = useAskGemieLauncher({ visible });
   const { openLauncher, canSuggestDraft, toggleMute, endVoice } = useAskGemie();
   const origin = useRef<ComponentRef<typeof View>>(null);
   const voice = launcher?.mode === 'voice';
-  const title = t('header.askAlia');
+  const profile = profileHandle !== undefined;
+  const id = profile ? 'profile' : 'mention-home';
+  const title = profile
+    ? t('profile.actions.askAlia', { handle: profileHandle })
+    : t('header.askAlia');
   const answering = t('header.alia.answering');
   const restore = t('header.alia.restore');
   const muteLabel =
@@ -60,18 +65,23 @@ export function MentionAssistant({ activityAction }: MentionAssistantProps) {
   return (
     <AssistantButton
       ref={origin}
-      testID="mention-home-ask"
+      testID={`${id}-ask`}
+      compact={profile}
       label={title}
       shortLabel="Alia"
-      suggestions={[
-        t('header.alia.suggestions.idea.text'),
-        t('header.alia.suggestions.start.text'),
-      ]}
+      suggestions={
+        profile
+          ? undefined
+          : [t('header.alia.suggestions.idea.text'), t('header.alia.suggestions.start.text')]
+      }
       paused={!canSuggestDraft}
       activity={activity}
       onPress={(index) => {
         if (!visible) return;
         if (!launcher && canSuggestDraft) {
+          // A profile is context for a draft, never consent to send a turn.
+          if (profileHandle)
+            return openLauncher(origin, t('profile.askAlia.prompt', { handle: profileHandle }));
           if (index === 0) return openLauncher(origin, t('header.alia.suggestions.idea.draft'));
           if (index === 1) return openLauncher(origin, t('header.alia.suggestions.start.draft'));
         }
@@ -81,11 +91,12 @@ export function MentionAssistant({ activityAction }: MentionAssistantProps) {
         activityAction || voice
           ? (room, diameter) => (
               <AssistantActions
+                id={id}
                 room={room}
                 activity={activityAction}
                 voice={voice}
                 endVoice={endVoice}
-                muted={voice && room >= diameter * 2 + 8 ? launcher.isMuted : undefined}
+                muted={voice && !profile && room >= diameter * 2 + 8 ? launcher.isMuted : undefined}
                 toggleMute={toggleMute}
               />
             )
@@ -97,6 +108,7 @@ export function MentionAssistant({ activityAction }: MentionAssistantProps) {
 
 // Transcript deltas update the caption. The adjacent menu need not remeasure.
 const AssistantActions = memo(function AssistantActions({
+  id,
   room,
   activity,
   voice,
@@ -104,6 +116,7 @@ const AssistantActions = memo(function AssistantActions({
   muted,
   toggleMute,
 }: {
+  id: string;
   room: number;
   activity?: HeaderAction;
   voice: boolean;
@@ -114,7 +127,7 @@ const AssistantActions = memo(function AssistantActions({
   const { t } = useTranslation();
   return (
     <HeaderActions
-      testID="mention-home"
+      testID={id}
       availableWidth={room}
       accessibilityLabel={t('common.actions', { defaultValue: 'Page actions' })}
       actions={[

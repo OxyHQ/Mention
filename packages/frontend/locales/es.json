@@ -1003,7 +1003,7 @@
       "openOnInstance": "Abrir @{{handle}} en su instancia de origen",
       "share": "Compartir el perfil de @{{handle}}",
       "more": "Más opciones para @{{handle}}",
-      "askAlia": "Preguntar a Gemies sobre @{{handle}}"
+      "askAlia": "Preguntar a Alia sobre @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo no está instalado. Consigue Allo para escribir a @{{handle}}, o continúa en la web."

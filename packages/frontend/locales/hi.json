@@ -984,7 +984,7 @@
       "openOnInstance": "@{{handle}} को उनके होम इंस्टेंस पर खोलें",
       "share": "@{{handle}} की प्रोफ़ाइल साझा करें",
       "more": "@{{handle}} के लिए और विकल्प",
-      "askAlia": "@{{handle}} के बारे में Gemies से पूछें"
+      "askAlia": "@{{handle}} के बारे में Alia से पूछें"
     },
     "allo": {
       "notInstalled": "Allo इंस्टॉल नहीं है। @{{handle}} को संदेश भेजने के लिए Allo पाएं, या वेब पर जारी रखें।"

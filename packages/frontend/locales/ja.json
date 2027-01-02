@@ -984,7 +984,7 @@
       "openOnInstance": "@{{handle}}をホームインスタンスで開く",
       "share": "@{{handle}}のプロフィールを共有",
       "more": "@{{handle}}のその他の操作",
-      "askAlia": "@{{handle}} についてGemiesに聞く"
+      "askAlia": "@{{handle}} についてAliaに聞く"
     },
     "allo": {
       "notInstalled": "Allo がインストールされていません。@{{handle}} にメッセージを送るには Allo を入手するか、ウェブで続けてください。"

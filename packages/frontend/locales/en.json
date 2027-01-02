@@ -984,7 +984,7 @@
       "openOnInstance": "Open @{{handle}} on their home instance",
       "share": "Share @{{handle}}'s profile",
       "more": "More options for @{{handle}}",
-      "askAlia": "Ask Gemies about @{{handle}}"
+      "askAlia": "Ask Alia about @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo is not installed. Get Allo to message @{{handle}}, or continue on the web."

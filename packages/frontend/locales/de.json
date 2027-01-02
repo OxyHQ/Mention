@@ -984,7 +984,7 @@
       "openOnInstance": "@{{handle}} auf der Heimatinstanz öffnen",
       "share": "Profil von @{{handle}} teilen",
       "more": "Weitere Optionen für @{{handle}}",
-      "askAlia": "Gemies zu @{{handle}} fragen"
+      "askAlia": "Alia zu @{{handle}} fragen"
     },
     "allo": {
       "notInstalled": "Allo ist nicht installiert. Hol dir Allo, um @{{handle}} zu schreiben, oder mach im Web weiter."

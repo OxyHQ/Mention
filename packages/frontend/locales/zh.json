@@ -984,7 +984,7 @@
       "openOnInstance": "在 @{{handle}} 所属的实例上打开",
       "share": "分享 @{{handle}} 的主页",
       "more": "@{{handle}} 的更多选项",
-      "askAlia": "向 Gemies 询问 @{{handle}}"
+      "askAlia": "向 Alia 询问 @{{handle}}"
     },
     "allo": {
       "notInstalled": "未安装 Allo。获取 Allo 以给 @{{handle}} 发消息，或在网页上继续。"

@@ -22,10 +22,9 @@ import { RiExternalLinkLine } from '@oxy.so/bloom/icons/RiExternalLinkLine';
 import { OxyDotsHorizontal } from '@oxy.so/bloom/icons/OxyDotsHorizontal';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
-import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
+import { MentionAssistant } from '@/components/navigation/MentionAssistant';
 import { RiUpload2Line } from '@oxy.so/bloom/icons/RiUpload2Line';
 
-import { useAskGemie } from '@gemies/sdk/ask/lean';
 import { usePostsStore } from '@/stores/postsStore';
 import { lanesService } from '@/services/lanesService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -169,7 +168,6 @@ export function usePersonProfileView({
   const { user: currentUser, canUsePrivateApi } = useAuth();
   const communitiesPreview = useCommunitiesPreview();
   const { t } = useTranslation();
-  const { ask: askAlia } = useAskGemie();
 
   /**
    * The whole of "do nothing while a non-tab sibling is showing", in one place.
@@ -590,19 +588,7 @@ export function usePersonProfileView({
 
   const headerActions = (
     <>
-      {!isOwnProfile && profileData && (
-        <Button
-          appearance="outline"
-          tone="neutral"
-          iconOnly
-          leadingIcon={RiSparklingLine}
-          onPress={() => askAlia(undefined, { text: t('profile.askAlia.prompt', { handle }) })}
-          accessibilityLabel={t('profile.actions.askAlia', {
-            handle,
-            defaultValue: 'Ask Gemies about @{{handle}}',
-          })}
-        />
-      )}
+      {!isOwnProfile && profileData && <MentionAssistant profileHandle={handle} />}
       <Button.Group testID="profile-header-actions">
         {isFederated && (
           <Button

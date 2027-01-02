@@ -1060,7 +1060,7 @@
       "openOnInstance": "فتح @{{handle}} على خادمه الأصلي",
       "share": "مشاركة الملف الشخصي لـ@{{handle}}",
       "more": "خيارات أخرى لـ@{{handle}}",
-      "askAlia": "اسأل Gemies عن @{{handle}}"
+      "askAlia": "اسأل Alia عن @{{handle}}"
     },
     "allo": {
       "notInstalled": "تطبيق Allo غير مثبّت. نزّل Allo لمراسلة @{{handle}}، أو تابع على الويب."

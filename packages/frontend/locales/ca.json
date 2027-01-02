@@ -1003,7 +1003,7 @@
       "openOnInstance": "Obre @{{handle}} a la seva instància d'origen",
       "share": "Comparteix el perfil de @{{handle}}",
       "more": "Més opcions per a @{{handle}}",
-      "askAlia": "Pregunta a Gemies sobre @{{handle}}"
+      "askAlia": "Pregunta a l'Alia sobre @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo no està instal·lat. Obtén Allo per enviar un missatge a @{{handle}}, o continua al web."

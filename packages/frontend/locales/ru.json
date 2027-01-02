@@ -1022,7 +1022,7 @@
       "openOnInstance": "Открыть @{{handle}} на домашнем сервере",
       "share": "Поделиться профилем @{{handle}}",
       "more": "Другие действия для @{{handle}}",
-      "askAlia": "Спросить Gemies о @{{handle}}"
+      "askAlia": "Спросить Алию о @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo не установлен. Установите Allo, чтобы написать @{{handle}}, или продолжите в браузере."
