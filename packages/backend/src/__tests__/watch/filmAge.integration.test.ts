@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import request from 'supertest';
 import {
   type CatalogFilm,
@@ -110,8 +111,9 @@ afterAll(async () => {
 async function watchAs(reader: Parameters<typeof oxyWithSession>[1] | 'signed-out') {
   const session = await oxyWithSession(READER, reader === 'signed-out' ? {} : reader);
   const app = express();
-  // As in production (`appRoutes.ts`): the session is checked once, ahead of every route.
-  app.use(createOptionalAuth(session.oxy));
+  // As in production (`app.ts`, `appRoutes.ts`): the rate limiter, then the session, checked once,
+  // then the routes.
+  app.use(rateLimit({ windowMs: 60_000, limit: 100 }), createOptionalAuth(session.oxy));
   app.use('/watch/films', filmCatalogRoutes);
   app.use('/search/films', filmSearchRoutes);
   app.use('/watch', watchRoutes);
