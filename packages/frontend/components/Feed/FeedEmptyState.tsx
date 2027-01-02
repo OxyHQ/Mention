@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { View, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { FeedType } from '@mention/shared-types';
+import type { FeedDescriptor } from '@mention/shared-types/mtn/feedDescriptor';
 import type { FeedFailureKind } from '@/utils/feedRetry';
 import { EmptyState } from '@/components/common/EmptyState';
 import type { EmptyStateStickerName } from '@/lib/stickers';
@@ -143,10 +144,12 @@ type Translate = ReturnType<typeof useTranslation>['t'];
  */
 export function emptyCopy(
   t: Translate,
-  type: FeedType,
+  type: FeedType | FeedDescriptor,
   { isThread }: { isThread?: boolean } = {},
 ): { title: string; subtitle: string } {
-  switch (type) {
+  // Descriptor-backed screens carry the whole MTN address in the feed type.
+  // Their empty state must describe the source even when there is no account.
+  switch (type.split('|', 1)[0]) {
     case 'posts':
       return {
         title: t('feed.emptyState.posts.title'),
@@ -192,6 +195,16 @@ export function emptyCopy(
         title: t('feed.emptyState.forYou.title'),
         subtitle: t('feed.emptyState.forYou.subtitle'),
       };
+    case 'topicstat':
+      return {
+        title: t('feed.emptyState.custom.title'),
+        subtitle: t('topicContext.stat.noPosts'),
+      };
+    case 'trend':
+    case 'trending':
+    case 'topic':
+    case 'hashtag':
+    case 'feedgen':
     case 'custom':
       return {
         title: t('feed.emptyState.custom.title'),

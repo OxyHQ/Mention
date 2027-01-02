@@ -39,6 +39,24 @@ describe('empty feed copy', () => {
     });
   });
 
+  it('does not suggest following people for an empty public topic or feed', () => {
+    for (const type of [
+      'hashtag',
+      'trend|example|top',
+      'trending',
+      'feedgen|at://example/feed/one',
+    ] as const) {
+      expect(emptyCopy(t, type)).toEqual(emptyCopy(t, 'custom'));
+    }
+    expect(emptyCopy(t, 'following').subtitle).toBe('Start following people to see their posts.');
+  });
+
+  it('explains an empty source feed in the language of the attribution', () => {
+    const source = 'topicstat|sample-topic|sample-stat';
+    expect(emptyCopy(t, source).subtitle).toBe(en.topicContext.stat.noPosts);
+    expect(emptyCopy(tRu, source).subtitle).toBe(ru.topicContext.stat.noPosts);
+  });
+
   it('a profile’s Replies tab does not invite a reply to nothing', () => {
     const copy = emptyCopy(t, 'replies');
     expect(copy.title).toBe('No replies yet');
