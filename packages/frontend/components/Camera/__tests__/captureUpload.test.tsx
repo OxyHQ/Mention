@@ -32,6 +32,31 @@ afterEach(() => {
   act(() => renderer.unmount());
 });
 
+test('passes browser files directly, validates the server MIME and allows a poster only for unused uploads', async () => {
+  const file = { name: 'short.mp4' } as File;
+  let pending: ReturnType<typeof current.upload>;
+  for (const [mime, links, allowed] of [
+    ['image/jpeg', [], false],
+    ['video/mp4', [{ id: 'in-use' }], false],
+    ['video/mp4', [], true],
+  ] as const) {
+    act(() => {
+      current.reset();
+      pending = current.upload({ ...capture, file });
+    });
+    expect(mockUpload).toHaveBeenLastCalledWith(
+      file,
+      expect.objectContaining({ visibility: 'private' }),
+    );
+    await act(async () => {
+      finish({ file: { id: 'file', mime, links } });
+      const result = await pending;
+      expect(Boolean(result?.unlinked)).toBe(allowed);
+      expect(Boolean(result)).toBe(mime === 'video/mp4');
+    });
+  }
+});
+
 test('reports preparation, transfer and verification without declaring success early', async () => {
   let pending: ReturnType<typeof current.upload>;
   act(() => {
@@ -67,6 +92,10 @@ test.each(['blur', 'reset', 'unmount'])(
       else renderer.unmount();
     });
     expect(signal?.aborted).toBe(true);
+    if (action !== 'unmount') {
+      expect(current.busy).toBe(false);
+      expect(current.progress).toBeNull();
+    }
     await act(async () => {
       options.onStageProgress?.({ phase: 'upload', loaded: 100, total: 100 });
       finish({ file: { id: 'late-file' } });

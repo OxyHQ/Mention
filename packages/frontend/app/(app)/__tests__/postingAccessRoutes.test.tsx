@@ -10,13 +10,31 @@ const mockCreate = jest.fn();
 const mockCapture = jest.fn();
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/services/ui/client', () => ({
-  useAuth: () => ({ user: { id: 'viewer' }, canUsePrivateApi: true }),
+  useAuth: () => ({
+    user: { id: 'viewer' },
+    canUsePrivateApi: true,
+    oxyServices: { http: { getSessionEpoch: () => 1 } },
+  }),
 }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({}), Redirect: 'Redirect' }));
 jest.mock('@/components/Trust/PostingRestricted', () => ({ PostingRestricted: () => null }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/field', () => ({ Field: 'Field' }));
 jest.mock('@oxy.so/bloom/screen', () => ({ Screen: 'Screen' }));
 jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: 'PageHeader' }));
+jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
+jest.mock('@oxy.so/bloom/panel-routing', () => ({ useOptionalPanelRouter: () => null }));
+jest.mock('@oxy.so/bloom/select', () => ({ SelectField: 'SelectField' }));
+jest.mock('@oxy.so/bloom/stat-bar', () => ({ Meter: 'Meter' }));
+jest.mock('@oxy.so/bloom/switch', () => ({ Switch: 'Switch' }));
+jest.mock('@oxy.so/bloom/text-field', () => ({ TextFieldInput: 'TextFieldInput' }));
+jest.mock('@oxy.so/bloom/textarea', () => ({ Textarea: 'Textarea' }));
+jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
+jest.mock('expo-router', () => ({ usePreventRemove: () => jest.fn() }));
+jest.mock('@/components/Compose/ReplySettingsMenu', () => ({ ReplySettingsMenu: 'Menu' }));
+jest.mock('@/hooks/useScheduleManager', () => ({ useScheduleManager: () => ({}) }));
+jest.mock('@/lib/queryClient', () => ({ queryClient: {} }));
+jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
 jest.mock('@oxy.so/bloom/tab-pager', () => ({ useTabPager: jest.fn() }));
 jest.mock('@oxy.so/bloom/theme', () => ({ BloomColorScope: 'Theme' }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
@@ -28,10 +46,10 @@ jest.mock('@/stores/postsStore', () => ({ usePostsStore: () => mockCreate }));
 jest.mock('@/utils/apiError', () => ({ normalizeApiError: jest.fn() }));
 jest.mock('@/utils/postBuilder', () => ({ buildCapturePost: jest.fn() }));
 jest.mock('@/utils/pendingShareMedia', () => ({ setPendingShareMedia: jest.fn() }));
-jest.mock('@/hooks/usePublicationContinuation', () => ({ usePublicationContinuation: jest.fn() }));
+jest.mock('@/hooks/usePublicationContinuation', () => ({ usePublicationContinuation: () => ({}) }));
 jest.mock('@/components/Camera/CameraCapture', () => ({ CameraCapture: mockCapture }));
 jest.mock('@/components/Camera/CaptureReview', () => ({ CaptureReview: () => null }));
-jest.mock('@/components/Camera/useCaptureUpload', () => ({ useCaptureUpload: jest.fn() }));
+jest.mock('@/components/Camera/useCaptureUpload', () => ({ useCaptureUpload: () => ({}) }));
 
 it('guards direct upload and camera links before accessing a sensor, selecting media or redirecting', () => {
   const routes = (canPost: boolean) => (

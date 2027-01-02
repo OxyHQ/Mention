@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { AssetUploadStageProgress } from '@oxy.so/core';
 import { logger } from '@oxy.so/core/logger';
 
@@ -12,6 +12,9 @@ export interface LocalCapture {
   kind: 'image' | 'video';
   /** Best-known MIME type. The server re-derives its own; this is the hint. */
   mimeType: string;
+  /** System file pickers can supply the original name and a browser File. */
+  name?: string;
+  file?: File;
 }
 
 /**
@@ -25,6 +28,8 @@ export interface LocalCapture {
 export interface UploadedCapture {
   media: ComposerMediaItem;
   contentType: string;
+  /** Poster edits affect the file itself. Never offer them for linked assets. */
+  unlinked?: boolean;
 }
 
 /**
@@ -43,21 +48,17 @@ export function useCaptureUpload(active = true) {
   const [failed, setFailed] = useState(false);
   const [progress, setProgress] = useState<AssetUploadStageProgress | null>(null);
   const inFlight = useRef<AbortController | null>(null);
-  useEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    if (!active) return;
+    return () => {
       inFlight.current?.abort();
       inFlight.current = null;
-    },
-    [],
-  );
-  useEffect(() => {
-    if (!active) {
-      inFlight.current?.abort();
-      inFlight.current = null;
-      setBusy(false);
-      setProgress(null);
-    }
+    };
   }, [active]);
+  if (!active && busy) {
+    setBusy(false);
+    setProgress(null);
+  }
   const cache = useRef<{ uri: string; result: UploadedCapture } | null>(null);
 
   const upload = useCallback(
@@ -72,11 +73,11 @@ export function useCaptureUpload(active = true) {
       setFailed(false);
       try {
         // Upload privately; the authorized publication path decides its audience.
-        const response = (await oxyServices.assets.upload(
-          {
+        const response = await oxyServices.assets.upload(
+          capture.file ?? {
             uri: capture.uri,
             type: capture.mimeType,
-            name: capture.uri.split('/').pop() ?? undefined,
+            name: capture.name ?? capture.uri.split('/').pop(),
           },
           {
             visibility: 'private',
@@ -93,23 +94,29 @@ export function useCaptureUpload(active = true) {
               );
             },
           },
-        )) as { file?: { id?: unknown; contentType?: unknown } } | undefined;
+        );
 
         if (controller.signal.aborted) return null;
         const id = response?.file?.id;
-        if (typeof id !== 'string' || id.length === 0) {
+        if (typeof id !== 'string' || !id.trim()) {
           // A response with no id is a failed upload wearing a success's clothes.
           // Publishing a post whose media never arrived is worse than saying so.
           setFailed(true);
           return null;
         }
-        const contentType =
-          typeof response?.file?.contentType === 'string'
-            ? response.file.contentType
-            : capture.mimeType;
+        const mime =
+          response.file.mime ??
+          ('contentType' in response.file ? response.file.contentType : undefined);
+        const contentType = typeof mime === 'string' ? mime : capture.mimeType;
+        if (capture.kind === 'video' && !contentType.startsWith('video/')) {
+          setFailed(true);
+          return null;
+        }
+        const links = response?.file?.links;
         const result: UploadedCapture = {
           media: { id, type: toComposerMediaType(capture.kind, contentType) },
           contentType,
+          ...(Array.isArray(links) && links.length === 0 ? { unlinked: true } : {}),
         };
         cache.current = { uri: capture.uri, result };
         return result;
