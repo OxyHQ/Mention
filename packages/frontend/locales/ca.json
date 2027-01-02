@@ -3020,6 +3020,27 @@
       "add": "Afegeix una nota de la comunitat"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "Reintenta",
+      "turnFailed": "Gemies no ha pogut respondre ara mateix.",
+      "turnFailedRetryHint": "Torna-ho a provar.",
+      "turnInterrupted": "Gemies s'ha interromput abans d'acabar."
+    },
+    "sendFailed": "No s'ha pogut enviar el teu missatge",
+    "usageLimit": {
+      "addCredits": "Afegeix crèdits",
+      "creditsDescription": "Afegeix crèdits o millora el teu pla per seguir xatejant. El teu missatge continua al quadre, a punt per tornar-se a enviar.",
+      "creditsTitle": "T'has quedat sense crèdits",
+      "dismiss": "Ara no",
+      "modelDescription": "Millora el teu pla per usar aquest model, o torna a enviar el missatge amb un altre.",
+      "modelTitle": "Aquest model no és al teu pla",
+      "upgrade": "Millora el pla",
+      "waitDescription": "Podràs tornar a enviar el missatge d'aquí a {{time}}. Continua al quadre.",
+      "waitGeneric": "Podràs tornar a enviar el missatge d'aquí a un moment. Continua al quadre.",
+      "waitTitle": "Vas massa de pressa"
+    }
+  },
   "alia": {
     "clientContext": "La persona fa servir Mention, una xarxa social de publicacions, respostes, llistes i feeds, i et demana ajuda.",
     "onScreen": "És a la pantalla {{path}}."

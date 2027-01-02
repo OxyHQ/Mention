@@ -2993,6 +2993,27 @@
       "add": "Community Note hinzufügen"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "Erneut versuchen",
+      "turnFailed": "Gemies kann gerade nicht antworten.",
+      "turnFailedRetryHint": "Versuche es erneut.",
+      "turnInterrupted": "Gemies wurde unterbrochen, bevor die Antwort fertig war."
+    },
+    "sendFailed": "Deine Nachricht konnte nicht gesendet werden",
+    "usageLimit": {
+      "addCredits": "Credits hinzufügen",
+      "creditsDescription": "Füge Credits hinzu oder wechsle zu einem größeren Tarif, um weiterzuchatten. Deine Nachricht steht noch im Eingabefeld und kann erneut gesendet werden.",
+      "creditsTitle": "Deine Credits sind aufgebraucht",
+      "dismiss": "Nicht jetzt",
+      "modelDescription": "Wechsle zu einem größeren Tarif, um dieses Modell zu nutzen, oder sende deine Nachricht erneut mit einem anderen.",
+      "modelTitle": "Dieses Modell ist nicht in deinem Tarif enthalten",
+      "upgrade": "Tarif upgraden",
+      "waitDescription": "Du kannst deine Nachricht in {{time}} erneut senden. Sie steht noch im Eingabefeld.",
+      "waitGeneric": "Du kannst deine Nachricht gleich erneut senden. Sie steht noch im Eingabefeld.",
+      "waitTitle": "Etwas langsamer"
+    }
+  },
   "alia": {
     "clientContext": "Die Person nutzt Mention, ein soziales Netzwerk mit Beiträgen, Antworten, Listen und Feeds, und bittet dich um Hilfe.",
     "onScreen": "Sie befindet sich auf dem Bildschirm {{path}}."

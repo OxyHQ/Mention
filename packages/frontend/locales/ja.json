@@ -2993,6 +2993,27 @@
       "add": "コミュニティノートを追加"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "再試行",
+      "turnFailed": "Gemiesは今、回答できませんでした。",
+      "turnFailedRetryHint": "もう一度お試しください。",
+      "turnInterrupted": "Gemiesは完了する前に中断されました。"
+    },
+    "sendFailed": "メッセージを送信できませんでした",
+    "usageLimit": {
+      "addCredits": "クレジットを追加",
+      "creditsDescription": "チャットを続けるには、クレジットを追加するかプランをアップグレードしてください。メッセージは入力欄に残っているので、そのまま再送信できます。",
+      "creditsTitle": "クレジットがなくなりました",
+      "dismiss": "今はしない",
+      "modelDescription": "このモデルを使うにはプランをアップグレードするか、別のモデルでメッセージを再送信してください。",
+      "modelTitle": "このモデルはご利用のプランに含まれていません",
+      "upgrade": "プランをアップグレード",
+      "waitDescription": "{{time}}後にメッセージを再送信できます。メッセージは入力欄に残っています。",
+      "waitGeneric": "まもなくメッセージを再送信できます。メッセージは入力欄に残っています。",
+      "waitTitle": "少しゆっくりどうぞ"
+    }
+  },
   "alia": {
     "clientContext": "この人は、投稿・返信・リスト・フィードのあるソーシャルネットワーク Mention を使っていて、あなたに助けを求めています。",
     "onScreen": "いま表示している画面は {{path}} です。"

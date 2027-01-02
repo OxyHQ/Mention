@@ -3020,6 +3020,27 @@
       "add": "Adicionar nota da comunidade"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "Tentar novamente",
+      "turnFailed": "O Gemies não conseguiu responder agora.",
+      "turnFailedRetryHint": "Tente novamente.",
+      "turnInterrupted": "O Gemies foi interrompido antes de terminar."
+    },
+    "sendFailed": "Não foi possível enviar a sua mensagem",
+    "usageLimit": {
+      "addCredits": "Adicionar créditos",
+      "creditsDescription": "Adicione créditos ou mude para um plano superior para continuar a conversar. A mensagem continua na caixa, pronta para ser enviada novamente.",
+      "creditsTitle": "Ficou sem créditos",
+      "dismiss": "Agora não",
+      "modelDescription": "Melhore o seu plano para usar este modelo ou envie a mensagem novamente com outro.",
+      "modelTitle": "Este modelo não está no seu plano",
+      "upgrade": "Melhorar o plano",
+      "waitDescription": "Poderá enviar a mensagem novamente dentro de {{time}}. Ela continua na caixa.",
+      "waitGeneric": "Poderá enviar a mensagem novamente dentro de instantes. Ela continua na caixa.",
+      "waitTitle": "Mais devagar"
+    }
+  },
   "alia": {
     "clientContext": "A pessoa está usando o Mention, uma rede social de publicações, respostas, listas e feeds, e pede a sua ajuda.",
     "onScreen": "Ela está na tela {{path}}."
