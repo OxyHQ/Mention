@@ -1,3 +1,4 @@
+import { useGoldEthosCheck } from '../useGoldEthosCheck';
 import { setFaircoinWidget, useFaircoinWidget } from '@/stores/railWidgets';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import {
@@ -19,6 +20,7 @@ type ThemeMode = 'system' | 'light' | 'dark';
 export default function AppearanceSettingsScreen() {
   const showPrice = useFaircoinWidget();
   const mySettings = useAppearanceStore((state) => state.mySettings);
+  const goldCheck = useGoldEthosCheck(mySettings);
   const updateMySettings = useAppearanceStore((state) => state.updateMySettings);
   const { mode: bloomMode } = useBloomTheme();
   const { source, changeThemeSource, changeThemeMode } = useAccountThemeControls();
@@ -257,6 +259,7 @@ export default function AppearanceSettingsScreen() {
             },
           ],
         },
+        ...(goldCheck ? [goldCheck] : []),
       ]}
     />
   );

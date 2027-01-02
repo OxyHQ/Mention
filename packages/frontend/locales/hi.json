@@ -1370,6 +1370,10 @@
         "title": "साइडबार",
         "faircoinPrice": "FairCoin की कीमत",
         "faircoinPriceDescription": "चौड़ी स्क्रीन पर टाइमलाइन के पास FAIR की कीमत दिखाएँ।"
+      },
+      "goldEthosCheck": {
+        "title": "सुनहरा सत्यापन चिह्न",
+        "description": "जब तक आपका Mention Plus सक्रिय है, अपना Ethos सत्यापन चिह्न सुनहरे रंग में दिखाएँ।"
       }
     },
     "account": {

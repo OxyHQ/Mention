@@ -1370,6 +1370,10 @@
         "title": "侧边栏",
         "faircoinPrice": "FairCoin 价格",
         "faircoinPriceDescription": "在宽屏上于时间线旁显示 FAIR 的价格。"
+      },
+      "goldEthosCheck": {
+        "title": "金色认证标记",
+        "description": "在订阅 Mention Plus 期间，以金色显示你的 Ethos 认证标记。"
       }
     },
     "account": {

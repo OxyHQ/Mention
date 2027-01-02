@@ -1391,6 +1391,10 @@
         "title": "Barre latérale",
         "faircoinPrice": "Cours du FairCoin",
         "faircoinPriceDescription": "Affiche le cours du FAIR à côté du fil sur les grands écrans."
+      },
+      "goldEthosCheck": {
+        "title": "Coche de vérification dorée",
+        "description": "Affichez votre coche Ethos en doré tant que vous avez Mention Plus."
       }
     },
     "account": {

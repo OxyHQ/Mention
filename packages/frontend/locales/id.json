@@ -1370,6 +1370,10 @@
         "title": "Bilah samping",
         "faircoinPrice": "Harga FairCoin",
         "faircoinPriceDescription": "Tampilkan harga FAIR di samping linimasa pada layar lebar."
+      },
+      "goldEthosCheck": {
+        "title": "Centang verifikasi emas",
+        "description": "Tampilkan centang Ethos dalam warna emas selama Anda memiliki Mention Plus."
       }
     },
     "account": {

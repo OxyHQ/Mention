@@ -1370,6 +1370,10 @@
         "title": "Seitenleiste",
         "faircoinPrice": "FairCoin-Kurs",
         "faircoinPriceDescription": "Zeigt den FAIR-Kurs neben der Timeline auf breiten Bildschirmen."
+      },
+      "goldEthosCheck": {
+        "title": "Goldenes Verifizierungshäkchen",
+        "description": "Zeige dein Ethos-Häkchen in Gold, solange du Mention Plus hast."
       }
     },
     "account": {

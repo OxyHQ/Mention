@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { api, publicApi, isUnauthorizedError } from '@/utils/api';
 import { queryClient } from '@/lib/queryClient';
 import type { ThemeMode } from '@oxy.so/bloom/theme';
-import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { fetchViewerSettings } from '@/lib/viewerSettings';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
 
@@ -38,6 +38,8 @@ export interface AppearanceSettings {
   postTextExpand?: PostTextExpand;
   postReadMoreAction?: PostReadMoreAction;
   collapseLongBio?: boolean;
+  /** Owner-only preference. Public badge colour is resolved by the server. */
+  goldEthosCheck?: boolean;
 }
 
 /**
@@ -168,11 +170,15 @@ type DesignSnapshot = [readonly unknown[], UserAppearance | null | undefined];
 
 /** Paint an own edit onto every cached copy of the owner's profile design. */
 function paintOwnDesign(ownerId: string, partial: UserAppearanceUpdate): DesignSnapshot[] {
+  // Appearance preferences are private. Only the layout and banner have a
+  // verbatim counterpart in another viewer's public profile-design response.
+  const { appearance: _private, ...designPatch } = partial;
+  if (!designPatch.profileLayout && !Object.hasOwn(designPatch, 'profileHeaderImage')) return [];
   const snapshots = queryClient.getQueriesData<UserAppearance | null>({
     predicate: (query) => viewerQueryKeys.isAppearanceForUser(query.queryKey, ownerId),
   });
   for (const [key, design] of snapshots) {
-    if (design) queryClient.setQueryData(key, withOptimisticSettings(design, partial));
+    if (design) queryClient.setQueryData(key, withOptimisticSettings(design, designPatch));
   }
   return snapshots;
 }
@@ -295,19 +301,39 @@ export const useAppearanceStore = create<AppearanceStore>((set, get) => ({
       if (operationEpoch !== viewerEpoch) return null;
       const doc = unwrapApiData<UserAppearance>(res.data);
 
-      if (doc) {
+      const gold = partial.appearance?.goldEthosCheck;
+      if (
+        doc &&
+        (gold === undefined ||
+          (doc.oxyUserId === previousSettings?.oxyUserId &&
+            doc.appearance?.goldEthosCheck === gold))
+      ) {
         set({ mySettings: doc, loading: false });
         // The PUT answers with the whole saved document: it is the shared
         // settings cache's new value too.
         if (doc.oxyUserId) {
           queryClient.setQueryData(viewerQueryKeys.settings(doc.oxyUserId), doc);
+          if (gold !== undefined) {
+            // The public colour depends on live entitlement and trust, not
+            // just the saved preference. Re-read even if Settings has closed.
+            void queryClient.invalidateQueries({
+              queryKey: publicQueryKeys.ethosCheck(doc.oxyUserId),
+              exact: true,
+            });
+          }
         }
 
         // `useProfileData` reads this same appearance payload through React Query
         // (`['viewer', <viewerId>, 'appearance', 'user', <userId>]`). The paint
         // above covers the fields echoed verbatim; refetch every viewer variant
         // for this owner so server-resolved fields (pinned media) land too.
-        if (doc.oxyUserId) {
+        if (
+          doc.oxyUserId &&
+          (gold === undefined ||
+            Object.hasOwn(partial, 'profileHeaderImage') ||
+            partial.profileLayout ||
+            Object.hasOwn(partial, 'profileMedia'))
+        ) {
           queryClient.invalidateQueries({
             predicate: (query) =>
               viewerQueryKeys.isAppearanceForUser(query.queryKey, doc.oxyUserId),

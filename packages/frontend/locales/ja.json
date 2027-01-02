@@ -1370,6 +1370,10 @@
         "title": "サイドバー",
         "faircoinPrice": "FairCoin の価格",
         "faircoinPriceDescription": "広い画面ではタイムラインの横に FAIR の価格を表示します。"
+      },
+      "goldEthosCheck": {
+        "title": "金色の認証チェック",
+        "description": "Mention Plus に加入している間、Ethos に基づく認証チェックを金色で表示します。"
       }
     },
     "account": {

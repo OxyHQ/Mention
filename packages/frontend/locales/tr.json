@@ -1370,6 +1370,10 @@
         "title": "Kenar çubuğu",
         "faircoinPrice": "FairCoin fiyatı",
         "faircoinPriceDescription": "Geniş ekranlarda zaman akışının yanında FAIR fiyatını göster."
+      },
+      "goldEthosCheck": {
+        "title": "Altın doğrulama işareti",
+        "description": "Mention Plus aboneliğiniz sürdüğü sürece Ethos işaretinizi altın renginde gösterin."
       }
     },
     "account": {

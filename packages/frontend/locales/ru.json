@@ -1412,6 +1412,10 @@
         "title": "Боковая панель",
         "faircoinPrice": "Курс FairCoin",
         "faircoinPriceDescription": "Показывать курс FAIR рядом с лентой на широких экранах."
+      },
+      "goldEthosCheck": {
+        "title": "Золотая отметка верификации",
+        "description": "Показывать отметку Ethos золотым цветом, пока действует подписка Mention Plus."
       }
     },
     "account": {

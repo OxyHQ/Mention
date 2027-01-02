@@ -252,17 +252,19 @@ it('reads only the session-scoped entitlement for a settings control, never the 
   mockPlans.mockClear();
   mockAccess.mockClear();
   mockHasAccess = true;
-  let result: ReturnType<typeof useMentionPlusAccess> | undefined;
-  function Access({ enabled }: { enabled: boolean }) {
-    result = useMentionPlusAccess(enabled);
+  function Granted() {
     return null;
   }
+  function Access({ enabled }: { enabled: boolean }) {
+    return useMentionPlusAccess(enabled).hasAccess ? <Granted /> : null;
+  }
+  const granted = () => renderer.root.findAllByType(Granted).length === 1;
   act(() => {
     renderer = TestRenderer.create(<Access enabled={false} />);
   });
   expect(mockQueryOptions).toHaveLength(1);
   expect(mockQueryOptions[0].enabled).toBe(false);
-  expect(result?.hasAccess).toBe(false);
+  expect(granted()).toBe(false);
   act(() => {
     renderer.update(<Access enabled />);
   });
@@ -273,7 +275,7 @@ it('reads only the session-scoped entitlement for a settings control, never the 
     expect.arrayContaining(['account-a', 'session-a', 'product', 'plus']),
   );
   expect(await access.queryFn()).toBe(true);
-  expect(result?.hasAccess).toBe(true);
+  expect(granted()).toBe(true);
   mockAccess.mockResolvedValueOnce({
     subjectAccountId: 'account-a',
     productId: 'product',
@@ -291,6 +293,6 @@ it('reads only the session-scoped entitlement for a settings control, never the 
     renderer.update(<Access enabled />);
   });
   expect(mockQueryOptions.at(-1)?.enabled).toBe(false);
-  expect(result?.hasAccess).toBe(false);
+  expect(granted()).toBe(false);
   expect(mockPlans).not.toHaveBeenCalled();
 });

@@ -1370,6 +1370,10 @@
         "title": "সাইডবার",
         "faircoinPrice": "FairCoin-এর দাম",
         "faircoinPriceDescription": "চওড়া স্ক্রিনে টাইমলাইনের পাশে FAIR-এর দাম দেখান।"
+      },
+      "goldEthosCheck": {
+        "title": "সোনালি যাচাই চিহ্ন",
+        "description": "Mention Plus সাবস্ক্রিপশন সক্রিয় থাকা পর্যন্ত Ethos যাচাই চিহ্নটি সোনালি রঙে দেখান।"
       }
     },
     "account": {

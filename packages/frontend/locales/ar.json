@@ -1454,6 +1454,10 @@
         "title": "الشريط الجانبي",
         "faircoinPrice": "سعر FairCoin",
         "faircoinPriceDescription": "اعرض سعر FAIR بجانب الخط الزمني على الشاشات العريضة."
+      },
+      "goldEthosCheck": {
+        "title": "علامة التحقق الذهبية",
+        "description": "اعرض علامة التحقق الخاصة بـ Ethos باللون الذهبي ما دام اشتراكك في Mention Plus نشطًا."
       }
     },
     "account": {

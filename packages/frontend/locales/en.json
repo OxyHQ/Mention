@@ -1370,6 +1370,10 @@
         "title": "Sidebar",
         "faircoinPrice": "FairCoin price",
         "faircoinPriceDescription": "Show FAIR's price beside the timeline on wide screens."
+      },
+      "goldEthosCheck": {
+        "title": "Gold Ethos check",
+        "description": "Show your Ethos check in gold while you have Mention Plus."
       }
     },
     "account": {

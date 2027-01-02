@@ -1391,6 +1391,10 @@
         "title": "Barra lateral",
         "faircoinPrice": "Precio de FairCoin",
         "faircoinPriceDescription": "Muestra el precio de FAIR junto a la cronología en pantallas anchas."
+      },
+      "goldEthosCheck": {
+        "title": "Marca de verificación dorada",
+        "description": "Muestra en dorado tu marca de verificación Ethos mientras tengas Mention Plus."
       }
     },
     "account": {
